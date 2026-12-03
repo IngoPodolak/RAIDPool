@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="rp-android.js"></script>
+<title>RAIDPool verbinden</title>
+<style>
+  :root { --bg:#111318; --s2:#1d2024; --s3:#282a2f; --fg:#e2e2e9; --mu:#c4c6d0; --line:#44474e; --acc:#aac7ff; --onacc:#0a305f; --accC:#284777; --onaccC:#d6e3ff; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f9f9ff; --s2:#ededf4; --s3:#e2e2e9; --fg:#191c20; --mu:#44474e; --line:#c4c6d0; --acc:#415f91; --onacc:#fff; --accC:#d6e3ff; --onaccC:#001b3e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Roboto, system-ui, sans-serif; background: var(--bg); color: var(--fg); -webkit-tap-highlight-color: transparent; }
+  main { max-width: 560px; margin: 0 auto; padding: 28px 18px 40px; }
+  .logo { width: 64px; height: 64px; border-radius: 18px; background: #03a9f4; display: flex; align-items: center; justify-content: center; margin-bottom: 18px; }
+  h1 { font-size: 28px; font-weight: 400; margin: 0 0 8px; }
+  p { color: var(--mu); line-height: 1.45; margin: 0 0 14px; font-size: 15px; }
+  .card { background: var(--s2); border-radius: 24px; padding: 18px; margin: 16px 0; }
+  .card h2 { font-size: 17px; font-weight: 500; margin: 0 0 6px; }
+  .srv { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 16px; background: var(--s3); margin: 8px 0; border: 2px solid transparent; }
+  .srv.on { border-color: var(--acc); }
+  .srv b { display: block; font-weight: 500; } .srv small { color: var(--mu); }
+  input { width: 100%; height: 52px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--fg); font-size: 16px; padding: 0 14px; margin: 6px 0; outline: none; }
+  input:focus { border: 2px solid var(--acc); }
+  input.code { font-size: 26px; letter-spacing: 10px; text-align: center; font-family: monospace; }
+  button { height: 44px; border-radius: 22px; border: 0; padding: 0 22px; font-size: 15px; font-weight: 500; background: var(--acc); color: var(--onacc); margin-top: 8px; }
+  button.t { background: transparent; color: var(--acc); padding: 0 12px; }
+  button:disabled { opacity: .5; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .err { color: #ffb4ab; font-size: 14px; margin-top: 8px; min-height: 1em; }
+  .muted { color: var(--mu); font-size: 13px; }
+  .spin { width: 18px; height: 18px; border: 2px solid var(--line); border-top-color: var(--acc); border-radius: 50%; animation: s 1s linear infinite; display: inline-block; vertical-align: middle; }
+  @keyframes s { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo"><svg width="40" height="40" viewBox="0 0 256 256"><rect x="44" y="36" width="168" height="184" rx="18" fill="#fff"/><g fill="#03a9f4"><rect x="60" y="54" width="136" height="30" rx="7"/><rect x="60" y="94" width="136" height="30" rx="7"/><rect x="60" y="134" width="136" height="30" rx="7"/><rect x="60" y="174" width="136" height="30" rx="7"/></g></svg></div>
+  <h1>RAIDPool verbinden</h1>
+  <p>Einmal koppeln – danach findet die App deinen Server zu Hause von selbst und unterwegs über Home Assistant.</p>
+
+  <div class="card">
+    <h2>Im Heimnetz</h2>
+    <div id="list"><span class="spin"></span> <span class="muted">Suche RAIDPool …</span></div>
+    <input id="addr" type="url" placeholder="oder Adresse eingeben, z. B. 192.168.1.5" autocapitalize="off" autocorrect="off">
+    <p class="muted" style="margin:8px 0 0">Code in RAIDPool unter <b>Freigaben → Weitere Zugriffsarten → Windows-App, Android-App und Handy → Gerät koppeln</b>.</p>
+    <input id="code" class="code" inputmode="numeric" maxlength="6" placeholder="––––––">
+    <div class="row"><button id="pair">Koppeln</button><button class="t" id="again">Erneut suchen</button></div>
+    <div class="err" id="err1"></div>
+  </div>
+
+  <div class="card">
+    <h2>Unterwegs über Home Assistant</h2>
+    <p>Mit deinem Home-Assistant-Konto anmelden (eigene Domain, Cloudflare, Nabu Casa …). Die App bekommt die Rechte dieses Kontos.</p>
+    <input id="ha" type="url" placeholder="https://homeassistant.example.de" autocapitalize="off" autocorrect="off">
+    <button id="haBtn">Mit Home Assistant anmelden</button>
+    <div class="err" id="err2"></div>
+  </div>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+let pick = "";
+async function scan() {
+  $("#list").innerHTML = '<span class="spin"></span> <span class="muted">Suche RAIDPool …</span>';
+  try {
+    const r = await rpNative("discover", {});
+    const l = r.list || [];
+    if (!l.length) { $("#list").innerHTML = '<p class="muted" style="margin:4px 0">Kein RAIDPool gefunden – Adresse unten eingeben oder unterwegs über Home Assistant anmelden.</p>'; return; }
+    if (l.length === 1) pick = l[0].url;
+    $("#list").innerHTML = l.map((x) => `<div class="srv ${x.url === pick ? "on" : ""}" data-u="${x.url}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><div><b>${x.name || "RAIDPool"}</b><small>${x.url.replace("http://", "")} · Version ${x.version || "?"}</small></div></div>`).join("");
+    if (r.ha && !$("#ha").value) $("#ha").value = r.ha;
+  } catch (e) { $("#list").textContent = e.message; }
+}
+$("#list").onclick = (e) => { const x = e.target.closest("[data-u]"); if (!x) return; pick = x.dataset.u; $("#addr").value = ""; document.querySelectorAll(".srv").forEach((s) => s.classList.toggle("on", s === x)); $("#code").focus(); };
+$("#again").onclick = scan;
+$("#pair").onclick = async () => {
+  const url = $("#addr").value.trim() || pick, code = $("#code").value.trim();
+  $("#err1").textContent = "";
+  if (!url) return ($("#err1").textContent = "Bitte einen Server wählen oder eine Adresse eingeben.");
+  if (code.length < 6) return ($("#err1").textContent = "Bitte den 6-stelligen Code eingeben.");
+  $("#pair").disabled = true;
+  try { await rpNative("pair", { url, code }); } catch (e) { $("#err1").textContent = e.message; }
+  $("#pair").disabled = false;
+};
+$("#haBtn").onclick = async () => {
+  const url = $("#ha").value.trim(); $("#err2").textContent = "";
+  if (!url) return ($("#err2").textContent = "Bitte die Adresse von Home Assistant eingeben.");
+  $("#haBtn").disabled = true;
+  try { await rpNative("ha", { url }); } catch (e) { $("#err2").textContent = e.message; }
+  $("#haBtn").disabled = false;
+};
+window.rpSetupHaError = (m) => { $("#err2").textContent = m; $("#haBtn").disabled = false; };
+scan();
+</script>
+</body>
+</html>

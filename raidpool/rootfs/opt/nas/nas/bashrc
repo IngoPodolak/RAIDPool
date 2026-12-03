@@ -1,0 +1,22 @@
+# RAIDPool-Terminal
+[ -f /etc/bash.bashrc ] && . /etc/bash.bashrc
+[ -f ~/.bashrc ] && . ~/.bashrc
+
+export HISTFILE=${RAIDPOOL_DATA:-/data}/term_history HISTSIZE=5000 HISTFILESIZE=20000 HISTCONTROL=ignoreboth
+shopt -s histappend checkwinsize
+PROMPT_COMMAND='history -a'
+PS1='\[\e[1;34m\]raidpool\[\e[0m\]:\[\e[1;36m\]\w\[\e[0m\]\$ '
+
+alias ls='ls --color=auto' ll='ls -alh --color=auto' la='ls -A --color=auto' grep='grep --color=auto'
+alias ..='cd ..'
+# Gewohnte Wege wie in der Terminal-&-SSH-App
+[ -d /homeassistant ] && alias cdc='cd /homeassistant'
+export EDITOR=nano
+
+if [ -z "$RAIDPOOL_BANNER_SHOWN" ]; then
+  export RAIDPOOL_BANNER_SHOWN=1
+  _rp_dirs=""; for _d in /share /media /ssl /backup /addons /apps /addon_configs /app_configs; do [ -d "$_d" ] && _rp_dirs="$_rp_dirs, $_d"; done
+  echo -e "\e[1mRAIDPool-Terminal\e[0m – Home Assistant: \e[36m/homeassistant\e[0m (config)$_rp_dirs"; unset _rp_dirs _d
+  echo -e "Pools: \e[36m/mnt/nas/pools\e[0m · Befehle: \e[33mha\e[0m (z. B. ha core check, ha core restart, ha addons), nano, vim, htop, git, jq, curl"
+  echo
+fi

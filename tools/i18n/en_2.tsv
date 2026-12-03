@@ -1,0 +1,330 @@
+395	An SSD can be used by several pools at the same time – each pool gets its own folder.
+396	Set up …
+397	Settings
+398	In cache
+399	Mover running
+400	Mover running: {}/{}
+401	New files are first written to the SSD (fast) and later moved to the disks automatically – and duplicated there. The cache does not count toward pool storage. Until it is moved, a file exists only once (on the SSD).
+402	Nothing moved yet
+403	Folder in the HA data area, not included in HA backups
+404	SSD cache for
+405	Turn on SSD cache for this pool
+406	SSD cache for {}
+407	SSD cache saved
+408	Write protection active – the cache only works without read_only.
+409	Move immediately from fill level (%)
+410	Saving …
+411	Move everything daily at
+412	Move after … minutes without changes (0 = only at night/by fill level)
+413	Last moved:
+414	own SSD
+415	no SSD – hardly adds speed
+416	not active
+417	mounted read-only
+418	of max.
+419	{} files · {} of max. {}
+420	{} · files are stored only 1× until they are moved
+421	=
+422	– archive/download parts (.rar, .part, .7z, .zip …) stay on the SSD (usually deleted after unpacking); a folder is only moved once nothing has happened in it for that many minutes (download/unpacking finished). If the SSD gets full, files are moved anyway.
+423	⚡ SSD cache off
+424	File was changed while moving
+425	The cache could not be emptied completely (files in use?) – please try again later
+426	The selected SSD is not mounted
+427	The selected SSD is mounted read-only
+428	This disk belongs to a pool and cannot also be a cache
+429	Size does not match
+430	Write protection active – the SSD cache needs write access (turn off 'read_only')
+431	Home Assistant system SSD
+432	The RAIDPool entities have not been created in Home Assistant yet – please wait a moment
+433	No MQTT connection yet – the dashboard can only be created once the entities exist in HA
+434	The Cloudflare token is needed for the certificate
+435	No Cloudflare token – please maintain the DNS record yourself
+436	No router with UPnP found (FritzBox: “Allow independent port sharing”)
+437	No Cloudflare zone for
+438	No Cloudflare zone for {} (token needs Zone:DNS:Edit)
+439	No certificate yet
+440	RAIDPool – direct route for share links
+441	Token needs Zone:DNS:Edit
+442	Certificate
+443	Certificate {} not readable
+444	is already in use (e.g. by the Cloudflare tunnel) – please use a name of its own such as direct.example.com
+445	not readable
+446	{} is already in use (e.g. by the Cloudflare tunnel) – please use a name of its own such as direct.example.com
+447	Unmount failed (disk still in use?)
+448	File system '
+449	File system '{}' is not supported
+450	File system not clean (e.g. after a power failure) – mounted read-only, please check
+451	File system not clean (e.g. after a power failure) – mounted with write access anyway
+452	Mount failed
+453	No access to the disk. In Home Assistant, turn off “Protection mode” for the RAIDPool app and restart the app.
+454	Mounted read-only – Windows was not shut down completely (fast startup/hibernation) or the file system is not clean. “Check and repair” restores write access.
+455	Partition not found
+456	The system disk is not mounted
+457	– Windows was not shut down completely (fast startup). Shut the disk down cleanly in Windows or mount it read-only.
+458	Start
+459	data is kept · approx.
+460	A thorough test before use finds assembly faults and early failures before any data is on the disk. After the surface test, the SMART long test runs automatically. The result is sent as a notification in Home Assistant.
+461	Thorough (write and read)
+462	Now
+463	measurements since
+464	No values yet – they are recorded regularly from now on.
+465	Test disk
+466	Test disk: {}
+467	Disk test started
+468	Disk test running
+469	hours
+470	Temperature (°C)
+471	Start test
+472	Test …
+473	History
+474	To confirm, enter the serial number:
+475	loading …
+476	erases everything on the disk
+477	{} errors
+478	{} measurements since {}
+479	=
+480	· approx. {} hours
+481	– data is kept · approx. {} hours
+482	– test a new disk before use
+483	– last {}: {}
+484	🧪 Disk test
+485	🧪 Disk test {}
+486	The disk belongs to a pool
+487	The disk belongs to a RAID array
+488	The disk is mounted – unmount it first
+489	The system disk cannot be tested
+490	Error: {} bad blocks. {}
+491	A test is already running for this disk
+492	No errors found – the disk can be used.
+493	Surface test
+494	Surface test: read and compare
+495	Surface test: write
+496	Disk not found
+497	To confirm, enter the disk's serial number
+498	bad blocks.
+499	% · other disk load
+500	(files no longer present)
+501	(disks or network shares outside the pools)
+502	(whole pool)
+503	(total)
+504	(top level)
+505	(saved immediately)
+506	+ Choose folder …
+507	+ Add folder
+508	+ Add source …
+509	+ {} other names
+510	Mark all files of this folder that also exist elsewhere
+511	Mark all duplicates in this folder for deletion
+512	All pools ›
+513	Mark all here
+514	Mark all
+515	All are shown again
+516	Show all again
+517	Delete everything permanently
+518	View
+519	Number of copies
+520	Run
+521	Excluded folders
+522	Selected:
+523	Clear selection
+524	Automatically when idle
+525	Mark automatically:
+526	Keep
+527	Search specific folders
+528	Hide until the next search
+529	Hidden until the next search
+530	Byte by byte
+531	Keep the file with the shortest path
+532	Files from … KB
+533	Show files
+534	Files also exist elsewhere
+535	Delete files?
+536	files not restored (already exist
+537	Files are
+538	Files like “Photo (1).jpg” or “Photo - Copy.jpg” whose original is next to them
+539	files ·
+540	files · ignored since
+541	Files with a copy in another folder
+542	File size
+543	Update the file list before searching
+544	File name
+545	Permanently ignored
+546	Empty the whole recycle bin permanently now? This cannot be undone.
+547	The recycle bin is turned off – files are deleted permanently right away.
+548	The
+549	The files go to the recycle bin first and are deleted permanently after
+550	The files go to the recycle bin first and are deleted permanently after {} days.
+551	The source is searched in addition to the pools – duplicates are also found between pool and source.
+552	The {} folders with the most duplicates of {}.
+553	Delete these files permanently? This cannot be undone.
+554	Never show these files again
+555	Exclude this folder
+556	Keep this folder
+557	Keep this folder, mark the copies elsewhere
+558	Ignore once
+559	Duplicate search settings
+560	Settings saved
+561	Deleted permanently
+562	Delete permanently
+563	=
+564	Deleted {}
+565	Move deleted files to the recycle bin first
+566	Targeted duplicate search started
+567	Groups
+568	groups so far · CPU
+569	Thorough – read files completely
+570	At most every … hours
+571	Show ignored
+572	Always ignore
+573	Keep the newest file in all groups
+574	Keep the oldest file in all groups
+575	Before deleting, each file is compared byte by byte with the one that stays. The files have already disappeared from the list.
+576	None
+577	No subfolders.
+578	No ignored duplicates.
+579	No other connected disks or shares. You add network shares on the “Disks” tab.
+580	None – all folders are searched.
+581	Keep shortest path
+582	Idle = CPU below … %
+583	Idle for … minutes
+584	Read speed max. … MB/s
+585	Last search
+586	Last search: {} · {} · {}{}
+587	Deletion finished:
+588	Deleting
+589	Manual
+590	Mark
+591	At least one file per group must stay
+592	Compare with all other files
+593	By folder
+594	On a schedule
+595	Keep newest
+596	Newest first
+597	Stop ignoring
+598	No folder chosen yet.
+599	No search run yet.
+600	Never searched
+601	Show only duplicates in this folder
+602	Show only groups with files in this folder
+603	Search only specific folders
+604	Only the pools are searched.
+605	Only in
+606	Only in: {}
+607	Compare only within the selected folders
+608	Folder excluded
+609	Exclude folder
+610	Search folders …
+611	Choose folders for the search
+612	Add folder
+613	Folder is already excluded
+614	Folders with the most duplicates of
+615	Loading folders …
+616	Folder is searched again
+617	Folders whose files mostly also exist in other folders – e.g. an “Unsorted” folder next to sorted albums. Only files with a copy left elsewhere are marked.
+618	Keep recycle bin … days
+619	Recycle bin emptied
+620	Wasted space
+621	Choose pool
+622	Source removed
+623	Source for the duplicate search
+624	Source added – will be searched next time
+625	Fast – samples (recommended)
+626	Fast: same size and same content at 10 places (about 0.8 MB read per file instead of the whole file). Before deleting, each file is always compared byte by byte with the one that stays – so a false match cannot delete anything.
+627	Write protection active – deleting is only possible after turning off read_only
+628	Only starts when the computer has been idle for a few minutes and pauses immediately as soon as it gets something to do.
+629	Start search
+630	Search by name or folder …
+631	Days and time
+632	days, emptied automatically
+633	days.
+634	Comparison
+635	More
+636	Load {} more of {}
+637	Show again
+638	Restored – will reappear in the pool after the next scan
+639	Restore
+640	Ignored permanently
+641	Shown again
+642	Choose one or more folders. Excluded folders stay excluded.
+643	Schedule
+644	Also search
+645	currently not found
+646	mark all here
+647	other names
+648	also elsewhere
+649	selected ·
+650	marked outside the folder
+651	used by duplicates
+652	to be freed
+653	deleted
+654	same name
+655	marked in the folder
+656	moved to the recycle bin
+657	marked by copy names
+658	compared with a remaining copy.
+659	this folder only
+660	paused – computer busy
+661	different names
+662	will be freed
+663	will be freed. Each file is first compared once more
+664	will be deleted
+665	will after
+666	for deletion
+667	{} / {} files · {} read · {} groups so far · CPU {} % · other disk load {} MB/s
+668	{} / {} · {} free
+669	{} files
+670	Delete {} files?
+671	{} files not restored (already exist)
+672	{} files are {}
+673	{} files like “Photo (1).jpg” or “Photo - Copy.jpg” whose original is next to them · {}
+674	{} files {}
+675	{} files, {} free · {} skipped
+676	{} of {} files also exist elsewhere · {} · {}
+677	{} will be freed
+678	{} will be freed. Each file is first compared once more
+679	{} for deletion
+680	{} · {} copies ·
+681	{}{} files · ignored since {} {}
+682	· {} files · {}
+683	· {} files · {} · emptied automatically after {} days
+684	· {} skipped (last copy stays)
+685	Keep oldest
+686	Oldest first
+687	Show skipped
+688	skipped
+689	skipped (last copy stays
+690	– also finds copies outside the folders
+691	… and disk load below … MB/s
+692	✓ stays
+693	✕ Clear filter
+694	🎉 No duplicates found.
+695	💡 Suggestions
+696	📂 Only duplicates with files in
+697	🗐 Copies detected by name
+698	🗑 Recycle bin
+699	% of the files are sorted in
+700	(compared with everything)
+701	Duplicate search is already running
+702	Already exists
+703	Already exists: {}
+704	Content changed, skipped
+705	Content changed, skipped: {}
+706	Name contains “
+707	Name contains “{}”
+708	Write protection active – to delete, turn off 'read_only' in the add-on options
+709	Invalid entry
+710	Remaining file not found
+711	Remaining file not found: {}
+712	other folders
+713	{} % of the files are sorted in {} other folders
+714	+ New folder
+715	Choose this folder
+716	Name of the new folder
+717	No pool yet.
+718	Choose folder
+719	Folder “
+720	Folder “{}” created
+721	Write protection active – no new folders possible
+722	whole pool
+723	{} (whole pool)
+724	” created

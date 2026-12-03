@@ -1,0 +1,337 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<style>
+:root{--bg:#f3f3f3;--card:#fff;--fg:#1b1b1b;--mu:#616161;--acc:#0f6cbd;--ok:#13a10e;--bad:#d13438;--line:#e5e5e5;--onacc:#fff}
+html.dark{--bg:#202020;--card:#2b2b2b;--fg:#fff;--mu:#b4b4b4;--line:#3d3d3d;--ok:#6ccb5f;--bad:#ff99a4}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--fg);font-size:14px;user-select:none;-webkit-user-select:none;overflow:hidden}
+.main{height:100%;display:grid;grid-template-columns:220px 1fr}
+.steps{padding:18px 14px;border-right:1px solid var(--line);display:flex;flex-direction:column}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;margin:2px 6px 20px}
+.st{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;font-size:13.5px;color:var(--mu)}
+.st b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;border:1.5px solid var(--line);color:var(--mu);flex:none;font-weight:600}
+.st.done b{background:var(--ok);border-color:var(--ok);color:#fff}
+.st.on{background:var(--card);color:var(--fg);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}.st.on b{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+.help{margin:auto 8px 4px;font-size:12px;color:var(--mu);line-height:1.45}
+.pane{padding:24px 32px 22px;display:flex;flex-direction:column;min-height:0;overflow:auto}
+.prog{height:4px;background:var(--line);border-radius:2px;margin-bottom:18px;overflow:hidden;flex:none}.prog i{display:block;height:100%;background:var(--acc);transition:width .3s}
+h1{font-size:24px;margin:0 0 6px;font-weight:600}.lead{color:var(--mu);margin:0 0 18px;line-height:1.45}
+.foot{margin-top:auto;display:flex;align-items:center;gap:10px;padding-top:16px}
+button{font:inherit;cursor:pointer}
+.btn{padding:8px 18px;border-radius:6px;background:var(--card);border:1px solid var(--line);color:var(--fg)}
+.btn:hover{filter:brightness(.97)}html.dark .btn:hover{filter:brightness(1.15)}
+.btn.p{background:var(--acc);border-color:var(--acc);color:var(--onacc)}.btn:disabled{opacity:.45;cursor:default}
+.btn.ghost{border:0;background:transparent;color:var(--acc);padding-left:0}
+.sp{flex:1}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cards.three{grid-template-columns:1fr 1fr 1fr}
+.cd{background:var(--card);border-radius:10px;padding:14px;border:1px solid var(--line);font-size:13px;line-height:1.45}
+.cd b{display:block;font-size:14px;margin:8px 0 3px}.cd .em{font-size:22px}
+.srv{display:flex;align-items:center;gap:14px;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:10px;cursor:pointer;width:100%;text-align:left;color:var(--fg)}
+.srv.sel{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
+.srv small{display:block;color:var(--mu);font-size:12.5px;margin-top:2px}
+.ok{color:var(--ok);font-size:13px}.bad{color:var(--bad);font-size:13px;line-height:1.45}
+.spin{width:16px;height:16px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--acc) 25%,transparent);border-top-color:var(--acc);display:inline-block;vertical-align:-3px;animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+.field{margin-bottom:14px}.field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+input[type=text]{width:100%;background:var(--card);border:1px solid var(--line);border-bottom:2px solid var(--mu);border-radius:6px;padding:9px 12px;font:inherit;color:var(--fg);outline:none;user-select:text}
+input[type=text]:focus{border-bottom-color:var(--acc)}
+.hint{font-size:12.5px;color:var(--mu);margin-top:5px;line-height:1.45}
+.code{display:flex;gap:8px}.code input{width:48px;height:58px;border-radius:8px;background:var(--card);border:1.5px solid var(--line);text-align:center;font-size:26px;font-weight:600;color:var(--fg);outline:none}
+.code input:focus{border-color:var(--acc)}.code input.f{border-color:var(--acc)}.code.e input{border-color:var(--bad)}
+.how{display:flex;gap:16px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:16px}
+.mini{width:210px;border-radius:8px;background:#eef0f4;padding:8px;font:11px "Segoe UI",sans-serif;color:#1c1f24;flex:none}
+.mini .c{background:#fff;border-radius:10px;padding:8px}.mini .hl{outline:2px solid #e5484d;border-radius:6px;margin:6px 0;font-weight:600;font-size:18px;letter-spacing:4px;padding:2px 4px}
+.tg{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.tg small{display:block;color:var(--mu);font-size:12px}
+.sw{width:40px;height:20px;border-radius:10px;background:var(--acc);position:relative;flex:none;margin-left:auto;transition:background .15s}
+.sw::after{content:"";position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--onacc);transition:all .15s}
+.sw.off{background:transparent;box-shadow:inset 0 0 0 1.5px var(--mu)}.sw.off::after{right:23px;background:var(--mu)}
+.look{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.lk{border:2px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);cursor:pointer;padding:0;text-align:left;color:var(--fg)}.lk.sel{border-color:var(--acc)}
+.lk .pv{height:140px;padding:10px}.lk .t{padding:10px 12px;font-size:13.5px;font-weight:600}.lk .t small{display:block;font-weight:400;color:var(--mu)}
+.big{width:80px;height:80px;border-radius:50%;background:color-mix(in srgb,var(--ok) 16%,transparent);display:grid;place-items:center;font-size:38px;color:var(--ok);margin:6px 0 14px}
+.sum{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 14px}
+.sum div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}.sum div:last-child{border:0}.sum span:first-child{color:var(--mu)}
+.step{display:none;flex:1;flex-direction:column;min-height:0}.step.on{display:flex}
+</style></head><body>
+<div class="main">
+  <div class="steps">
+    <div class="logo"><svg width="30" height="30" viewBox="0 0 256 256"><rect width="256" height="256" rx="56" fill="#03a9f4"/><rect x="44" y="36" width="168" height="184" rx="18" fill="#fff"/><g fill="#03a9f4"><rect x="60" y="54" width="136" height="30" rx="7"/><rect x="60" y="94" width="136" height="30" rx="7"/><rect x="60" y="134" width="136" height="30" rx="7"/><rect x="60" y="174" width="136" height="30" rx="7"/></g><g fill="#4cd964"><circle cx="180" cy="69" r="5"/><circle cx="180" cy="109" r="5"/><circle cx="180" cy="149" r="5"/></g></svg>RAIDPool</div>
+    <div id="nav"></div>
+    <div class="help">Die Einrichtung lässt sich jederzeit über das Tray-Menü → „Server-Verbindung …“ wiederholen.</div>
+  </div>
+  <div class="pane">
+    <div class="prog"><i id="prog"></i></div>
+
+    <section class="step" data-s="0">
+      <h1>Willkommen bei RAIDPool für Windows</h1>
+      <p class="lead">In wenigen Schritten verbindest du diesen PC mit deinem RAIDPool-Server – danach sind deine Dateien daheim und unterwegs direkt in Windows verfügbar.</p>
+      <div class="cards">
+        <div class="cd"><span class="em">🗂️</span><b>Dateimanager</b>Server, PC, OneDrive und Google Drive an einem Ort – wie der Explorer.</div>
+        <div class="cd"><span class="em">⚡</span><b>Schnellsuche</b>Win+Umschalt+F findet Dateien und Inhalte auf dem Server in Sekunden.</div>
+        <div class="cd"><span class="em">📝</span><b>Direkt bearbeiten</b>Dateien öffnen sich in Word, Excel &amp; Co. – Speichern geht zurück auf den Server.</div>
+        <div class="cd"><span class="em">🔔</span><b>Im Blick</b>Tray-Symbol mit Zustand des Servers und Meldungen bei Problemen.</div>
+      </div>
+      <div class="foot"><span class="hint">Dauert etwa 2 Minuten.</span><span class="sp"></span><button class="btn ghost" onclick="post({cmd:'later'})" title="Der Dateimanager funktioniert schon für diesen PC – gekoppelt wird später über das Tray-Symbol">Später koppeln</button><button class="btn p" onclick="go(1)">Los geht’s →</button></div>
+    </section>
+
+    <section class="step" data-s="1">
+      <div id="find-auto">
+        <h1>RAIDPool im Heimnetz finden</h1>
+        <p class="lead">Die App sucht deinen Server automatisch. Wähle ihn aus.</p>
+        <div id="found"></div>
+        <div class="hint" id="searching"><span class="spin"></span>&nbsp; Suche läuft …</div>
+        <div id="none" hidden>
+          <div class="cd" style="line-height:1.75"><b style="margin-top:0">Noch nichts gefunden – so schaltest du den Zugang ein:</b>1. RAIDPool im Browser oder in Home Assistant öffnen<br>2. <b style="display:inline">Freigaben</b> → Bereich <b style="display:inline">„Windows-App und Handy“</b><br>3. Auf <b style="display:inline">„Gerät koppeln“</b> tippen – die App sucht hier von selbst weiter</div>
+          <div class="hint" style="margin-top:10px">Ist dieser PC im selben Netz wie der Server? Im Gäste-WLAN oder mit VPN klappt die Suche nicht – dann die Adresse selbst eingeben.</div>
+          <div class="hint" style="margin-top:6px">Gerade nicht zu Hause? <a href="#" onclick="go(2);haPairShow();return false">Mit der Home-Assistant-Anmeldung koppeln</a></div>
+        </div>
+      </div>
+      <div id="find-manual" hidden>
+        <h1>Adresse selbst eingeben</h1>
+        <p class="lead">Die IP-Adresse oder den Namen deines Servers – so wie du Home Assistant im Heimnetz aufrufst.</p>
+        <div class="field"><label for="addr">Adresse im Heimnetz</label><input type="text" id="addr" placeholder="z. B. 192.168.1.5" spellcheck="false">
+          <div class="hint">Port 5010 wird automatisch ergänzt. Beispiele: 192.168.1.5 · homeassistant.local · nas</div></div>
+        <div id="checkres"></div>
+      </div>
+      <div class="foot"><button class="btn ghost" id="toggleManual" onclick="toggleManual()">Adresse selbst eingeben</button><button class="btn ghost" onclick="post({cmd:'later'})">Später koppeln</button><span class="sp"></span>
+        <button class="btn" onclick="go(0)">← Zurück</button><button class="btn p" id="next1" onclick="go(2)" disabled>Weiter →</button></div>
+    </section>
+
+    <section class="step" data-s="2">
+      <h1>Diesen PC koppeln</h1>
+      <p class="lead">Damit nur deine Geräte auf den Server dürfen, bestätigst du diesen PC einmalig mit einem Code.</p>
+      <div class="field"><label>Kopplungscode</label><div class="code" id="code">
+        <input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"></div>
+        <div id="pairres" style="margin-top:10px"></div></div>
+      <div class="how"><div class="mini"><div class="c"><b>💻 Windows-App und Handy</b> <span style="background:#e3f6ee;color:#1f8a5f;border-radius:6px;padding:0 5px">läuft</span>
+        <div class="hl">4 1 2 4 7 8</div><div style="color:#888">Diesen Code in der App eingeben</div><div style="margin-top:6px;display:inline-block;background:#f1f3f6;border-radius:8px;padding:3px 8px">Gerät koppeln</div></div></div>
+        <div style="font-size:13px;line-height:1.6"><b>Wo finde ich den Code?</b><br>In RAIDPool: <b>Freigaben → „Windows-App und Handy“ → „Gerät koppeln“</b>. Der Code gilt 10 Minuten.
+          <div class="hint">Link aus dem QR-Code kopiert? Einfach hier einfügen (Strg+V).</div></div></div>
+      <div class="hint" style="margin:-4px 0 12px">Nicht zu Hause? <a href="#" onclick="haPairShow();return false">Stattdessen mit der Home-Assistant-Anmeldung koppeln</a></div>
+      <div id="hapair" hidden class="field"><div style="display:flex;gap:8px"><input type="text" id="haurl2" placeholder="Home-Assistant-Adresse, z. B. https://homeassistant.example.de" spellcheck="false" style="flex:1">
+        <button class="btn p" onclick="haPair()">Anmelden und koppeln</button></div><div id="hapres" style="margin-top:6px"></div></div>
+      <div class="foot"><button class="btn ghost" onclick="post({cmd:'openweb',url:S.local})">RAIDPool im Browser öffnen</button><span class="sp"></span>
+        <button class="btn" onclick="go(1)">← Zurück</button><button class="btn p" id="pairBtn" onclick="pair()" disabled>Koppeln →</button></div>
+    </section>
+
+    <section class="step" data-s="3">
+      <h1>Auch unterwegs verbinden? <span style="font-size:14px;color:var(--mu);font-weight:400">(optional)</span></h1>
+      <p class="lead">Außer Haus wechselt die App von selbst auf eine Internet-Adresse. Es geht über deinen Home-Assistant-Zugang (Cloudflare, Nabu Casa, eigene Domain …) und/oder eine eigene RAIDPool-Adresse – beides darf eingerichtet sein.</p>
+      <div class="field"><label for="haurl">🏠 Über Home Assistant <span style="color:var(--mu);font-weight:400">– mit deiner HA-Anmeldung, nur deine Freigaben</span></label>
+        <div style="display:flex;gap:8px"><input type="text" id="haurl" placeholder="z. B. https://homeassistant.example.de oder https://xyz.ui.nabu.casa" spellcheck="false" style="flex:1">
+        <button class="btn p" id="haBtn" onclick="haLogin()">Anmelden</button></div>
+        <div id="hares" style="margin-top:6px"><div class="hint">Die Anmeldung öffnet sich im Browser – wie bei der HA-Handy-App. Passwort und Zwei-Faktor bleiben bei Home Assistant.</div></div></div>
+      <div class="field"><label for="pub">🌍 Eigene RAIDPool-Adresse <span style="color:var(--mu);font-weight:400">– schneller, z. B. eigener Cloudflare-Tunnel auf Port 5010</span></label><input type="text" id="pub" placeholder="z. B. https://nas.example.de" spellcheck="false">
+        <div class="hint">Wird aus RAIDPool übernommen, wenn dort hinterlegt. Leer lassen, wenn du keine hast.</div><div id="pubres" style="margin-top:6px"></div></div>
+      <div class="cards three" style="margin-top:4px"><div class="cd" style="text-align:center"><span class="em">🏠</span><b>Daheim</b><span id="homeaddr">direkt im Heimnetz</span></div>
+        <div class="cd" style="text-align:center"><span class="em">🌍</span><b>Unterwegs</b>wechselt automatisch</div><div class="cd" style="text-align:center"><span class="em">🔐</span><b>Sicher</b>nur deine Rechte und Freigaben</div></div>
+      <div class="foot"><button class="btn ghost" onclick="$('#pub').value='';go(4)">Überspringen</button><span class="sp"></span>
+        <button class="btn" onclick="go(S.haPaired ? 1 : 2)">← Zurück</button><button class="btn p" onclick="savePub()">Weiter →</button></div>
+    </section>
+
+    <section class="step" data-s="4">
+      <div id="opts">
+        <h1>Wie soll die App arbeiten?</h1>
+        <p class="lead">Alles lässt sich später im Tray-Menü ändern.</p>
+        <div class="field" style="margin-bottom:6px"><label for="dev">Name dieses Geräts</label><input type="text" id="dev" spellcheck="false"></div>
+        <div id="toggles"></div>
+      </div>
+      <div id="looks" hidden>
+        <h1>Welche Optik gefällt dir?</h1>
+        <p class="lead">Die App kann aussehen wie RAIDPool im Browser – oder wie Windows selbst (hell/dunkel und Akzentfarbe automatisch).</p>
+        <div class="look">
+          <button class="lk" data-look="raidpool" onclick="setLook('raidpool')"><div class="pv" style="background:#eef0f4"><div style="background:#fff;border-radius:14px;height:100%;padding:10px"><div style="display:flex;gap:6px"><span style="background:#3d9df3;color:#fff;border-radius:12px;padding:3px 10px;font-size:11px">Dateien</span><span style="font-size:11px;color:#666;padding:3px">Platten</span></div><div style="margin-top:10px;height:10px;background:#f1f3f6;border-radius:5px"></div><div style="margin-top:6px;height:10px;background:#f1f3f6;border-radius:5px;width:70%"></div><div style="margin-top:6px;height:10px;background:#f1f3f6;border-radius:5px;width:85%"></div></div></div><div class="t">RAIDPool-Design<small>rund, farbig – wie in Home Assistant</small></div></button>
+          <button class="lk" data-look="windows" onclick="setLook('windows')"><div class="pv" id="winpv"><div class="wpv" style="border-radius:4px;height:100%;padding:10px"><div style="display:flex;gap:6px"><span class="wtab" style="font-size:11px;padding:3px 6px">Dateien</span><span style="font-size:11px;opacity:.6;padding:3px">Platten</span></div><div class="wl" style="margin-top:10px;height:9px"></div><div class="wl" style="margin-top:6px;height:9px;width:70%"></div><div class="wl" style="margin-top:6px;height:9px;width:85%"></div></div></div><div class="t">Windows<small>folgt hell/dunkel und Akzentfarbe von Windows</small></div></button>
+        </div>
+      </div>
+      <div class="foot"><span class="sp"></span><button class="btn" onclick="back4()">← Zurück</button><button class="btn p" onclick="next4()">Weiter →</button></div>
+    </section>
+
+    <section class="step" data-s="5">
+      <div class="big">✓</div>
+      <h1>Fertig – dieser PC ist verbunden</h1>
+      <p class="lead">RAIDPool sitzt jetzt unten rechts im Tray.</p>
+      <div class="sum" id="sum"></div>
+      <div class="foot"><span class="sp"></span><button class="btn p" onclick="finish()">RAIDPool öffnen</button></div>
+    </section>
+  </div>
+</div>
+<script>
+"use strict";
+const $ = (q) => document.querySelector(q);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const STEPS = ["Willkommen", "RAIDPool finden", "Koppeln", "Unterwegs", "Einstellungen", "Fertig"];
+const S = { step: 0, servers: [], sel: null, local: "", pub: "", name: "", look: "windows", manual: false, paired: false, server: "",
+  opts: { autostart: true, ctx: true, thumbs: true, drives: false, defmgr: false } };
+const OPTS = [["autostart", "Beim Anmelden starten", "Tray-Symbol und Schnellsuche sind sofort da"], ["ctx", "Einträge im Explorer-Rechtsklick", "Link teilen, in RAIDPool zeigen, packen/entpacken"],
+  ["thumbs", "Vorschaubilder im Explorer vom Server", "Fotos und Videos auf dem Server erscheinen schneller"], ["drives", "Freigaben als Laufwerke verbinden", "z. B. S: für den Server"],
+  ["defmgr", "Ordner und Win+E in RAIDPool öffnen", "RAIDPool statt Windows-Explorer"]];
+const post = (m) => window.chrome.webview.postMessage(m);
+
+function render() {
+  $("#nav").innerHTML = STEPS.map((s, i) => `<div class="st ${i < S.step ? "done" : i === S.step ? "on" : ""}"><b>${i < S.step ? "✓" : i + 1}</b>${s}</div>`).join("");
+  $("#prog").style.width = Math.round(S.step / 5 * 100) + "%";
+  document.querySelectorAll(".step").forEach((x) => x.classList.toggle("on", +x.dataset.s === S.step));
+}
+function go(n) {
+  if (n >= 3 && !S.paired) n = 2;
+  S.step = n; render();
+  if (n === 1) { if (!S.manual) post({ cmd: "discover" }); updateNext1(); }
+  if (n === 2) setTimeout(() => codeBoxes()[firstEmpty()].focus(), 50);
+  if (n === 3) $("#homeaddr").textContent = "über " + (S.local.replace(/^https?:\/\//, "").replace(/:5010$/, "") || "das Heimnetz");
+  if (n === 3) {
+    if (!$("#pub").value && S.pub) $("#pub").value = S.pub;
+    if (!$("#haurl").value) $("#haurl").value = S.ha || "";
+    if (S.haok) $("#hares").innerHTML = '<div class="ok">✓ Bei Home Assistant angemeldet – unterwegs verbindet die App darüber.</div>';
+    if ($("#pub").value) post({ cmd: "checkpub", url: $("#pub").value.trim() });
+  }
+  if (n === 4) { $("#opts").hidden = false; $("#looks").hidden = true; renderToggles(); }
+  if (n === 5) renderSum();
+}
+
+// ---- Schritt 2: finden
+function renderFound() {
+  $("#found").innerHTML = S.servers.map((s, i) => `<button class="srv ${S.sel === i ? "sel" : ""}" onclick="pick(${i})">
+    <svg width="36" height="36" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="2" fill="#3d9df3"/><rect x="4" y="13" width="16" height="7" rx="2" fill="#3d9df3"/><path d="M7.3 7.5h.01M7.3 16.5h.01M11 7.5h6M11 16.5h6" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>
+    <div><b>${esc((s.name || "RAIDPool").toUpperCase())}</b><small>${esc(s.url.replace(/^https?:\/\//, ""))} · RAIDPool ${esc(s.version || "")}</small></div><span class="sp"></span><span class="ok">✓ erreichbar</span></button>`).join("");
+  $("#none").hidden = !!S.servers.length || !S.searchedOnce;
+}
+function pick(i) { S.sel = i; S.local = S.servers[i].url; if (S.servers[i].public) S.pub = S.servers[i].public; if (S.servers[i].ha_url) S.ha = S.servers[i].ha_url; S.server = S.servers[i].name; renderFound(); updateNext1(); }
+function toggleManual() {
+  S.manual = !S.manual;
+  $("#find-auto").hidden = S.manual; $("#find-manual").hidden = !S.manual;
+  $("#toggleManual").textContent = S.manual ? "Zurück zur Suche" : "Adresse selbst eingeben";
+  if (S.manual) setTimeout(() => $("#addr").focus(), 30); else post({ cmd: "discover" });
+  updateNext1();
+}
+let chkT = null;
+$("#addr").addEventListener("input", () => {
+  clearTimeout(chkT); S.checked = null; updateNext1();
+  const v = $("#addr").value.trim();
+  $("#checkres").innerHTML = v ? '<span class="hint"><span class="spin"></span>&nbsp; prüfe …</span>' : "";
+  if (v) chkT = setTimeout(() => post({ cmd: "check", url: v }), 450);
+});
+function updateNext1() { $("#next1").disabled = S.manual ? !S.checked : S.sel == null; }
+
+// ---- Schritt 3: koppeln
+const codeBoxes = () => [...document.querySelectorAll("#code input")];
+const firstEmpty = () => Math.max(0, codeBoxes().findIndex((x) => !x.value)) || 0;
+function codeVal() { return codeBoxes().map((x) => x.value).join(""); }
+function setCode(c) { const b = codeBoxes(); for (let i = 0; i < 6; i++) b[i].value = c[i] || ""; markCode(); }
+function markCode() {
+  codeBoxes().forEach((x) => x.classList.toggle("f", !!x.value));
+  $("#code").classList.remove("e"); $("#pairBtn").disabled = codeVal().length !== 6;
+}
+codeBoxes().forEach((inp, i, all) => {
+  inp.addEventListener("input", () => { inp.value = inp.value.replace(/\D/g, "").slice(-1); markCode(); if (inp.value && i < 5) all[i + 1].focus(); if (codeVal().length === 6) pair(); });
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Backspace" && !inp.value && i > 0) { all[i - 1].value = ""; all[i - 1].focus(); markCode(); }
+    if (e.key === "Enter" && codeVal().length === 6) pair();
+  });
+  inp.addEventListener("paste", (e) => { e.preventDefault(); handlePaste((e.clipboardData || {}).getData ? e.clipboardData.getData("text") : ""); });
+});
+function handlePaste(t) {
+  t = (t || "").trim();
+  const m = t.match(/^(https?:\/\/[^\s]+?)\/app\/qr\?c=(\d{6})/i);
+  if (m) { if (/^https:/i.test(m[1])) S.pub = m[1]; else S.local = m[1]; setCode(m[2]); return; }
+  const d = t.replace(/\D/g, ""); if (d.length >= 6) setCode(d.slice(0, 6));
+}
+let pairing = false;
+function pair() {
+  if (pairing || codeVal().length !== 6) return;
+  pairing = true; $("#pairBtn").disabled = true;
+  $("#pairres").innerHTML = '<span class="hint"><span class="spin"></span>&nbsp; Wird gekoppelt …</span>';
+  post({ cmd: "pair", local: S.local, pub: S.pub, code: codeVal(), name: S.name });
+}
+
+// ---- Schritt 4: unterwegs
+let pubT = null;
+$("#pub").addEventListener("input", () => {
+  clearTimeout(pubT); const v = $("#pub").value.trim();
+  $("#pubres").innerHTML = v ? '<span class="hint"><span class="spin"></span>&nbsp; prüfe …</span>' : "";
+  if (v) pubT = setTimeout(() => post({ cmd: "checkpub", url: v }), 600);
+});
+function haLogin() {
+  const v = $("#haurl").value.trim(); if (!v) { $("#haurl").focus(); return; }
+  $("#haBtn").disabled = true; $("#hares").innerHTML = '<span class="hint"><span class="spin"></span>&nbsp; Bitte im Browser bei Home Assistant anmelden …</span>';
+  post({ cmd: "halogin", url: v });
+}
+function haPairShow() { $("#hapair").hidden = false; $("#haurl2").value = S.ha || ""; setTimeout(() => $("#haurl2").focus(), 30); }
+function haPair() {
+  const v = $("#haurl2").value.trim(); if (!v) return;
+  $("#hapres").innerHTML = '<span class="hint"><span class="spin"></span>&nbsp; Bitte im Browser bei Home Assistant anmelden …</span>';
+  post({ cmd: "pairha", url: v, name: S.name });
+}
+function savePub() { S.pub = $("#pub").value.trim(); post({ cmd: "setpub", url: S.pub }); go(4); }
+
+// ---- Schritt 5: Einstellungen und Optik
+function renderToggles() {
+  $("#dev").value = S.name;
+  $("#toggles").innerHTML = OPTS.map(([k, a, b]) => `<div class="tg" onclick="S.opts.${k}=!S.opts.${k};renderToggles()"><div>${a}<small>${b}</small></div><span class="sw ${S.opts[k] ? "" : "off"}"></span></div>`).join("");
+}
+function setLook(l) { S.look = l; document.querySelectorAll(".lk").forEach((x) => x.classList.toggle("sel", x.dataset.look === l)); }
+function next4() {
+  S.name = $("#dev").value.trim() || S.name;
+  if ($("#looks").hidden) { $("#opts").hidden = true; $("#looks").hidden = false; setLook(S.look); return; }
+  go(5);
+}
+function back4() { if (!$("#looks").hidden) { $("#looks").hidden = true; $("#opts").hidden = false; return; } go(3); }
+
+// ---- Schritt 6
+function renderSum() {
+  const row = (a, b) => `<div><span>${a}</span><span>${esc(b)}</span></div>`;
+  $("#sum").innerHTML = row("Server", (S.server ? S.server.toUpperCase() + " · " : "") + S.local.replace(/^https?:\/\//, "")) + (S.pub ? row("Unterwegs", S.pub) : "") + row("Gerät", S.name) + row("Schnellsuche", "Win + Umschalt + F");
+}
+function finish() { post({ cmd: "finish", name: S.name, look: S.look, opts: S.opts }); }
+
+// ---- Nachrichten der App
+window.chrome.webview.addEventListener("message", (e) => {
+  const m = e.data || {};
+  if (m.type === "theme") {
+    document.documentElement.classList.toggle("dark", !!m.dark);
+    document.documentElement.style.setProperty("--acc", m.accent || "#0f6cbd");
+    const pv = $("#winpv"); if (pv) { pv.style.background = m.dark ? "#202020" : "#f3f3f3"; pv.querySelector(".wpv").style.background = m.dark ? "#2b2b2b" : "#fff"; pv.querySelector(".wpv").style.color = m.dark ? "#fff" : "#1b1b1b";
+      pv.querySelector(".wtab").style.borderBottom = "2px solid " + (m.accent || "#0f6cbd"); pv.querySelectorAll(".wl").forEach((x) => (x.style.background = m.dark ? "#3a3a3a" : "#f0f0f0")); }
+  } else if (m.type === "init") {
+    Object.assign(S, { name: m.name || "", local: m.local || "", pub: m.pub || "", look: m.look || "windows" });
+    Object.assign(S.opts, m.opts || {});
+    S.ha = m.ha || ""; S.haok = !!m.haok;
+    $("#pub").value = S.pub;
+    if (m.clip) handlePaste(m.clip);
+    go(m.start || 0);
+  } else if (m.type === "found") {
+    S.searchedOnce = true;
+    for (const s of m.servers || []) if (!S.servers.some((x) => x.url === s.url)) S.servers.push(s);
+    if (S.sel == null && S.servers.length) { const i = Math.max(0, S.servers.findIndex((x) => x.url === S.local)); pick(i); }
+    $("#searching").innerHTML = S.servers.length ? '<button class="btn ghost" onclick="post({cmd:\'discover\'})">⟳ Erneut suchen</button>' : '<span class="spin"></span>&nbsp; Suche läuft … (Heimnetz und eigenes Netz werden geprüft)';
+    renderFound(); updateNext1();
+    if (S.step === 1 && !S.manual && !S.servers.length) setTimeout(() => { if (S.step === 1 && !S.manual && !S.servers.length) post({ cmd: "discover" }); }, 2500);
+  } else if (m.type === "check") {
+    if ($("#addr").value.trim() === "") return;
+    if (m.ok) { S.checked = true; S.local = m.url; S.server = m.name; if (m.pub) S.pub = m.pub; if (m.ha) S.ha = m.ha; $("#checkres").innerHTML = `<div class="ok">✓ RAIDPool gefunden: ${esc((m.name || "").toUpperCase())}, Version ${esc(m.version)}</div>`; }
+    else { S.checked = false; $("#checkres").innerHTML = `<div class="bad">✕ Unter ${esc(m.url)} antwortet kein RAIDPool. Stimmt die Adresse? Ist in RAIDPool unter Freigaben → „Windows-App und Handy“ der Zugang eingeschaltet („Gerät koppeln“)?</div>`; }
+    updateNext1();
+  } else if (m.type === "clip") {
+    handlePaste(m.text);
+  } else if (m.type === "checkpub") {
+    $("#pubres").innerHTML = m.ok ? `<div class="ok">✓ RAIDPool über das Internet erreichbar</div>` : `<div class="bad">✕ Unter dieser Adresse antwortet (noch) kein RAIDPool – du kannst sie trotzdem speichern.</div>`;
+  } else if (m.type === "halogin") {
+    $("#haBtn").disabled = false;
+    if (m.ok) { S.haok = true; S.ha = m.url; $("#hares").innerHTML = '<div class="ok">✓ Bei Home Assistant angemeldet – unterwegs verbindet die App darüber.</div>'; }
+    else $("#hares").innerHTML = `<div class="bad">✕ ${esc(m.error || "Anmeldung fehlgeschlagen")}</div>`;
+  } else if (m.type === "hapaired") {
+    if (m.ok) { S.paired = true; S.haPaired = true; S.haok = true; S.ha = m.url; S.server = m.server || S.server; $("#hapres").innerHTML = '<div class="ok">✓ Gekoppelt über Home Assistant</div>'; setTimeout(() => go(3), 500); }
+    else $("#hapres").innerHTML = `<div class="bad">✕ ${esc(m.error || "Koppeln fehlgeschlagen")}</div>`;
+  } else if (m.type === "paired") {
+    pairing = false;
+    if (m.ok) { S.paired = true; S.server = m.server || S.server; S.local = m.local || S.local; $("#pairres").innerHTML = '<div class="ok">✓ Gekoppelt</div>'; setTimeout(() => go(3), 500); }
+    else { $("#code").classList.add("e"); $("#pairBtn").disabled = false; $("#pairres").innerHTML = `<div class="bad">✕ ${esc(m.error)}</div>`; }
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey && e.key.toLowerCase() === "v") && S.step === 2 && !(document.activeElement && document.activeElement.closest && document.activeElement.closest("#code"))) post({ cmd: "clip" });
+});
+render();
+post({ cmd: "ready" });
+</script></body></html>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="open" path="open/" />
+    <cache-path name="update" path="update/" />
+    <external-files-path name="dl" path="Download/" />
+    <!-- Dateien auf dem Gerät, SD-Karte, USB-Stick (Dateimanager) -->
+    <external-path name="ext" path="." />
+    <root-path name="vol" path="/storage" />
+</paths>

@@ -1,0 +1,381 @@
+1455	Replace disk in {}
+1456	Select disks
+1457	Erase disks and create RAID
+1458	Create RAID
+1459	Creating RAID …
+1460	Delete RAID {}?
+1461	RAID arrays
+1462	Repair
+1463	Spare
+1464	Write protection active – to create or repair a RAID, in the app options
+1465	Software RAID is not available on this system.
+1466	Reshape
+1467	Disks of different sizes: only the size of the smallest one is used.
+1468	Array deleted
+1469	Rebuild
+1470	To confirm, type the name of the array
+1471	To confirm, type the name
+1472	degraded ({} missing)
+1473	contains:
+1474	even number needed
+1475	OK
+1476	no free disk
+1477	delete?
+1478	not usable
+1479	not usable: {}
+1480	=
+1481	{} · {} · {} disks ·
+1482	=
+1483	– none (only add a new disk, e.g. as a spare) –
+1484	⚠️ {} mismatches in the last check
+1485	💡 A RAID array then appears under “Disks” and can be added to a pool like a disk (Overview → “+ Pool” or “+ Add disk”) and shared that way. Individual disks of a RAID 0/5/6/10 cannot be read on other computers.
+1486	File system {} created – the array can be used right away, the initial sync runs in the background
+1487	The Linux kernel of this system does not support software RAID (md)
+1488	The array belongs to pool
+1489	The array belongs to pool {} – remove it from the pool first
+1490	The new disk cannot be used
+1491	There is already an array with this name
+1492	A RAID job is already running
+1493	Adding failed
+1494	JBOD (disks in a row, no redundancy)
+1495	Name: letters, digits, - and _ (max. 24 characters)
+1496	RAID 0 (stripe – fast, no redundancy)
+1497	RAID 5 (1 disk may fail)
+1498	RAID 6 (2 disks may fail)
+1499	Software RAID not available
+1500	Array cannot be stopped (still in use?)
+1501	Array not found
+1502	To confirm, please type the name of the array
+1503	created – the array can be used right away, the initial sync runs in the background
+1504	contains a DrivePool folder
+1505	belongs to a pool
+1506	is mounted – unmount it first
+1507	cannot be used
+1508	remove it from the pool first
+1509	{} cannot be used
+1510	% of
+1511	From fill-level difference (%)
+1512	Reconciliation started
+1513	Activity
+1514	All files that would then be missing or fall below their target duplication are copied to the other disks first. Only once that has fully worked is the disk removed from the pool.
+1515	Nothing is deleted on the disk itself – the files stay in the PoolPart folder and can be read on any computer.
+1516	Balancing started
+1517	When copies differ
+1518	The copies on the disks are not the same. Choose which version to keep – it is transferred to all other disks.
+1519	Keep this one
+1520	Duplication active
+1521	Duplication off
+1522	Establish duplication automatically
+1523	Duplication service
+1524	Real time
+1525	Real time not active
+1526	Real time · {}
+1527	Duplication settings
+1528	Move at most per run (GB)
+1529	In real time (duplicate new and changed files immediately)
+1530	Conflicts
+1531	Copies aligned
+1532	Copies removed
+1533	Copies created
+1534	Copy speed max. (MB/s, 0 = unlimited)
+1535	Last job
+1536	Last job: {} – {} ({})
+1537	Keep at least free per disk (GB)
+1538	Take the newest copy
+1539	No activity yet.
+1540	Only notify, I decide
+1541	folders watched
+1542	Clear and remove disk
+1543	Clearing disk …
+1544	Quiet time before duplicating (seconds)
+1545	Write protection active – paused
+1546	Write protection – duplication paused
+1547	Balance automatically every day
+1548	Daily reconciliation at
+1549	Differing copies
+1550	Queue
+1551	Queue empty
+1552	all changes via the shares
+1553	remove from the pool?
+1554	in queue
+1555	Remove {} from the pool?
+1556	{} · {} % of {}
+1557	Remove surplus copies (e.g. after lowering the target)
+1558	, all file changes
+1559	Copying files to other disks
+1560	files could not be copied – the disk stays in the pool
+1561	The last disk cannot be removed
+1562	Real-time monitoring active
+1563	Real-time monitoring active ({} folders
+1564	Real-time monitoring limited to
+1565	Real-time monitoring limited to {} folders – further changes are detected by the regular reconciliation
+1566	Already running
+1567	Already running: {}
+1568	Size of the copy does not match
+1569	No space for
+1570	No space for {}
+1571	Copies differ and have the same age, please choose
+1572	Copies differ and have the same age, please choose: {}
+1573	Copies differ, please check
+1574	Copies differ, please check: {}
+1575	Not enough disks with free space for
+1576	Not enough disks with free space for {}× : {}
+1577	folders – further changes are detected by the regular reconciliation
+1578	Taking disk out of the pool
+1579	Remove disk
+1580	Remount pool
+1581	Remount pool: {}
+1582	Many changes at once – a full reconciliation is scheduled
+1583	Full reconciliation
+1584	Waiting for running scan of
+1585	Waiting for running scan of {}
+1586	Too many folders for real-time monitoring – changes are also detected by the daily reconciliation
+1587	on SSD cache
+1588	from pool
+1589	removed – the files stay on the disk
+1590	write-protected
+1591	waiting – large copy in progress
+1592	{} files could not be copied – the disk stays in the pool
+1593	{} removed from pool {} – the files stay on the disk
+1594	Surplus copy
+1595	Surplus copy {} from {}
+1596	% checked
+1597	% full
+1598	files with differing copies
+1599	Integrity check
+1600	Integrity check: {} open problems
+1601	Backup
+1602	Backup {}: not successful for more than a week
+1603	is
+1604	never
+1605	open problems
+1606	not successful for more than a week
+1607	{} is {} % full
+1608	{}: {} files with differing copies
+1609	🛡️ Integrity
+1610	🛡️ Integrity: {} % checked
+1611	(automatic repair off)
+1612	For
+1613	For {} files the copies differ – please choose in RAIDPool which one is correct.
+1614	files are damaged and have no good copy – please restore them from a backup.
+1615	files the copies differ – please choose in RAIDPool which one is correct.
+1616	The integrity check is already running
+1617	Content of the copies differs, none is clearly correct
+1618	Content changed without the file being modified – no good copy available
+1619	Integrity check: damaged copy repaired
+1620	Integrity check: damaged copy repaired: {}
+1621	Copy damaged – good copy available
+1622	Still faulty after repair – check the disk
+1623	replaced from a good copy
+1624	damaged
+1625	damaged copies were repaired from a good copy.
+1626	{} files are damaged and have no good copy – please restore them from a backup.
+1627	{} damaged copies were repaired from a good copy.
+1628	Search files
+1629	The first 300 results
+1630	Name or part of the path, e.g. “holiday 2023”
+1631	Search
+1632	Searches the file index of all pools – all words must occur. The disks are not woken up for this.
+1633	results
+1634	=
+1635	searching …
+1636	· {} files
+1637	🔎 Search
+1638	RAIDPool {} spin-ups
+1639	RAIDPool {} head parks
+1640	Invalid network, e.g. 192.168.1.0/24
+1641	(empty = {})
+1642	(optional, comma-separated – e.g. the email address devices use to sign in to the old Windows server)
+1643	(e.g. the name of the old Windows server – devices don't need to change anything)
+1644	(e.g. the old IP of the Windows server, if devices use \\192.168…)
+1645	+ User
+1646	+ Share folder
+1647	, {} skipped
+1648	. Reserve the old address in the router's DHCP so it isn't handed out again.
+1649	Active connections
+1650	Enable
+1651	All Home Assistant users have already been added.
+1652	Use as Time Machine destination
+1653	Sign-in names
+1654	Sign-in names for
+1655	Sign-in names for {}
+1656	Display name
+1657	Workgroup
+1658	Also reachable as \\
+1659	Also reachable as \\{}
+1660	Take over from Home Assistant
+1661	When reached, the share becomes write-protected until there is space again.
+1662	User created
+1663	Users from Home Assistant
+1664	User removed
+1665	User “
+1666	Remove user “{}”? They lose access to all shares.
+1667	Description
+1668	Disable
+1669	The name
+1670	The name {} is still used on the network by {} (old server still on?). Add it anyway? There will be a name conflict until the other device is off.
+1671	Direct shares of the disks
+1672	Own address(es
+1673	Own address(es): {}. Reserve the old address in the router's DHCP so it isn't handed out again.
+1674	Unlock
+1675	View generated smb.conf
+1676	Share active
+1677	Share enabled
+1678	Edit share
+1679	Share disabled
+1680	Share saved
+1681	Remove share “{}”? No files are deleted.
+1682	Shares active
+1683	Read shares
+1684	Take over shares from the old server
+1685	Take over shares
+1686	Shares taken over
+1687	Shared folder
+1688	For devices without a Home Assistant account, e.g. TVs or media players.
+1689	Optimize for macOS
+1690	Share whole pool
+1691	Device
+1692	=
+1693	Home Assistant doesn't reveal its password – so a separate password is set for shares. It may be the same.
+1694	Make Home Assistant also reachable at
+1695	Make Home Assistant also reachable at {}? The address must no longer be used by any other device – so only once the old server is off. This is checked beforehand.
+1696	IP address removed
+1697	IP address added
+1698	Visible on the network
+1699	Visible on the network (otherwise only reachable via the direct path)
+1700	Show in the Windows network neighborhood (WS-Discovery)
+1701	Each disk of a pool additionally as its own share – with the complete content of the disk (PoolPart folder and other files). Also switchable in Home Assistant:
+1702	Anyone on the network can access without a password.
+1703	No access
+1704	Reads the shares (names, description and – with administrator rights – the folder) of the old Windows server. The credentials are only used for this request and are not stored.
+1705	Maximum size for Time Machine (GB, 0 = unlimited)
+1706	Share name
+1707	Name removed
+1708	NetBIOS – name resolution on the network (automatically on with additional server names)
+1709	New share
+1710	New SMB user
+1711	New SMB password
+1712	No user authorized yet
+1713	No users created yet – add them below under “Users” or allow guest access.
+1714	No users yet – assign permissions per share afterwards.
+1715	No users yet.
+1716	No users yet. Without users, only shares with guest access work.
+1717	No share yet. Share the whole pool or individual folders from it – both at the same time is possible.
+1718	No disks in a pool yet.
+1719	Options
+1720	Folder missing
+1721	Folder found
+1722	Choose folder to share
+1723	Recycle bin
+1724	Recycle bin – files deleted via the share go to
+1725	Password for
+1726	Password for {}
+1727	Password changed
+1728	Set password again
+1729	Repeat password
+1730	Change password
+1731	Passwords don't match
+1732	Share outside via a link
+1733	Path not readable (no administrator rights) – folder guessed by name
+1734	Protocol
+1735	Check the folder in the pool for each share. Green = folder found in the pool. The drive letter of the old server is removed.
+1736	SMB 1 (old, insecure – only for very old devices)
+1737	SMB 2.1 (recommended)
+1738	SMB 3 (more secure, older devices may not work)
+1739	SMB server turned on
+1740	SMB server {} · workgroup {}
+1741	Write protection active:
+1742	Server settings saved
+1743	Server name
+1744	Storage limit (GB, 0 = unlimited)
+1745	Lock
+1746	=
+1747	Under these names
+1748	Under these names {} can also sign in – with the same SMB password. Handy if devices saved the sign-in of the old Windows server (often the email address of the Microsoft account).
+1749	Take over from the old server …
+1750	Previous versions – keep changed files regularly (Windows: Properties → Previous Versions)
+1751	Additional sign-in names
+1752	Additional sign-in names (comma-separated)
+1753	Additional server names
+1754	Repeat
+1755	Create a pool first
+1756	Access
+1757	Access to all direct shares
+1758	Access for the taken-over shares
+1759	Access saved
+1760	Additional IP addresses
+1761	=
+1762	all shares are read-only until
+1763	also reachable as
+1764	also reachable as {}
+1765	is turned off.
+1766	reachable? The address must no longer be used by any other device – so only once the old server is off. This is checked beforehand.
+1767	already exists
+1768	internal for Home Assistant
+1769	empty =
+1770	read + write
+1771	max. {} GB{}
+1772	also signs in as
+1773	also signs in as: {}
+1774	SMB only
+1775	and one switch per disk. Changes to pool files via a direct share are detected by the duplication.
+1776	invalid name
+1777	(old server still on?). Add it anyway? There will be a name conflict until the other device is off.
+1778	is still used on the network by
+1779	can also sign in – with the same SMB password. Handy if devices saved the sign-in of the old Windows server (often the email address of the Microsoft account).
+1780	additional IP
+1781	additional IP: {}
+1782	{} shares taken over
+1783	{} – read + write
+1784	{}{} · {} shares{}
+1785	=
+1786	Change …
+1787	Take over
+1788	”? They lose access to all shares.
+1789	”? No files are deleted.
+1790	👥 Guest (without sign-in)
+1791	=
+1792	Command timeouts
+1793	The disk is developing errors. Back up your data and plan a replacement.
+1794	Usually a cable or connection problem – check or replace the cable.
+1795	rated value usually 300,000–600,000
+1796	Very many head parks
+1797	Very many head parks: {} (rated value usually 300,000–600,000)
+1798	Wear (NVMe, %)
+1799	Wear {} %
+1800	smartctl return code
+1801	smartctl return code {}
+1802	=
+1803	Address is used by another device – old server still on?
+1804	Sign-in name '
+1805	Sign-in name '{}' is already used by another user
+1806	Sign-in failed – check user name/password
+1807	Users from Home Assistant not readable
+1808	Users from Home Assistant not readable: {}
+1809	User not found
+1810	The storage limit of
+1811	The storage limit of {} GB has been reached – the share is write-protected for now.
+1812	There is already a share with this name
+1813	There is space below the storage limit again.
+1814	GB has been reached – the share is write-protected for now.
+1815	No connection to Home Assistant (no Supervisor token)
+1816	Enter a password with at least 4 characters
+1817	Choose pool
+1818	Port 445 is in use – is the official Samba add-on running? Please stop it there, then click “Start” here.
+1819	Invalid IP address '
+1820	Invalid IP address '{}' (e.g. 192.168.1.10 or 192.168.1.10/24)
+1821	Invalid sign-in name '
+1822	Invalid sign-in name '{}'
+1823	Invalid share name
+1824	Invalid server name '
+1825	Invalid server name '{}' (max. 15 characters, letters/digits/-)
+1826	=
+1827	=
+1828	Network storage of Home Assistant not readable
+1829	Network storage of Home Assistant not readable: {}
+1830	Timeout
+1831	{} not found
+1832	Versions are not turned on for this folder
+1833	Version not found
+1834	Protection
+1835	Loading …

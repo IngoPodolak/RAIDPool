@@ -1,0 +1,85 @@
+name: Windows-App bauen
+
+on:
+  push:
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Version lesen
+        id: v
+        shell: pwsh
+        run: |
+          [xml]$p = Get-Content windows/RAIDPool.App/RAIDPool.App.csproj
+          $v = $p.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Bauen
+        run: dotnet publish windows/RAIDPool.App/RAIDPool.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
+
+      - name: VLC beilegen (libvlc mit plugins neben die App)
+        shell: pwsh
+        run: |
+          $pkg = Join-Path $env:USERPROFILE ".nuget\packages\videolan.libvlc.windows"
+          $dll = Get-ChildItem $pkg -Recurse -Filter "libvlc.dll" | Where-Object { $_.FullName -match "x64|win-x64" } | Select-Object -First 1
+          if (-not $dll) { throw "libvlc.dll (x64) nicht im NuGet-Paket gefunden" }
+          $src = $dll.DirectoryName
+          "Quelle: $src"
+          $dst = "publish\libvlc\win-x64"
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          Copy-Item "$src\*" $dst -Recurse -Force
+          "libvlc: " + (Test-Path "$dst\libvlc.dll") + " / plugins: " + (Get-ChildItem "$dst\plugins" -Recurse -Filter "*.dll").Count
+
+      - name: Oberfläche für den Offline-Betrieb beilegen
+        shell: pwsh
+        run: Copy-Item raidpool/rootfs/opt/nas/web publish/web -Recurse -Force
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Explorer-Erweiterung (Vorschaubilder) bauen
+        shell: cmd
+        run: |
+          cl /nologo /LD /O2 /EHsc /W3 /DUNICODE /D_UNICODE windows\ThumbExt\thumb.cpp /Fo:windows\ThumbExt\ /link /DEF:windows\ThumbExt\thumb.def /OUT:publish\RAIDPoolThumb.dll
+          cl /nologo /O2 /EHsc /W3 /std:c++20 /permissive- /DUNICODE /D_UNICODE windows\SyncExt\sync.cpp /Fo:windows\SyncExt\ /link /SUBSYSTEM:WINDOWS /OUT:publish\RAIDPoolSync.exe
+
+      - name: Installer
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          choco install innosetup -y --no-progress | Out-Null
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" windows\installer.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAIDPool-Windows-${{ steps.v.outputs.version }}
+          path: dist/*.exe
+
+      - name: Veröffentlichen
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          $tag = "windows-v$env:V"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) { gh release upload $tag dist/*.exe --clobber }
+          else { gh release create $tag dist/*.exe --title "RAIDPool für Windows $env:V" --notes "Installer für die RAIDPool-App (Tray, Schnellsuche, Dateien direkt in Windows-Programmen öffnen). Koppeln in RAIDPool unter Freigaben → KI-Schnittstelle." --latest }
+          gh release edit $tag --latest | Out-Null

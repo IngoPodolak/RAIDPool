@@ -1,0 +1,1836 @@
+0	Backup nicht gefunden
+1	Datei nicht gefunden
+2	Diesen Ordner gibt es schon
+3	Gespeichert, aber Einhängen fehlgeschlagen
+4	Gespeichert, aber Einhängen fehlgeschlagen: {}
+5	Ordner nicht gefunden
+6	Platte gehört zu Pool '
+7	Platte gehört zu Pool '{}' – zuerst Pool aushängen
+8	Pool nicht gefunden
+9	Schreibschutz (read_only) ist aktiv
+10	Token ungültig
+11	Ungültiger Name
+12	Ungültiger Pfad
+13	Ungültiges JSON
+14	+ Ordner
+15	Die Freigaben sind dann auch per WebDAV erreichbar – Anmeldung mit den RAIDPool-Benutzern und demselben Passwort, Rechte wie bei den Freigaben. Gelöschte Dateien landen im Papierkorb der Freigabe.
+16	Diesen Ordner verwenden
+17	Einbinden unter Linux:
+18	Erlaubtes Netzwerk
+19	Fehler
+20	Fernseher, Receiver und Spielkonsolen finden RAIDPool dann automatisch im Netzwerk – ohne Plex oder Jellyfin. Neue Dateien erscheinen nach kurzer Zeit von selbst.
+21	HTTPS anbieten (empfohlen)
+22	HTTPS mit eigenem Zertifikat: Beim ersten Verbinden fragt das Gerät, ob es dem Zertifikat vertrauen soll. Windows (Netzlaufwerk verbinden) erfordert HTTPS.
+23	Medienserver einschalten
+24	Medienserver gespeichert
+25	Medienserver liest neu ein
+26	NFS einschalten
+27	NFS gespeichert
+28	NFS kennt keine Benutzeranmeldung – der Zugriff wird über das Netzwerk beschränkt. Nur für Geräte im eigenen Heimnetz.
+29	Name im Netzwerk
+30	Neu einlesen
+31	Noch keine Ordner.
+32	Ordner
+33	Ordner für den Medienserver
+34	Port (HTTP)
+35	Port (HTTPS)
+36	Speichern
+37	WebDAV einschalten
+38	WebDAV gespeichert
+39	Weitere Zugriffsarten
+40	Zuerst eine Freigabe anlegen.
+41	kein NFS
+42	lesen und schreiben
+43	läuft
+44	nicht verfügbar
+45	nur lesen
+46	startet …
+47	use strict
+48	🌐 WebDAV – für Handy-Apps, macOS, Linux
+49	🌐 WebDAV – für Handy-Apps, macOS, Linux {}
+50	🐧 NFS – für Linux-Rechner und -Server
+51	🐧 NFS – für Linux-Rechner und -Server {}
+52	📺 Medienserver (DLNA) – Filme, Musik und Fotos auf dem Fernseher
+53	📺 Medienserver (DLNA) – Filme, Musik und Fotos auf dem Fernseher {}
+54	#ns-kind button
+55	% belegt · Standard-Duplizierung
+56	(Standard)
+57	(leer = Gast)
+58	(nur mit Schreibzugriff)
+59	(optional)
+60	(optional, E-Mail oder Telefon)
+61	(read_only aktiv)
+62	+ Netzwerkfreigabe
+63	+ Platte hinzufügen
+64	+ Pool
+65	. Unter Proxmox den SATA-Controller per PCIe durchreichen, nicht nur die einzelne Platte.
+66	.gtile img
+67	1× (keine)
+68	1× gespeichert
+69	3× und mehr
+70	Abbrechen
+71	Abmelden
+72	AbortError
+73	Abschalten
+74	Abschalten nach
+75	Abschalten nach {}
+76	Abschalten nach {} min
+77	Alle Platten und Pools werden nur lesend eingebunden – nichts auf den Platten wird verändert. Zum Schreiben in den Add-on-Optionen
+78	Alle SMART-Attribute
+79	Als Pool übernehmen
+80	Als ZIP
+81	Anfrage abgelaufen
+82	Anfrage abgelehnt
+83	Anfrage senden
+84	Anlegen
+85	Anläufe (Motor)
+86	Anmelden
+87	Anmeldung erforderlich
+88	Anmeldung mit Benutzername
+89	Anmeldung mit Home Assistant
+90	Anmeldung mit Home Assistant erforderlich
+91	ArrowLeft
+92	ArrowRight
+93	Attribut
+94	Auch Dateien hochladen
+95	Aus Pool nehmen
+96	Ausbalancieren
+97	Automatisch
+98	Bearbeiten
+99	Beim Start automatisch verbinden
+100	Belegt
+101	Benutzer
+102	Benutzername
+103	Bestehender DrivePool gefunden:
+104	Betriebsstunden
+105	Dashboard erzeugt
+106	Dashboard erzeugt: {}
+107	Dashboard in HA erzeugen
+108	Dashboard „RAIDPool“ in Home Assistant anlegen bzw. aktualisieren? Es enthält Tortendiagramme (apexcharts-card) und Bubble Cards für alle Pools und Platten. Eigene Änderungen an diesem Dashboard werden dabei überschrieben.
+109	Datei
+110	Dateien
+111	Dateien hier
+112	Daten
+113	Daten fließen direkt zum Server
+114	Daten fließen per Peer-to-Peer direkt zum Server
+115	Daten laufen über den normalen Weg
+116	Dein Name
+117	Deine Anfrage geht an den Besitzer des Servers. Du bekommst danach eine Seite, auf der du sehen kannst, ob sie angenommen wurde – speichere sie dir am besten als Lesezeichen.
+118	Deine Anfrage wartet auf Antwort
+119	Der
+120	Der Besitzer hat die Anfrage abgelehnt.
+121	Die Freigabe wird
+122	Die Freigabe wird {} eingebunden. Das Passwort wird getrennt und nicht im sichtbaren Konfigurationsordner gespeichert.
+123	Die aktuell erkannte Duplizierung (wie oft liegt jede Datei auf den Platten) wird als Soll-Einstellung pro Ordner übernommen. Bisherige Soll-Einstellungen dieses Pools werden ersetzt. Fortfahren?
+124	Diese Seite aktualisiert sich von selbst. Speichere sie dir als Lesezeichen, um später nachzusehen.
+125	Dieser Ordner ist leer.
+126	Domäne
+127	DrivePool
+128	DrivePool übernehmen
+129	Du bist als
+130	Duplikate
+131	Duplizierung
+132	Eigenen PoolPart-Ordner anlegen
+133	Eigenen PoolPart-Ordner anlegen{}
+134	Einschaltvorgänge
+135	Energie
+136	Energieeinstellung gespeichert
+137	Entfernen
+138	Entitäten
+139	Erkannte Duplizierung als Soll
+140	Erneut versuchen
+141	Ersetzen …
+142	Es kam keine Antwort. Du kannst eine neue Anfrage stellen.
+143	Es werden die ersten 500 Einträge angezeigt.
+144	Escape
+145	Filme
+146	Fotos und Videos aus der Galerie (mehrere möglich)
+147	Frag bei der Person nach, die dir den Link geschickt hat.
+148	Frei
+149	Freigabe
+150	Freigabe entfernt
+151	Freigaben
+152	Füllstände der Platten angleichen
+153	Gelöscht
+154	Gespeichert
+155	Gewünscht
+156	Gilt für alle Ordner ohne eigene Einstellung. Bei DrivePool-Übernahme danach „Erkannte Duplizierung als Soll“ nutzen.
+157	Größe
+158	Herstellervorgabe
+159	Herunterladen
+160	Hier findest du freigegebene Ordner. Wähle einen aus und melde dich an – mit deinem Home-Assistant-Konto oder den Zugangsdaten, die du bekommen hast. Hast du einen Link bekommen, öffne einfach diesen.
+161	Hier ist der Link zu „
+162	Hier ist der Link zu „{}“:
+163	Hier sind noch keine Freigaben aufgelistet.
+164	Hinzufügen und verbinden
+165	Hochladen und löschen
+166	Immer an (Dauerbetrieb)
+167	In diesem Ordner suchen …
+168	Ist
+169	Jetzt abgleichen
+170	Karten eingetragen
+171	Kein Standby, Kopfparken aus, Platte wird alle 3 min kurz gelesen.
+172	Kein Zugriff auf die Platten:
+173	Keine Dateien in dieser Ansicht.
+174	Keine Daten – Pool noch nicht gescannt?
+175	Keine Partitionen
+176	Keine Verbindung zum Add-on
+177	Keine Verbindung zum Add-on: {}
+178	Keine weiteren eingehängten Platten oder Freigaben.
+179	Kopf-Parkvorgänge
+180	Kopien
+181	Kopieren
+182	Lesen und hochladen
+183	Lesen, hochladen und löschen
+184	Letzter Scan
+185	Letzter Scan: {} – {}{}
+186	Link kopiert
+187	Löschen
+188	Lösen …
+189	Mit Home Assistant anmelden
+190	NFS 3
+191	NFS 4
+192	NFS 4.1
+193	NFS 4.2
+194	Nachricht
+195	Name
+196	Name des neuen Ordners:
+197	Netzwerkfreigabe bearbeiten
+198	Netzwerkfreigabe hinzufügen
+199	Netzwerkfreigabe verbunden
+200	Netzwerkfreigabe „
+201	Netzwerkfreigabe „{}“ entfernen? Auf dem Server wird nichts gelöscht.
+202	Netzwerkfreigaben
+203	Neuen Pool anlegen
+204	Neuer Name:
+205	Nichts gefunden.
+206	Noch kein Pool eingerichtet.
+207	Noch kein Pool vorhanden.
+208	Noch keine Netzwerkfreigabe eingebunden. Freigaben eines anderen NAS (SMB oder NFS) können wie eine Platte in einen Pool aufgenommen oder nach Duplikaten durchsucht werden.
+209	Noch leer – Dateien hierher ziehen oder „Hochladen“ wählen.
+210	Noch nicht gescannt
+211	Nur ansehen und herunterladen
+212	Nur die ersten 5000 Einträge werden angezeigt.
+213	Nur lesen
+214	Ordner öffnen
+215	Original
+216	Partitionen
+217	Passwort
+218	Peer-to-Peer ging nicht – lade über den Standardweg
+219	Peer-to-Peer-Verbindung nicht möglich
+220	Platte
+221	Platte fehlt
+222	Platten
+223	Pool
+224	Pool angelegt – Scan läuft
+225	Pool anlegen
+226	Pool entfernt
+227	Pool {}
+228	Pool „
+229	Pool „{}“ entfernen? Es werden KEINE Dateien gelöscht – nur die Pool-Einstellung und der Index. Die Dateien bleiben auf den Platten erhalten.
+230	PoolPart-Ordner auf
+231	PoolPart-Ordner: Pool-Dateien bleiben getrennt von anderen Daten. Direkt: alle Dateien der
+232	PoolPart-Ordner: Pool-Dateien bleiben getrennt von anderen Daten. Direkt: alle Dateien der {} erscheinen im Pool (z. B. externes NAS).
+233	Pools
+234	Protokollversion
+235	QR speichern
+236	QR {}.png
+237	Rohwert
+238	SMART nicht lesbar
+239	SMART nicht lesbar{}. Unter Proxmox den SATA-Controller per PCIe durchreichen, nicht nur die einzelne Platte.
+240	SMART ok
+241	SMART –
+242	SMB / Windows / NAS
+243	SMB 1 (alt, unsicher)
+244	SMB 2.1
+245	SMB 3.0
+246	SMB 3.1.1
+247	Scan läuft
+248	Scan läuft: {} Dateien ({}), Platte {}/{}
+249	Schließen
+250	Schreibschutz aktiv.
+251	Schutzmodus
+252	Schwelle
+253	Seite in HA einmal neu laden (Strg+F5
+254	Server (Name oder IP)
+255	Soll
+256	Soll {}×
+257	Soll-Duplizierung gespeichert
+258	Soll-Duplizierung jetzt vollständig herstellen
+259	Soll-Duplizierung {}: {}
+260	Soll-Duplizierung übernommen
+261	Sonstiges
+262	Speichern und verbinden
+263	Standard
+264	Standard ({})
+265	System
+266	Temperatur
+267	Treffer für „
+268	Typ
+269	Umbenennen
+270	Verbinde mit Home Assistant …
+271	Verbinde …
+272	Verbindung getrennt
+273	Verbindung unterbrochen
+274	Verschleiß
+275	Vorhandene DrivePool-Ordner
+276	Vorhandenen Inhalt direkt einbinden
+277	Weitere Platten und Netzwerkfreigaben
+278	Wert
+279	WhatsApp
+280	Wie erreicht man dich?
+281	Willkommen
+282	Zugriff anfragen
+283	Zugriff bis
+284	Zugriff bis {}
+285	Zugriff erlaubt
+286	Zurück
+287	abweichende Kopien
+288	angemeldet, hast für diesen Ordner aber keinen Zugriff.
+289	auf Platten
+290	belegt inkl. Kopien
+291	belegt von
+292	dieser App ist eingeschaltet. Bitte in Home Assistant unter Einstellungen → Apps → RAIDPool den Schalter „Schutzmodus“ ausschalten und die App neu starten.
+293	dieses Ordners
+294	eingebunden. Das Passwort wird getrennt und nicht im sichtbaren Konfigurationsordner gespeichert.
+295	eingehängt
+296	erben ({}×)
+297	erscheinen im Pool (z. B. externes NAS).
+298	ficon big
+299	frei von
+300	gültig bis
+301	lädt hoch
+302	lädt hoch (Standardweg)
+303	main > section
+304	max. {} pro Datei
+305	mit Schreibzugriff
+306	nav button
+307	neuer Versuch …
+308	nicht eingehängt
+309	nur 1×
+310	nur lesend
+311	pro Datei
+312	schläft
+313	unter Soll
+314	unverändert lassen
+315	z. B. Synology Filme
+316	{} PoolPart-Ordner auf {} Platten.
+317	{} Treffer für „{}“
+318	{} gesamt · {} % belegt · Standard-Duplizierung {}×
+319	{} von {} Dateien
+320	{} von {} hochgeladen
+321	· Gast
+322	· Karten eingetragen: {} – Seite in HA einmal neu laden (Strg+F5)
+323	· SN
+324	· gültig bis {}
+325	– Wachhalten durch Lesen ist aktiv.
+326	“ entfernen? Auf dem Server wird nichts gelöscht.
+327	“ entfernen? Es werden KEINE Dateien gelöscht – nur die Pool-Einstellung und der Index. Die Dateien bleiben auf den Platten erhalten.
+328	“ gespeichert
+329	“ löschen?
+330	“ teilen
+331	“ wird per Peer-to-Peer geladen …
+332	“: Ordner bitte einzeln anlegen
+333	„{}“ gespeichert
+334	„{}“ löschen?
+335	„{}“ teilen
+336	„{}“ wird per Peer-to-Peer geladen …
+337	„{}“: Ordner bitte einzeln anlegen
+338	▦ Galerie
+339	☁️ Standard
+340	☰ Liste
+341	⚡ Direkt
+342	✓ Zugriff
+343	✕ Suche schließen
+344	⬆ Dateien
+345	⬇ Alles als ZIP
+346	📤 Teilen
+347	📤 Teilen …
+348	🔗 In Home Assistant eingebunden über MQTT
+349	🔗 In Home Assistant eingebunden über MQTT · {} Entitäten
+350	🔗 Peer-to-Peer
+351	🖼 Fotos/Videos
+352	Alte Versionen aufräumen
+353	Am Ziel liegt schon eine Sicherung mit anderem Passwort
+354	Anmeldung konnte nicht gestartet werden
+355	Anmeldung nicht abgeschlossen
+356	Anmeldung nicht abgeschlossen: {}
+357	Aufräumen fehlgeschlagen:
+358	Bitte auswählen, was wiederhergestellt werden soll
+359	Bitte die Anmeldung zuerst starten
+360	Bitte ein Ziel auswählen
+361	Bitte mindestens einen Ordner zum Sichern auswählen
+362	Diese Sicherung läuft bereits
+363	Einige Dateien konnten nicht gelesen werden
+364	Erreichbar – Sicherung wird beim ersten Lauf angelegt
+365	Erreichbar – dort liegt bereits eine Sicherung
+366	Falsches Passwort für dieses Sicherungsziel
+367	In der eingefügten Adresse fehlt der Anmelde-Code – bitte die komplette Adresse aus der Adresszeile kopieren
+368	Kein Zugangsschlüssel erhalten:
+369	Pfad gehört nicht zu dieser Sicherung
+370	Platte ist nicht eingebunden – wird beim Sichern automatisch eingebunden
+371	Pool {} ist nicht eingehängt
+372	Prüfung
+373	Prüfung der Sicherung
+374	Prüfung: {}
+375	Server nicht gefunden – Adresse prüfen
+376	Sicherung beschädigt oder unvollständig:
+377	Sicherung nicht gefunden
+378	Sicherung prüfen (Stichprobe 5 %)
+379	Ungültige Version
+380	Ungültiger Zielpfad
+381	Ziel ist nicht erreichbar
+382	Ziel-Platte ist nicht angeschlossen
+383	Ziel-Platte ist nicht angeschlossen ({})
+384	Ziel-Pool nicht gefunden
+385	Zugriff verweigert – Zugangsdaten bzw. SSH-Schlüssel prüfen
+386	ist nicht eingehängt
+387	rclone ist in dieser Installation nicht verfügbar
+388	restic ist in dieser Installation nicht verfügbar
+389	Archivteile höchstens … Stunden halten
+390	Auf der SSD immer frei lassen (GB)
+391	Bei der System-SSD unbedingt genug für Home Assistant frei lassen. Beim Ein-/Ausschalten oder Wechsel der SSD wird der Pool kurz neu eingehängt (SMB-Verbindungen zu diesem Pool werden kurz unterbrochen); beim Ausschalten wird der Cache vorher geleert.
+392	Cache höchstens (GB)
+393	Dateien bleiben bis zum Verschieben nur 1× gespeichert
+394	Downloads auf der SSD fertigstellen
+395	Eine SSD kann von mehreren Pools gleichzeitig genutzt werden – jeder Pool bekommt einen eigenen Ordner.
+396	Einrichten …
+397	Einstellungen
+398	Im Cache
+399	Mover läuft
+400	Mover läuft: {}/{}
+401	Neue Dateien werden zuerst auf die SSD geschrieben (schnell) und später automatisch auf die Platten verschoben – dort dupliziert. Der Cache zählt nicht zum Pool-Speicher. Bis zum Verschieben liegt eine Datei nur einmal (auf der SSD).
+402	Noch nichts verschoben
+403	Ordner im HA-Datenbereich, nicht in HA-Backups enthalten
+404	SSD-Cache für
+405	SSD-Cache für diesen Pool einschalten
+406	SSD-Cache für {}
+407	SSD-Cache gespeichert
+408	Schreibschutz aktiv – Cache ist erst ohne read_only aktiv.
+409	Sofort verschieben ab Füllstand (%)
+410	Speichere …
+411	Täglich alles verschieben um
+412	Verschieben nach … Minuten ohne Änderung (0 = nur nachts/bei Füllstand)
+413	Zuletzt verschoben:
+414	eigene SSD
+415	keine SSD – bringt kaum Geschwindigkeit
+416	nicht aktiv
+417	nur lesend eingebunden
+418	von max.
+419	{} Dateien · {} von max. {}
+420	{} · Dateien bleiben bis zum Verschieben nur 1× gespeichert
+421	}),"Dateien werden auf die Platten verschoben")'>Jetzt verschieben
+422	– Archiv-/Downloadteile (.rar, .part, .7z, .zip …) bleiben auf der SSD (werden nach dem Entpacken meist gelöscht); ein Ordner wird erst verschoben, wenn darin so viele Minuten nichts mehr passiert ist (Download/Entpacken fertig). Wird die SSD voll, wird trotzdem verschoben.
+423	⚡ SSD-Cache aus
+424	Datei wurde während des Verschiebens geändert
+425	Der Cache konnte nicht vollständig geleert werden (Dateien in Benutzung?) – bitte später erneut versuchen
+426	Die gewählte SSD ist nicht eingehängt
+427	Die gewählte SSD ist nur lesend eingebunden
+428	Diese Platte gehört zu einem Pool und kann nicht zusätzlich Cache sein
+429	Größe stimmt nicht
+430	Schreibschutz aktiv – der SSD-Cache braucht Schreibzugriff ('read_only' ausschalten)
+431	System-SSD von Home Assistant
+432	Die RAIDPool-Entitäten sind in Home Assistant noch nicht angelegt – bitte kurz warten
+433	Noch keine Verbindung über MQTT – erst wenn die Entitäten in HA existieren, kann das Dashboard erzeugt werden
+434	Für das Zertifikat wird der Cloudflare-Token gebraucht
+435	Kein Cloudflare-Token – DNS-Eintrag bitte selbst pflegen
+436	Kein Router mit UPnP gefunden (FritzBox: „Selbstständige Portfreigaben erlauben“)
+437	Keine Cloudflare-Zone für
+438	Keine Cloudflare-Zone für {} (Token braucht Zone:DNS:Bearbeiten)
+439	Noch kein Zertifikat
+440	RAIDPool – direkter Weg für Freigabe-Links
+441	Token braucht Zone:DNS:Bearbeiten
+442	Zertifikat
+443	Zertifikat {} nicht lesbar
+444	ist schon belegt (z. B. vom Cloudflare-Tunnel) – bitte einen eigenen Namen wie direkt.example.de nehmen
+445	nicht lesbar
+446	{} ist schon belegt (z. B. vom Cloudflare-Tunnel) – bitte einen eigenen Namen wie direkt.example.de nehmen
+447	Aushängen fehlgeschlagen (Platte wird noch benutzt?)
+448	Dateisystem '
+449	Dateisystem '{}' wird nicht unterstützt
+450	Dateisystem unsauber (z. B. nach Stromausfall) – nur lesend eingebunden, bitte prüfen
+451	Dateisystem unsauber (z. B. nach Stromausfall) – trotzdem mit Schreibzugriff eingebunden
+452	Einhängen fehlgeschlagen
+453	Kein Zugriff auf die Platte. Bitte in Home Assistant bei der App RAIDPool den „Schutzmodus“ ausschalten und die App neu starten.
+454	Nur lesend eingehängt – Windows wurde nicht vollständig heruntergefahren (Schnellstart/Ruhezustand) oder das Dateisystem ist unsauber. „Prüfen und reparieren“ stellt den Schreibzugriff her.
+455	Partition nicht gefunden
+456	Systemplatte wird nicht eingebunden
+457	– Windows wurde nicht vollständig heruntergefahren (Schnellstart). Platte an Windows sauber herunterfahren oder schreibgeschützt einbinden.
+458	Anfang
+459	Daten bleiben erhalten · ca.
+460	Ein gründlicher Test vor dem Einsatz findet Montagefehler und Frühausfälle, bevor Daten auf der Platte liegen. Nach dem Oberflächentest läuft automatisch der SMART-Langtest. Das Ergebnis kommt als Meldung in Home Assistant.
+461	Gründlich (schreiben und lesen)
+462	Jetzt
+463	Messpunkte seit
+464	Noch keine Werte – sie werden ab jetzt regelmäßig aufgezeichnet.
+465	Platte testen
+466	Platte testen: {}
+467	Plattentest gestartet
+468	Plattentest läuft
+469	Stunden
+470	Temperatur (°C)
+471	Test starten
+472	Testen …
+473	Verlauf
+474	Zur Bestätigung die Seriennummer eingeben:
+475	lädt …
+476	löscht alles auf der Platte
+477	{} Fehler
+478	{} Messpunkte seit {}
+479	}),"Test wird abgebrochen")'>Abbrechen
+480	· ca. {} Stunden
+481	– Daten bleiben erhalten · ca. {} Stunden
+482	– neue Platte vor dem Einsatz prüfen
+483	– zuletzt {}: {}
+484	🧪 Plattentest
+485	🧪 Plattentest {}
+486	Die Platte gehört zu einem Pool
+487	Die Platte gehört zu einem RAID-Verbund
+488	Die Platte ist eingebunden – zuerst aushängen
+489	Die Systemplatte kann nicht getestet werden
+490	Fehler: {} defekte Blöcke. {}
+491	Für diese Platte läuft bereits ein Test
+492	Keine Fehler gefunden – die Platte kann verwendet werden.
+493	Oberflächentest
+494	Oberflächentest: lesen und vergleichen
+495	Oberflächentest: schreiben
+496	Platte nicht gefunden
+497	Zur Bestätigung die Seriennummer der Platte eingeben
+498	defekte Blöcke.
+499	% · fremde Plattenlast
+500	(Dateien nicht mehr vorhanden)
+501	(Platten oder Netzwerkfreigaben außerhalb der Pools)
+502	(ganzer Pool)
+503	(gesamt)
+504	(oberste Ebene)
+505	(werden sofort gespeichert)
+506	+ Ordner auswählen …
+507	+ Ordner hinzufügen
+508	+ Quelle hinzufügen …
+509	+ {} andere Namen
+510	Alle Dateien dieses Ordners markieren, die woanders noch liegen
+511	Alle Duplikate in diesem Ordner zum Löschen markieren
+512	Alle Pools ›
+513	Alle hier markieren
+514	Alle markieren
+515	Alle werden wieder angezeigt
+516	Alle wieder anzeigen
+517	Alles endgültig löschen
+518	Ansehen
+519	Anzahl Kopien
+520	Ausführung
+521	Ausgeschlossene Ordner
+522	Ausgewählt:
+523	Auswahl aufheben
+524	Automatisch im Leerlauf
+525	Automatisch markieren:
+526	Behalten
+527	Bestimmte Ordner durchsuchen
+528	Bis zur nächsten Suche ausblenden
+529	Bis zur nächsten Suche ausgeblendet
+530	Byte für Byte
+531	Datei mit dem kürzesten Pfad behalten
+532	Dateien ab … KB
+533	Dateien anzeigen
+534	Dateien liegen auch woanders
+535	Dateien löschen?
+536	Dateien nicht wiederhergestellt (existieren schon
+537	Dateien werden
+538	Dateien wie „Foto (1).jpg“ oder „Foto - Kopie.jpg“, deren Original daneben liegt
+539	Dateien ·
+540	Dateien · ignoriert seit
+541	Dateien, von denen es in einem anderen Ordner eine Kopie gibt
+542	Dateigröße
+543	Dateiliste vor der Suche aktualisieren
+544	Dateiname
+545	Dauerhaft ignoriert
+546	Den ganzen Papierkorb jetzt endgültig leeren? Das lässt sich nicht rückgängig machen.
+547	Der Papierkorb ist ausgeschaltet – die Dateien werden sofort endgültig gelöscht.
+548	Die
+549	Die Dateien kommen zuerst in den Papierkorb und werden nach
+550	Die Dateien kommen zuerst in den Papierkorb und werden nach {} Tagen endgültig gelöscht.
+551	Die Quelle wird zusätzlich zu den Pools durchsucht – Duplikate werden auch zwischen Pool und Quelle gefunden.
+552	Die {} Ordner mit den meisten Duplikaten von {}.
+553	Diese Dateien endgültig löschen? Das lässt sich nicht rückgängig machen.
+554	Diese Dateien nie wieder anzeigen
+555	Diesen Ordner ausschließen
+556	Diesen Ordner behalten
+557	Diesen Ordner behalten, die Kopien woanders markieren
+558	Einmal ignorieren
+559	Einstellungen der Duplikatsuche
+560	Einstellungen gespeichert
+561	Endgültig gelöscht
+562	Endgültig löschen
+563	Enter
+564	Gelöscht {}
+565	Gelöschte Dateien zuerst in den Papierkorb verschieben
+566	Gezielte Duplikatsuche gestartet
+567	Gruppen
+568	Gruppen bisher · CPU
+569	Gründlich – Dateien komplett lesen
+570	Höchstens alle … Stunden
+571	Ignorierte anzeigen
+572	Immer ignorieren
+573	In allen Gruppen die neueste Datei behalten
+574	In allen Gruppen die älteste Datei behalten
+575	Jede Datei wird vor dem Löschen Byte für Byte mit der bleibenden verglichen. Die Dateien sind schon aus der Liste verschwunden.
+576	Keine
+577	Keine Unterordner.
+578	Keine ignorierten Duplikate.
+579	Keine weiteren verbundenen Platten oder Freigaben. Netzwerkfreigaben fügst du im Reiter „Platten“ hinzu.
+580	Keine – alle Ordner werden durchsucht.
+581	Kürzesten Pfad behalten
+582	Leerlauf = CPU unter … %
+583	Leerlauf seit … Minuten
+584	Lesegeschwindigkeit max. … MB/s
+585	Letzte Suche
+586	Letzte Suche: {} · {} · {}{}
+587	Löschen beendet:
+588	Löschen läuft
+589	Manuell
+590	Markieren
+591	Mindestens eine Datei pro Gruppe muss bleiben
+592	Mit allen anderen Dateien vergleichen
+593	Nach Ordner
+594	Nach Zeitplan
+595	Neueste behalten
+596	Neueste zuerst
+597	Nicht mehr ignorieren
+598	Noch kein Ordner gewählt.
+599	Noch keine Suche durchgeführt.
+600	Noch nie gesucht
+601	Nur Duplikate in diesem Ordner zeigen
+602	Nur Gruppen mit Dateien in diesem Ordner zeigen
+603	Nur bestimmte Ordner durchsuchen
+604	Nur die Pools werden durchsucht.
+605	Nur in
+606	Nur in: {}
+607	Nur innerhalb der gewählten Ordner vergleichen
+608	Ordner ausgeschlossen
+609	Ordner ausschließen
+610	Ordner durchsuchen …
+611	Ordner für die Suche wählen
+612	Ordner hinzufügen
+613	Ordner ist bereits ausgeschlossen
+614	Ordner mit den meisten Duplikaten von
+615	Ordner werden geladen …
+616	Ordner wird wieder durchsucht
+617	Ordner, deren Dateien größtenteils auch in anderen Ordnern liegen – z. B. ein „Unsortiert“-Ordner neben sortierten Alben. Markiert werden nur Dateien, von denen außerhalb eine Kopie bleibt.
+618	Papierkorb aufbewahren … Tage
+619	Papierkorb geleert
+620	Platzverschwendung
+621	Pool wählen
+622	Quelle entfernt
+623	Quelle für die Duplikatsuche
+624	Quelle hinzugefügt – wird bei der nächsten Suche durchsucht
+625	Schnell – Stichproben (empfohlen)
+626	Schnell: gleiche Größe und gleicher Inhalt an 10 Stellen (je Datei ca. 0,8 MB gelesen statt der ganzen Datei). Vor dem Löschen wird jede Datei immer Byte für Byte mit der bleibenden verglichen – ein Fehltreffer kann also nichts löschen.
+627	Schreibschutz aktiv – Löschen erst nach Ausschalten von read_only möglich
+628	Startet nur, wenn der Rechner seit einigen Minuten im Leerlauf ist, und pausiert sofort, sobald er wieder etwas zu tun bekommt.
+629	Suche starten
+630	Suchen nach Name oder Ordner …
+631	Tage und Uhrzeit
+632	Tagen automatisch geleert
+633	Tagen endgültig gelöscht.
+634	Vergleich
+635	Weitere
+636	Weitere {} von {} laden
+637	Wieder anzeigen
+638	Wiederhergestellt – erscheint nach dem nächsten Scan wieder im Pool
+639	Wiederherstellen
+640	Wird dauerhaft ignoriert
+641	Wird wieder angezeigt
+642	Wähle einen oder mehrere Ordner. Ausgeschlossene Ordner bleiben ausgeschlossen.
+643	Zeitplan
+644	Zusätzlich durchsuchen
+645	aktuell nicht gefunden
+646	alle hier markieren
+647	andere Namen
+648	auch woanders
+649	ausgewählt ·
+650	außerhalb des Ordners markiert
+651	durch Duplikate belegt
+652	frei werdend
+653	gelöscht
+654	gleicher Name
+655	im Ordner markiert
+656	in den Papierkorb verschoben
+657	mit Kopie-Namen markiert
+658	mit einer verbleibenden Kopie verglichen.
+659	nur diesen Ordner
+660	pausiert – Rechner beschäftigt
+661	unterschiedliche Namen
+662	werden frei
+663	werden frei. Jede Datei wird vorher noch einmal
+664	wird gelöscht
+665	wird nach
+666	zum Löschen
+667	{} / {} Dateien · {} gelesen · {} Gruppen bisher · CPU {} % · fremde Plattenlast {} MB/s
+668	{} / {} · {} frei
+669	{} Dateien
+670	{} Dateien löschen?
+671	{} Dateien nicht wiederhergestellt (existieren schon)
+672	{} Dateien werden {}
+673	{} Dateien wie „Foto (1).jpg“ oder „Foto - Kopie.jpg“, deren Original daneben liegt · {}
+674	{} Dateien {}
+675	{} Dateien, {} frei · {} übersprungen
+676	{} von {} Dateien liegen auch woanders · {} · {}
+677	{} werden frei
+678	{} werden frei. Jede Datei wird vorher noch einmal
+679	{} zum Löschen
+680	{} · {} Kopien ·
+681	{}{} Dateien · ignoriert seit {} {}
+682	· {} Dateien · {}
+683	· {} Dateien · {} · wird nach {} Tagen automatisch geleert
+684	· {} übersprungen (letzte Kopie bleibt)
+685	Älteste behalten
+686	Älteste zuerst
+687	Übersprungene anzeigen
+688	übersprungen
+689	übersprungen (letzte Kopie bleibt
+690	– findet auch Kopien außerhalb der Ordner
+691	… und Plattenlast unter … MB/s
+692	✓ bleibt
+693	✕ Filter aufheben
+694	🎉 Keine Duplikate gefunden.
+695	💡 Vorschläge
+696	📂 Nur Duplikate mit Dateien in
+697	🗐 Kopien am Namen erkannt
+698	🗑 Papierkorb
+699	% der Dateien liegen sortiert in
+700	(mit allem verglichen)
+701	Duplikatsuche läuft bereits
+702	Existiert schon
+703	Existiert schon: {}
+704	Inhalt geändert, übersprungen
+705	Inhalt geändert, übersprungen: {}
+706	Name enthält „
+707	Name enthält „{}“
+708	Schreibschutz aktiv – zum Löschen 'read_only' in den Add-on-Optionen ausschalten
+709	Ungültiger Eintrag
+710	Verbleibende Datei nicht gefunden
+711	Verbleibende Datei nicht gefunden: {}
+712	anderen Ordnern
+713	{} % der Dateien liegen sortiert in {} anderen Ordnern
+714	+ Neuer Ordner
+715	Diesen Ordner wählen
+716	Name des neuen Ordners
+717	Noch kein Pool.
+718	Ordner wählen
+719	Ordner „
+720	Ordner „{}“ angelegt
+721	Schreibschutz aktiv – keine neuen Ordner möglich
+722	ganzer Pool
+723	{} (ganzer Pool)
+724	“ angelegt
+725	↩ Zurück
+726	(Medienbrowser,
+727	(nach Installation/Update der App).
+728	+ Einbinden …
+729	, Adresse
+730	, Port
+731	, Token:
+732	, für andere Apps wie JDownloader oder Plex) oder
+733	-Speicherort. RAIDPool legt dafür Freigabe, internen Benutzer und Netzwerkspeicher selbst an – kein Passwort nötig.
+734	. Home Assistant lädt es zuerst komplett herunter – dass RAIDPool dabei neu startet, stört nicht.
+735	: bei den Speicherorten
+736	: das neueste Backup bei
+737	: „RAIDPool“ wird als
+738	Backup
+739	Backup gelöscht
+740	Backup „
+741	Backup „{}“ endgültig löschen?
+742	Backup-Ordner gespeichert
+743	Backup-Ziel in Home Assistant
+744	Backups im Ordner
+745	Backups im Ordner ({})
+746	Bei einem Fehler bitte auf
+747	Binde ein …
+748	Datum
+749	Der Ordner wird automatisch 2× gespeichert, wenn der Pool mindestens 2 Platten hat.
+750	Diagnose herunterladen
+751	Die zugehörige Freigabe wird ebenfalls entfernt, die Dateien bleiben erhalten.
+752	Diese Installation wurde aus der Notfall-Kopie vom
+753	Diese Installation wurde aus der Notfall-Kopie vom {} wiederhergestellt. Passwörter der Freigabe-Benutzer bitte neu setzen – oder ein Home-Assistant-Backup einspielen (dann ist alles wie vorher).
+754	Durchsuchen …
+755	Ein Ordner aus dem Pool erscheint in Home Assistant als
+756	Einbinden
+757	Einstellungen → Geräte & Dienste
+758	Einstellungen → System → Backups
+759	Einstellungen → System → Backups → Backup-Einstellungen
+760	Entfernt
+761	Fällt die System-SSD aus, liegt alles Wichtige auf den Platten:
+762	GitHub
+763	Hinzufügen
+764	Home Assistant einmal
+765	Home Assistant neu starten
+766	Home Assistant neu starten, die gefundene Integration
+767	In Home Assistant
+768	In Home Assistant eingebunden
+769	Installieren
+770	Integration bereitgestellt – Home Assistant bitte neu starten
+771	Integration hinzufügen → RAIDPool
+772	Integration „RAIDPool“
+773	Letzter Zugriff von Home Assistant
+774	Letzter Zugriff von Home Assistant: {}{}
+775	Manuell einrichten (falls RAIDPool nicht gefunden wird)
+776	Medien
+777	Name in Home Assistant
+778	Name: Buchstaben, Ziffern und _ (keine Leerzeichen). Unter diesem Namen wird auch die Freigabe angelegt. Für Backups ist das RAIDPool-Backup-Ziel oben meist die bessere Wahl.
+779	Netzwerkspeicher in Home Assistant
+780	Netzwerkspeicher „
+781	Netzwerkspeicher „{}“ aus Home Assistant entfernen?
+782	Neu installieren
+783	Neue SSD einbauen, Home Assistant OS installieren, kurz einrichten (vorläufiger Benutzer reicht).
+784	Neue Version
+785	Neue Version {} installiert, Home Assistant nutzt noch {} –
+786	Noch kein Netzwerkspeicher, der auf RAIDPool zeigt.
+787	Noch kein Pool – nichts zu sichern.
+788	Noch keine Backups. Sobald RAIDPool in Home Assistant als Speicherort aktiv ist, landen sie hier.
+789	Notfall-Kopie der Einstellungen
+790	Notfall: neue System-SSD
+791	Ordner für Home Assistant
+792	Ordner im Pool
+793	Ordner im Pool (leer = ganzer Pool)
+794	Ordner in Home Assistant einbinden
+795	Probleme melden
+796	RAIDPool erscheint unter
+797	RAIDPool-Repository hinzufügen, App installieren, Schutzmodus aus, starten. RAIDPool findet die Platten und stellt Pools, Freigaben, RAID und Backup-Ordner aus der
+798	Share
+799	Sie enthält Version, Einstellungen, Zustand von Pools/Platten und das Protokoll – aber keine Passwörter, Token, Namen, Pfade oder Dateinamen.
+800	Status
+801	Verwendung
+802	Wird bei jeder Änderung automatisch auf jede Pool-Platte geschrieben (Ordner
+803	als Speicherort – wie Google Drive. Backups gehen direkt an RAIDPool, ohne Netzlaufwerk (beim Neustart kann nichts hängen).
+804	angezeigt →
+805	auswählen →
+806	geladene Version
+807	hinzufügen.
+808	installiert, Home Assistant nutzt noch
+809	melden und die Diagnose-Datei anhängen.
+810	neu starten
+811	nicht installiert
+812	noch nicht geschrieben
+813	noch nicht verbunden
+814	wieder her.
+815	wiederhergestellt. Passwörter der Freigabe-Benutzer bitte neu setzen – oder ein Home-Assistant-Backup einspielen (dann ist alles wie vorher).
+816	z. B. Filme
+817	· geladene Version {}
+818	– wählen –
+819	“ aus Home Assistant entfernen?
+820	“ endgültig löschen?
+821	⬆️ Backup wird gespeichert
+822	⬇️ Backup wird gelesen
+823	🎬 Medien
+824	🎬 Medien – Medienbrowser, /media
+825	💾 Backup
+826	💾 Backup – Speicherort für Backups
+827	📁 Share
+828	📁 Share – für andere Apps, /share
+829	. Bitte Home Assistant einmal **neu starten**. Danach erscheint RAIDPool unter *Einstellungen → Geräte & Dienste* als gefunden – einmal bestätigen, dann steht RAIDPool unter *Einstellungen → System → Backups* als Speicherort zur Verfügung.
+830	In RAIDPool ist noch kein Backup-Ordner eingestellt (Reiter „Home Assistant“)
+831	Metadaten unvollständig
+832	Metadaten unvollständig: {}
+833	Name: nur Buchstaben, Ziffern und _ (ohne Leerzeichen, max. 32 Zeichen)
+834	Notfall-Kopie der RAIDPool-Einstellungen (Pools, Freigaben, Backup-Ordner). Eine neu installierte RAIDPool-App liest sie automatisch ein. Bitte nicht löschen.
+835	Nur in Home Assistant verfügbar
+836	Ordner angeben
+837	RAIDPool hat auf den Platten eine Notfall-Kopie gefunden und Pools, Freigaben und den Backup-Ordner wiederhergestellt. Passwörter der Freigabe-Benutzer bitte in RAIDPool neu setzen (oder ein Home-Assistant-Backup einspielen – dann ist alles wieder wie vorher).
+838	Schreibschutz (read_only) ist aktiv – Backup-Ordner kann nicht angelegt werden
+839	Ungültiger Backup-Name
+840	Verwendung wählen
+841	nur lesend eingehängt
+842	(Pool {}, seit {}). Der Pool läuft weiter, fehlende Kopien werden auf die übrigen Platten kopiert.
+843	(ntfsck nicht verfügbar)
+844	. Danach werden alle Dateien, die unter ihr Duplizierungs-Soll gefallen sind, automatisch auf die neue Platte kopiert. Auf der alten Platte wird nichts gelöscht.
+845	. Der Pool läuft weiter, fehlende Kopien werden auf die übrigen Platten kopiert.
+846	Akku niedrig ab (%)
+847	Akku-Sensor (optional)
+848	Ausführlichen SMART-Selbsttest starten? Die Platte prüft dabei selbst ihre gesamte Oberfläche. Das dauert je nach Größe mehrere Stunden, die Platte bleibt nutzbar.
+849	Automatisch prüfen und reparieren
+850	Automatisch prüfen und reparieren{}
+851	Bei niedrigem Akku alle Pools und Platten sauber aushängen
+852	Dateisystem prüfen
+853	Die Platte wird dafür kurz aus dem Pool gelöst und ausgehängt – der Pool läuft mit den anderen Platten weiter. Dateien, die nur auf dieser Platte liegen, sind während der Prüfung nicht erreichbar. Bei großen Platten kann das länger dauern.
+854	Duplizierung und Duplikatsuche sind pausiert.
+855	Einbinden als
+856	Ersetzen
+857	Ersetzt
+858	Gefundene Fehler werden automatisch behoben.
+859	Hinweis: ntfsck ist nicht verfügbar, es wird ntfsfix verwendet. Das behebt nur grundlegende Fehler und setzt das „unsauber“-Kennzeichen zurück – keine vollständige Prüfung wie chkdsk.
+860	Im Batteriebetrieb werden Duplizierung, Duplikatsuche und Ausbalancieren sofort pausiert und alle Daten auf die Platten geschrieben.
+861	Keine freie Platte gefunden. Neue Platte anschließen (unter Proxmox durchreichen) und in NTFS, ext4 oder XFS formatieren.
+862	Letzte Ereignisse
+863	Letztes Ergebnis
+864	Letztes Ergebnis: {}
+865	Meldungen in Home Assistant anzeigen (Ausfall, Prüfung, Stromausfall)
+866	Neue Dateien landen danach auch auf dieser Platte, und fehlende Kopien werden ergänzt.
+867	Nur lesend einbinden und melden (empfohlen)
+868	Nur prüfen – es wird nichts verändert.
+869	Oberflächentest (SMART, wie chkdsk /r)
+870	Oberflächentest gestartet
+871	Platte ersetzen
+872	Platte ersetzen …
+873	Platte ersetzt
+874	Platte hinzugefügt
+875	Platte zum Pool hinzufügen
+876	Platte {} ausgefallen
+877	PoolPart-Ordner (vorhandene Dateien bleiben getrennt
+878	PoolPart-Ordner (vorhandene Dateien bleiben getrennt){}
+879	Prüfen
+880	Prüfen und reparieren
+881	Prüfung gestartet
+882	Schreibschutz aktiv – neue Kopien werden erst nach Ausschalten von
+883	Sicherheit & Strom
+884	Sicherheit & Strom {}
+885	Starten
+886	Status-Sensor der USV
+887	Trotzdem normal einbinden
+888	USV (über die NUT-Integration in Home Assistant)
+889	USV im Batteriebetrieb
+890	USV-Sensoren suchen
+891	Unsaubere NTFS-Platten (z. B. nach Stromausfall)
+892	enthält DrivePool-Ordner
+893	läuft · noch
+894	läuft · noch {} %
+895	unsauber – Prüfung empfohlen
+896	wird geprüft
+897	{} – Duplizierung und Duplikatsuche sind pausiert.
+898	– fehlende Kopien werden erstellt
+899	– keine USV –
+900	– nur mit Schreibzugriff
+901	** im Pool
+902	Aushängen
+903	Aushängen nicht möglich (wird noch benutzt?
+904	Aushängen nicht möglich (wird noch benutzt?): {}
+905	Bitte Platte prüfen oder im Pool ersetzen.
+906	Dateien, die dadurch unter ihr Duplizierungs-Soll fallen, werden jetzt neu kopiert.
+907	Dateisystem-Prüfung
+908	Die Systemplatte wird nicht geprüft
+909	Duplizierung läuft wieder.
+910	Es läuft bereits eine Prüfung
+911	Im Verbund **
+912	Im Verbund **{}** ({}) fehlen {} Platte(n). Die Daten sind noch erreichbar, aber ohne volle Ausfallsicherheit – bitte Platte ersetzen.
+913	Platte **
+914	Platte **{}** im Pool {} ist nicht mehr erreichbar. Der Pool läuft mit den übrigen Platten weiter.
+915	Platte **{}** im Pool {} ist wieder verfügbar und wurde eingebunden.
+916	Platte aus dem Pool lösen
+917	Platte ausgefallen
+918	Platte ausgehängt
+919	Platte vorübergehend aus Pool
+920	Platte vorübergehend aus Pool {} gelöst
+921	Platte wieder da
+922	Platte(n). Die Daten sind noch erreichbar, aber ohne volle Ausfallsicherheit – bitte Platte ersetzen.
+923	Pools werden ausgehängt, damit beim Abschalten nichts beschädigt wird.
+924	Prüfe Dateisystem …
+925	Prüfung für Dateisystem '
+926	Prüfung für Dateisystem '{}' nicht möglich
+927	RAID beeinträchtigt
+928	RAID wieder vollständig
+929	RAID wird wiederhergestellt
+930	Reparieren nur mit ausgeschaltetem 'read_only'
+931	Sensoren aus HA nicht lesbar
+932	Sensoren aus HA nicht lesbar: {}
+933	Test nicht startbar
+934	USV läuft auf Batterie – Duplizierung, Duplikatsuche und Ausbalancieren sind pausiert, Daten wurden auf die Platten geschrieben.
+935	Wieder einhängen
+936	Wieder einhängen fehlgeschlagen
+937	Wieder einhängen fehlgeschlagen: {}
+938	btrfs wird nur geprüft – Reparatur bitte mit „btrfs scrub“ bei eingehängter Platte
+939	gelöst
+940	ist nicht mehr erreichbar. Der Pool läuft mit den übrigen Platten weiter.
+941	ist wieder verfügbar und wurde eingebunden.
+942	reparatur unvollständig
+943	{} läuft
+944	SELECT pool FROM scans WHERE status='läuft'
+945	UPDATE scans SET status='abgebrochen' WHERE status='läuft'
+946	#ld-perm button
+947	(0 = ohne)
+948	(Integration nicht installiert – Reiter „Home Assistant“)
+949	(Portfreigabe, volle Geschwindigkeit)
+950	(WebRTC, ohne Portfreigabe – langsamer, nicht in jedem Netz)
+951	(leer = unverändert)
+952	+ Link
+953	, deine Domain wählen, Token hier eintragen. RAIDPool legt den Eintrag (graue Wolke = nur DNS) selbst an, hält die IP aktuell und holt das HTTPS-Zertifikat.
+954	Abgelehnt
+955	Ablehnen
+956	Adresse in den Links
+957	Anmeldung mit deinem Home-Assistant-Konto.
+958	Auch IPv6 (AAAA-Eintrag)
+959	Auf der Startseite anzeigen
+960	Ausschalten
+961	Automatisch (Let's Encrypt über Cloudflare)
+962	Benutzername und Passwort nur für diesen Link – ideal für Gäste ohne HA-Konto.
+963	Benutzername: {} Das Passwort bekommst du separat.
+964	Besucher dürfen „Zugriff anfragen“
+965	Cloudflare-API-Token (DNS bearbeiten)
+966	Damit kannst du Ordner per Link nach außen freigeben – wie bei Google Drive. Das öffnet einen Zugang aus dem Internet; jeder Link hat aber eigene Rechte, Anmeldung und Ablaufdatum.
+967	Das Passwort bekommst du separat.
+968	Daten direkt – ohne Cloudflare
+969	Der Name muss ein eigener sein (nicht der des Cloudflare-Tunnels), z. B.
+970	Diesen Ordner teilen
+971	Direkte Adresse (eigener Name, „DNS only“)
+972	Direkter Weg
+973	Downloads
+974	Eigene Adresse
+975	Einschalten
+976	Erlauben
+977	Erlauben …
+978	Erlauben/Ablehnen geht direkt aus der Benachrichtigung (Status
+979	Erlauben/Ablehnen geht direkt aus der Benachrichtigung (Status: {}).
+980	Externe HA-Adresse (leer = aus HA übernehmen)
+981	Externe HA-Adresse unbekannt – unten eintragen.
+982	Externe Links
+983	Externe Links eingeschaltet
+984	Externe Links sind ausgeschaltet.
+985	Externe Links – Einstellungen
+986	Freigabe „
+987	Freigabe „{}“ ({} › {})
+988	Frühere Anfragen
+989	Funktioniert mit jedem Fernzugriff von Home Assistant: Cloudflare, Home Assistant Cloud (Nabu Casa), Portfreigabe, Tailscale. Voraussetzung: die Integration „RAIDPool“ ist eingerichtet (Reiter „Home Assistant“).
+990	Für den Link „
+991	Für den Link „{}“.
+992	Gültig bis
+993	Gültig bis {}.
+994	Gültig für Tage (0 = unbegrenzt)
+995	Gültig für Tage ab jetzt (0 = unbegrenzt)
+996	Gültigkeit
+997	HTTPS direkt im Link-Server (nur bei Portfreigabe ohne Proxy) – Zertifikat
+998	Hier ist der Link zu „{}“: {}
+999	Hinweis für den Empfänger (optional)
+1000	Home Assistant jetzt neu starten
+1001	Home Assistant jetzt neu starten? Das dauert etwa 1–2 Minuten. RAIDPool und die Freigaben laufen weiter.
+1002	Home Assistant startet neu …
+1003	Höchstens Dateien
+1004	Insgesamt höchstens (MB)
+1005	Internet → Freigaben → Portfreigabe
+1006	Jetzt prüfen
+1007	Keine Handys mit der Home-Assistant-App gefunden – Anfragen erscheinen dann nur als Benachrichtigung in HA.
+1008	Kopieren von Bildern geht hier nicht – bitte „QR-Code speichern“
+1009	Kopiert
+1010	Lesen
+1011	Lesen + Schreiben
+1012	Lesen, Schreiben, Löschen
+1013	Limit fürs Schreiben
+1014	Link ausgeschaltet
+1015	Link bearbeiten
+1016	Link eingeschaltet
+1017	Link erstellen
+1018	Link erstellt
+1019	Link gelöscht
+1020	Link kopieren
+1021	Link „
+1022	Link „{}“ löschen? Wer ihn hat, kommt danach nicht mehr an die Dateien.
+1023	Link-Seite und Anmeldung laufen weiter wie oben; nur die Dateien selbst fließen direkt zum Server. Klappt das beim Empfänger nicht, geht es automatisch über den normalen Weg.
+1024	Link-Server läuft nicht
+1025	Link-Server läuft nicht{}.
+1026	Links über die HA-Adresse funktionieren noch nicht:
+1027	Mein Profil → API-Token → Token erstellen → Vorlage „Zonen-DNS bearbeiten“
+1028	Name (sieht auch der Empfänger)
+1029	Name der Seite
+1030	Neue Link-Adresse erzeugen (die alte funktioniert dann nicht mehr)
+1031	Neue Links gültig für Tage (0 = unbegrenzt)
+1032	Neuer Link
+1033	Nicht verfügbar
+1034	Nicht verfügbar: {}
+1035	Noch kein Link. Mit einem Link kann jemand von außen Dateien ansehen, herunterladen oder hochladen – wie bei Google Drive. Lege einen über „+ Link“ an oder über „🔗 Link“ an einer Freigabe.
+1036	Noch keine externe Adresse bekannt – unter
+1037	Noch keine externe Adresse eingestellt – der Link funktioniert so nur im Heimnetz (Externe Links → Einstellungen).
+1038	Noch nicht aktiv
+1039	Nur Personen mit Home-Assistant-Konto. Optional nur bestimmte Benutzer.
+1040	Nur diese Benutzer (keiner gewählt = alle):
+1041	Ohne Cloudflare:
+1042	Ordner für
+1043	Ordner für den Link
+1044	Ordner für {}
+1045	Passwort {}
+1046	Pop-up blockiert
+1047	Port
+1048	Port (von außen und innen)
+1049	Port des Link-Servers
+1050	Port {} → {} ({})
+1051	Portfreigabe im Router auf Port
+1052	Portfreigabe im Router auf Port {} und unten „HTTPS“ einschalten (Zertifikat z. B. vom DuckDNS- oder Let's-Encrypt-Add-on), oder über NGINX Proxy Manager.
+1053	Portfreigabe im Router automatisch per UPnP einrichten
+1054	Pro Datei höchstens (MB)
+1055	Prüfe … (Zertifikat kann 1–2 Min. dauern)
+1056	Push bei Anfragen
+1057	QR-Code als Bild mitschicken?
+1058	QR-Code drucken
+1059	QR-Code kopieren
+1060	QR-Code kopiert
+1061	QR-Code speichern
+1062	Rechte
+1063	Reihenfolge beim Empfänger: direkt → Peer-to-Peer → normaler Weg.
+1064	Router (UPnP)
+1065	Router: Port
+1066	Router: Port {} (TCP) an diesen Server weiterleiten. FritzBox mit UPnP: beim Gerät „Selbstständige Portfreigaben erlauben“ anhaken – sonst unter
+1067	Schlüssel
+1068	Server
+1069	So richtest du das ein
+1070	TCP) an diesen Server weiterleiten. FritzBox mit UPnP: beim Gerät „Selbstständige Portfreigaben erlauben“ anhaken – sonst unter
+1071	Teilen wird hier nicht unterstützt – Text mit Link kopiert
+1072	Telegram
+1073	Text kopieren
+1074	Text mit Link kopiert
+1075	Vorhandenes aus /ssl (siehe oben)
+1076	Welcher Ordner soll geteilt werden?
+1077	Wer darf rein?
+1078	Wer den Link kennt, kommt rein – wie bei Google Drive „Jeder mit dem Link“.
+1079	Zugriff für
+1080	Zugriff für {} erlauben
+1081	Zähler zurücksetzen (bisher
+1082	Zähler zurücksetzen (bisher {}, {} Dateien)
+1083	aiortc fehlt
+1084	auf der Startseite
+1085	bekommt einen eigenen Link, der auf der Anfrage-Seite erscheint.
+1086	body{font-family:sans-serif;text-align:center;padding:40px} svg{width:340px;height:340px}h1{font-size:26px}p{font-size:14px;word-break:break-all;color:#444}
+1087	festlegen, damit die Links von außen funktionieren.
+1088	für
+1089	für DNS-Eintrag und Zertifikat
+1090	geprüft
+1091	gültig bis {}
+1092	im Cloudflare-Dashboard unter Zero Trust → Networks → Tunnels → „Public Hostname“ hinzufügen.
+1093	läuft auf Port
+1094	läuft auf Port {}
+1095	läuft nicht ab
+1096	max. {} MB/Datei
+1097	mind. 6 Zeichen
+1098	möchte
+1099	ohne bestimmten Ordner
+1100	und unten „HTTPS“ einschalten (Zertifikat z. B. vom DuckDNS- oder Let's-Encrypt-Add-on), oder über NGINX Proxy Manager.
+1101	von Hand.
+1102	z. B.
+1103	z. B. Austausch/
+1104	z. B. Austausch/{}
+1105	{} / {} Dateien
+1106	{} · geprüft {}
+1107	{} · möchte {} · {}
+1108	{} · {}× geöffnet · {} Downloads
+1109	{}{} bekommt einen eigenen Link, der auf der Anfrage-Seite erscheint.
+1110	· 🔗 Peer-to-Peer
+1111	Öffentliche IP
+1112	× geöffnet
+1113	Über die Home-Assistant-Adresse
+1114	– aus: alle Links sind gesperrt, der Link-Server läuft nicht
+1115	– der Name ist für alle sichtbar, hinein kommt man nur mit Anmeldung
+1116	“ löschen? Wer ihn hat, kommt danach nicht mehr an die Dateien.
+1117	„Lesen + Schreiben“ darf nur hinzufügen – vorhandene Dateien werden nie überschrieben. Gelöschtes landet im Papierkorb des Pools.
+1118	„Zugriff anfragen“ auf der Link-Seite anbieten (wenn jemand kein Login hat)
+1119	… oder Freigabe übernehmen
+1120	☁️ normaler Weg
+1121	⚠️ direkter Weg eingeschaltet, aber noch nicht bereit (Einstellungen)
+1122	⚡ direkt über
+1123	🌍 Jeder mit Link
+1124	🏠 Home-Assistant-Anmeldung
+1125	🔑 Eigenes Login
+1126	🔔 Zugriffsanfragen
+1127	🔔 Zugriffsanfragen ({})
+1128	(ohne bestimmten Ordner)
+1129	Adresse bitte als https://name.example.de angeben
+1130	Adresse wählen
+1131	Anfrage nicht gefunden
+1132	Auf dem Server ist nicht genug Platz
+1133	Benutzer nicht lesbar
+1134	Benutzernamen für den Link angeben
+1135	Datei zu groß (höchstens
+1136	Datei zu groß (höchstens {} MB)
+1137	Dateien erreicht
+1138	Der Hauptordner kann nicht gelöscht werden
+1139	Der Server ist schreibgeschützt
+1140	Dieser Link ist abgelaufen
+1141	Direkte Adresse bitte nur als Name, z. B. direkt.example.de
+1142	Freigabe nicht gefunden
+1143	Für
+1144	Für diese Anfrage bitte einen Ordner wählen
+1145	Für {}
+1146	Gibt es schon
+1147	Home Assistant antwortet mit
+1148	Home Assistant antwortet mit {} – Integration „RAIDPool“ eingerichtet und Home Assistant neu gestartet?
+1149	Home Assistant leitet noch nicht weiter – Home Assistant neu starten
+1150	Home Assistant nicht erreichbar
+1151	Home Assistant nicht erreichbar ({})
+1152	Höchstzahl von
+1153	Höchstzahl von {} Dateien erreicht
+1154	Integration „RAIDPool“ eingerichtet und Home Assistant neu gestartet?
+1155	Kein Passwort nötig
+1156	Link nicht gefunden
+1157	Link nicht gefunden oder abgelaufen
+1158	Länge fehlt
+1159	Löschen nicht erlaubt
+1160	MB frei
+1161	Mehr Daten als angekündigt
+1162	Ordner existiert nicht (Schreibschutz aktiv)
+1163	Passwort für den Link angeben
+1164	Passwort mit mindestens 6 Zeichen
+1165	Peer-to-Peer ist aus
+1166	Port ungültig
+1167	Port zwischen 1024 und 65535 (nicht 8099/445)
+1168	Port {} ist schon von einem anderen Dienst belegt – Link-Server läuft auf Port {}
+1169	Speicherlimit des Links erreicht (noch
+1170	Speicherlimit des Links erreicht (noch {} MB frei)
+1171	Teil zu groß
+1172	Ticket ungültig oder abgelaufen
+1173	Umbenennen nicht erlaubt
+1174	Ungültige Anfrage
+1175	Ungültiger Ordner
+1176	Zertifikat muss im Ordner /ssl liegen
+1177	Zertifikat wählen
+1178	Zu groß
+1179	Zu viele Anfragen – bitte später erneut versuchen
+1180	Zu viele Versuche – bitte später erneut versuchen
+1181	Zugang/Rechte wählen
+1182	für „
+1183	für „{}“
+1184	ist schon von einem anderen Dienst belegt – Link-Server läuft auf Port
+1185	lesen, schreiben, löschen
+1186	möchte Zugriff
+1187	nur in Home Assistant prüfbar
+1188	{} möchte Zugriff {} – {}.
+1189	% · aktualisiert
+1190	({}) · {}{} Dateien · Platte {}/{}{}
+1191	Arbeitsspeicher
+1192	Auslastung
+1193	CPU gesamt
+1194	CPU je Programm im Add-on (100 % = ein Kern):
+1195	Datei(en) warten auf Duplizierung
+1196	Dateien gleichzeitig
+1197	Dateien · Platte
+1198	Dateiliste einlesen
+1199	Duplikate löschen
+1200	Duplikatsuche
+1201	Gerade geöffnet über Freigaben
+1202	Gerade läuft nichts im Hintergrund.
+1203	Jetzt aktiv
+1204	Keine Dateien geöffnet.
+1205	Keine Daten.
+1206	Kerne
+1207	Kopiervorgang erkannt
+1208	Lesen {} · Schreiben {} ·
+1209	Live
+1210	Noch keine Änderungen seit dem Start.
+1211	Ordner geprüft
+1212	Platte-zu-Platte-Duplizierung, Scans und Abgleich warten so lange.
+1213	RAIDPool (Verwaltung)
+1214	SSD-Cache wird verteilt
+1215	SSD-Cache → Platten
+1216	Scans, Abgleich und Duplikatsuche warten, bis er fertig ist – nur neue Dateien werden bearbeitet.
+1217	Schneller Scan
+1218	Schreiben
+1219	Vorgang/Vorgänge aktiv
+1220	Zuletzt geändert
+1221	nichts aktiv
+1222	{} / {} · {} gelesen
+1223	{} Ordner geprüft ·
+1224	· System
+1225	· in den Papierkorb
+1226	· {} Dateien gleichzeitig
+1227	· {} · CPU {} % · aktualisiert {}
+1228	– erst wenn der SSD-Cache verteilt ist
+1229	⏳ {} Datei(en) warten auf Duplizierung{}
+1230	Anläufe
+1231	Eingehängt
+1232	SSD-Cache auf Platten verschieben
+1233	Sonstiges (außerhalb Pool)
+1234	beeinträchtigt
+1235	paho-mqtt nicht installiert
+1236	Aushängen fehlgeschlagen (wird noch benutzt?)
+1237	Freigabe gehört zu Pool '
+1238	Freigabe gehört zu Pool '{}'
+1239	Freigabe zuerst aushängen, dann bearbeiten
+1240	Server und Freigabe angeben
+1241	Ungültiger Servername
+1242	– Benutzername/Passwort prüfen
+1243	– Server nicht erreichbar
+1244	Ungültiges Angebot
+1245	aiortc nicht installiert
+1246	aiortc nicht installiert ({})
+1247	, mit SSD-Cache
+1248	Alte Platte gehört nicht zum Pool
+1249	Der Scan läuft noch – bitte warten, bis er fertig ist
+1250	Die Platte gehört bereits zu einem Pool
+1251	Duplizierung muss zwischen 1 und
+1252	Duplizierung muss zwischen 1 und {} liegen
+1253	Eine der Platten gehört bereits zu einem anderen Pool
+1254	Für einen neuen PoolPart-Ordner muss 'read_only' ausgeschaltet sein
+1255	Für neue (leere) Platten muss 'read_only' in den Add-on-Optionen ausgeschaltet sein
+1256	Keine Platte des Pools verfügbar
+1257	Mindestens eine Platte auswählen
+1258	Partition
+1259	Partition {} nicht gefunden
+1260	Pool wird noch benutzt
+1261	Scan läuft bereits
+1262	nicht gefunden
+1263	Ungültiger Modus
+1264	#bk-days input:checked
+1265	(nicht eingebunden)
+1266	(„Diese Seite ist nicht erreichbar“, Adresse beginnt mit
+1267	). Das ist richtig so.
+1268	+ Neue Sicherung
+1269	. Eingeschaltet wird das pro Freigabe (Freigabe bearbeiten → „Vorherige Versionen“).
+1270	Adresse
+1271	Alle … Minuten nach Änderungen suchen
+1272	Als Kopie
+1273	Als erledigt markieren
+1274	Am besten eine eigene Platte, die nicht im Pool ist – z. B. eine USB-Platte, die man auch außer Haus lagern kann.
+1275	An den ursprünglichen Ort (vorhandene Dateien werden überschrieben)
+1276	Anbieter wählen und anmelden. Die Daten werden vor dem Hochladen verschlüsselt – der Anbieter kann sie nicht lesen.
+1277	Anderer Pool
+1278	Anmeldeseite öffnen
+1279	Auch als Meldung in Home Assistant
+1280	Auch kürzlich geprüfte Dateien erneut lesen
+1281	Ausnahmen (eine pro Zeile, z. B.
+1282	Befund
+1283	Benutzer (optional)
+1284	Beschädigte Kopien automatisch aus einer guten Kopie reparieren
+1285	Bitte bestätigen, dass das Passwort notiert ist
+1286	Bucket
+1287	Cloud
+1288	Danach zeigt der Browser eine
+1289	Das Sicherungsprogramm (restic) fehlt in dieser Installation.
+1290	Datei wiederherstellen
+1291	Datei wiederherstellen …
+1292	Die Prüfung läuft mit niedrigster Priorität und pausiert, solange über die Freigaben viel kopiert wird. Schafft sie nicht alles in einer Nacht, macht sie in der nächsten Nacht weiter.
+1293	Dienstag
+1294	Diese Sicherung aus RAIDPool entfernen? Die bereits gesicherten Daten am Ziel bleiben erhalten und können später mit demselben Passwort wieder eingebunden werden.
+1295	Diesen Ordner sichern
+1296	Donnerstag
+1297	Duplizierung schützt vor dem Ausfall einer Platte – aber nicht vor versehentlichem Löschen, Verschlüsselungstrojanern, Diebstahl oder Brand. Eine Sicherung legt verschlüsselte Versionen auf einer USB-Platte, einem anderen Server oder in der Cloud ab. Es werden nur Änderungen übertragen.
+1298	Eigenschaften → Vorherige Versionen
+1299	Einmal im Monat stichprobenartig prüfen, ob die Sicherung lesbar ist
+1300	Einmal pro Woche eine Zusammenfassung: Plattenzustand, Speicherplatz, Duplizierung, Integritätsprüfung und Sicherungen. Als Push aufs Handy, per E-Mail (wenn in Home Assistant ein E-Mail-Benachrichtigungsdienst eingerichtet ist) oder als Meldung in Home Assistant.
+1301	Einstellungen Dateiversionen
+1302	Einstellungen Integritätsprüfung
+1303	Einstellungen Wochenbericht
+1304	Endpunkt
+1305	Fehlerseite
+1306	Freitag
+1307	Für Backblaze B2, Wasabi, Hetzner Object Storage, Amazon S3, MinIO und andere S3-kompatible Speicher.
+1308	Geheimer Schlüssel
+1309	Geänderte Dateien werden alle
+1310	Geänderte Dateien werden alle {} Minuten aufgehoben und {} Tage behalten. Unter Windows erscheinen sie per Rechtsklick →
+1311	Größere Dateien auslassen (MB)
+1312	Höchstens Platz (% des Pools)
+1313	Höchstens pro Nacht (Stunden)
+1314	Ich habe das Passwort notiert
+1315	In neuen Ordner „Wiederhergestellt“ im Pool (nichts wird überschrieben)
+1316	Jede Datei prüfen alle (Tage)
+1317	Jede Nacht automatisch prüfen
+1318	Jährliche
+1319	Keine Benachrichtigungsdienste gefunden (z. B. Home-Assistant-App auf dem Handy).
+1320	Keine Versionen.
+1321	Keine freie Platte gefunden – Platte anschließen
+1322	Lesegeschwindigkeit max. (MB/s, 0 = unbegrenzt)
+1323	Liest regelmäßig jede Datei und vergleicht sie mit ihrer Prüfsumme und mit den anderen Kopien. So fallen schleichend beschädigte Dateien auf, bevor man sie braucht. Eine beschädigte Kopie wird aus einer guten Kopie ersetzt.
+1324	Minuten aufgehoben und
+1325	Mit
+1326	Mit {} verbinden
+1327	Mittwoch
+1328	Monatliche
+1329	Montag
+1330	Neu verbinden
+1331	Neue Sicherung
+1332	Noch keine Sicherung eingerichtet.
+1333	Noch keine Version vorhanden.
+1334	Nur senden, wenn es etwas zu beachten gibt
+1335	Nur von Hand
+1336	Ohne dieses Passwort lässt sich die Sicherung nach einem Totalausfall nicht öffnen. RAIDPool zeigt es später unter „Bearbeiten“ wieder an.
+1337	Ordner auf dem Server
+1338	Ordner auf der Platte
+1339	Ordner im Bucket
+1340	Ordner in der Cloud
+1341	Ordner zum Sichern
+1342	Passwort (optional)
+1343	Passwort der Sicherung – bitte notieren!
+1344	Probleme
+1345	Prüfe …
+1346	Prüfung läuft
+1347	RAID-Verbünde am 1. jedes Monats prüfen
+1348	RAIDPool-Einstellungen mitsichern (für die Wiederherstellung nach Totalausfall)
+1349	Region (optional)
+1350	Samstag
+1351	Schlüssel erzeugen
+1352	Schreibschutz aktiv – es werden keine Versionen angelegt.
+1353	Senden an
+1354	Server (SFTP)
+1355	Sicherung bearbeiten
+1356	Sicherung entfernt
+1357	Sicherung gespeichert
+1358	Sinnvoll für einen zweiten Pool auf anderen Platten. Im selben Pool schützt die Sicherung nur vor Löschen, nicht vor Plattenausfall.
+1359	Sobald die Platte angeschlossen wird
+1360	Sonntag
+1361	Stand vom
+1362	Start um
+1363	Tag
+1364	Tage behalten. Unter Windows erscheinen sie per Rechtsklick →
+1365	Tagen geprüft
+1366	Tägliche Versionen
+1367	Uhrzeit
+1368	Verbinden
+1369	Verbindung testen
+1370	Verbunden
+1371	Verbunden mit
+1372	Version
+1373	Versionen
+1374	Versionen aufbewahren und Weiteres
+1375	Versionen behalten (Tage)
+1376	Versionen werden geladen …
+1377	Vorhandene Dateien am ursprünglichen Ort werden mit dem gesicherten Stand überschrieben. Fortfahren?
+1378	Was sichern?
+1379	Wiederherstellen …
+1380	Wiederherstellung gestartet – Fortschritt in der Karte „Externe Sicherung“
+1381	Wochenbericht senden
+1382	Wöchentliche
+1383	Zugangsschlüssel (Key ID)
+1384	Zuletzt
+1385	Zuletzt repariert
+1386	Zuletzt {} ({}): {}
+1387	am Ziel
+1388	ausgewählt
+1389	beim Anschließen der Platte
+1390	dieser Fehlerseite aus der Adresszeile kopieren und hier einfügen:
+1391	geändert
+1392	in den letzten
+1393	in den letzten {} Tagen geprüft
+1394	keine Probleme
+1395	keine Versionen
+1396	komplette Adresse
+1397	letzter Lauf
+1398	nachts aktiv
+1399	neu übertragen
+1400	noch nie gelaufen
+1401	nur von Hand
+1402	restic REST-Server, z. B. auf einem zweiten NAS bei Freunden oder Verwandten.
+1403	s um
+1404	täglich
+1405	und anmelden bzw. den Zugriff erlauben.
+1406	unverändert
+1407	von {} Dateien
+1408	vsBrowse({}, {})
+1409	vsFile({}, {})
+1410	z. B. USB-Platte Keller
+1411	zuletzt repariert
+1412	{} Dateien, {} neu übertragen{}{}
+1413	{} Freigabe{}
+1414	{} Probleme
+1415	{} ausgewählt
+1416	{} · geändert {}
+1417	{} · {} Dateien · {} gelesen{}
+1418	{}s um {}
+1419	}),"Sicherung gestartet")'>Jetzt sichern
+1420	~/.ssh/authorized_keys
+1421	· USB
+1422	· noch ca.
+1423	· nächste:
+1424	· {} Versionen, {} am Ziel
+1425	· {} von {}
+1426	Öffentlicher SSH-Schlüssel von RAIDPool – beim Server unter
+1427	Übersicht
+1428	älteste
+1429	„Als Kopie“ legt die Version neben der Datei ab. „Ersetzen“ überschreibt die aktuelle Datei – deren Stand wird vorher selbst als Version aufgehoben.
+1430	💾 Externe Sicherung
+1431	📬 Wochenbericht
+1432	🔑 Passwort anzeigen
+1433	🕘 Dateiversionen
+1434	🛡️ Integritätsprüfung
+1435	(Kern-Modul fehlt evtl.)
+1436	+ RAID anlegen
+1437	Abweichungen bei der letzten Prüfung
+1438	Alle Daten auf den gewählten Platten werden unwiderruflich gelöscht.
+1439	Alle Daten im Verbund gehen verloren.
+1440	Danach wird der Verbund automatisch wiederaufgebaut – das kann je nach Größe Stunden dauern. Die Daten bleiben dabei erreichbar.
+1441	Dateisystem
+1442	Defekte / zu ersetzende Platte
+1443	Die Platten werden danach wieder als leere Platten angezeigt.
+1444	Erstsynchronisation
+1445	Für einen Verbund werden leere Platten benötigt – beim Anlegen werden alle Daten auf den gewählten Platten gelöscht.
+1446	Keine Platten gefunden.
+1447	Löschen …
+1448	Mindestens
+1449	Mindestens {} Platten auswählen
+1450	Neue Platte (wird gelöscht)
+1451	Noch kein RAID-Verbund.
+1452	Nutzbarer Speicher:
+1453	Platte hinzugefügt – Wiederaufbau läuft
+1454	Platte in
+1455	Platte in {} ersetzen
+1456	Platten auswählen
+1457	Platten löschen und RAID anlegen
+1458	RAID anlegen
+1459	RAID wird angelegt …
+1460	RAID {} löschen?
+1461	RAID-Verbünde
+1462	Reparatur
+1463	Reserve
+1464	Schreibschutz aktiv – zum Anlegen oder Reparieren eines RAID in den App-Optionen
+1465	Software-RAID ist auf diesem System nicht verfügbar.
+1466	Umbau
+1467	Unterschiedlich große Platten: es wird nur die Größe der kleinsten genutzt.
+1468	Verbund gelöscht
+1469	Wiederaufbau
+1470	Zur Bestätigung den Namen des Verbunds eintippen
+1471	Zur Bestätigung den Namen eintippen
+1472	beeinträchtigt ({} fehlt)
+1473	enthält:
+1474	gerade Anzahl nötig
+1475	in Ordnung
+1476	keine freie Platte
+1477	löschen?
+1478	nicht verwendbar
+1479	nicht verwendbar: {}
+1480	opacity:.55;cursor:default
+1481	{} · {} · {} Platten ·
+1482	}),"Prüfung gestartet")'>Prüfen
+1483	– keine (nur neue Platte hinzufügen, z. B. als Reserve) –
+1484	⚠️ {} Abweichungen bei der letzten Prüfung
+1485	💡 Ein RAID-Verbund erscheint danach unter „Platten“ und kann wie eine Platte in einen Pool aufgenommen (Übersicht → „+ Pool“ oder „+ Platte hinzufügen“) und damit freigegeben werden. Einzelne Platten eines RAID 0/5/6/10 sind an anderen Rechnern nicht lesbar.
+1486	Dateisystem {} angelegt – der Verbund ist sofort nutzbar, die Erstsynchronisation läuft im Hintergrund
+1487	Der Linux-Kern dieses Systems unterstützt kein Software-RAID (md)
+1488	Der Verbund gehört zu Pool
+1489	Der Verbund gehört zu Pool {} – zuerst aus dem Pool nehmen
+1490	Die neue Platte kann nicht verwendet werden
+1491	Es gibt bereits einen Verbund mit diesem Namen
+1492	Es läuft bereits ein RAID-Auftrag
+1493	Hinzufügen fehlgeschlagen
+1494	JBOD (Platten hintereinander, keine Ausfallsicherheit)
+1495	Name: Buchstaben, Ziffern, - und _ (max. 24 Zeichen)
+1496	RAID 0 (Stripe – schnell, keine Ausfallsicherheit)
+1497	RAID 5 (1 Platte darf ausfallen)
+1498	RAID 6 (2 Platten dürfen ausfallen)
+1499	Software-RAID nicht verfügbar
+1500	Verbund lässt sich nicht stoppen (wird noch benutzt?)
+1501	Verbund nicht gefunden
+1502	Zur Bestätigung bitte den Namen des Verbunds eintippen
+1503	angelegt – der Verbund ist sofort nutzbar, die Erstsynchronisation läuft im Hintergrund
+1504	enthält einen DrivePool-Ordner
+1505	gehört zu einem Pool
+1506	ist eingehängt – zuerst aushängen
+1507	kann nicht verwendet werden
+1508	zuerst aus dem Pool nehmen
+1509	{} kann nicht verwendet werden
+1510	% von
+1511	Ab Unterschied der Füllstände (%)
+1512	Abgleich gestartet
+1513	Aktivität
+1514	Alle Dateien, die danach fehlen oder unter ihr Duplizierungs-Soll fallen würden, werden vorher auf die anderen Platten kopiert. Erst wenn das vollständig geklappt hat, wird die Platte aus dem Pool genommen.
+1515	Auf der Platte selbst wird nichts gelöscht – die Dateien bleiben im PoolPart-Ordner erhalten und sind an jedem Rechner lesbar.
+1516	Ausbalancieren gestartet
+1517	Bei unterschiedlichen Kopien
+1518	Die Kopien auf den Platten sind nicht gleich. Wähle, welche Version behalten wird – sie wird auf alle anderen Platten übertragen.
+1519	Diese behalten
+1520	Duplizierung aktiv
+1521	Duplizierung aus
+1522	Duplizierung automatisch herstellen
+1523	Duplizierungsdienst
+1524	Echtzeit
+1525	Echtzeit nicht aktiv
+1526	Echtzeit · {}
+1527	Einstellungen Duplizierung
+1528	Höchstens verschieben pro Lauf (GB)
+1529	In Echtzeit (neue und geänderte Dateien sofort duplizieren)
+1530	Konflikte
+1531	Kopien angeglichen
+1532	Kopien entfernt
+1533	Kopien erstellt
+1534	Kopiergeschwindigkeit max. (MB/s, 0 = unbegrenzt)
+1535	Letzter Auftrag
+1536	Letzter Auftrag: {} – {} ({})
+1537	Mindestens frei lassen pro Platte (GB)
+1538	Neueste Kopie übernehmen
+1539	Noch keine Aktivität.
+1540	Nur melden, ich entscheide
+1541	Ordner überwacht
+1542	Platte räumen und entfernen
+1543	Platte wird geräumt …
+1544	Ruhezeit vor dem Duplizieren (Sekunden)
+1545	Schreibschutz aktiv – pausiert
+1546	Schreibschutz – Duplizierung pausiert
+1547	Täglich automatisch ausbalancieren
+1548	Täglicher Abgleich um
+1549	Unterschiedliche Kopien
+1550	Warteschlange
+1551	Warteschlange leer
+1552	alle Änderungen über die Freigaben
+1553	aus dem Pool nehmen?
+1554	in Warteschlange
+1555	{} aus dem Pool nehmen?
+1556	{} · {} % von {}
+1557	Überzählige Kopien entfernen (z. B. nach Senken des Solls)
+1558	, alle Dateiänderungen
+1559	Dateien auf andere Platten kopieren
+1560	Dateien konnten nicht umkopiert werden – Platte bleibt im Pool
+1561	Die letzte Platte kann nicht entfernt werden
+1562	Echtzeit-Überwachung aktiv
+1563	Echtzeit-Überwachung aktiv ({} Ordner
+1564	Echtzeit-Überwachung auf
+1565	Echtzeit-Überwachung auf {} Ordner begrenzt – weitere Änderungen werden beim regelmäßigen Abgleich erkannt
+1566	Es läuft bereits
+1567	Es läuft bereits: {}
+1568	Größe der Kopie stimmt nicht
+1569	Kein Platz für
+1570	Kein Platz für {}
+1571	Kopien unterschiedlich und gleich alt, bitte auswählen
+1572	Kopien unterschiedlich und gleich alt, bitte auswählen: {}
+1573	Kopien unterschiedlich, bitte prüfen
+1574	Kopien unterschiedlich, bitte prüfen: {}
+1575	Nicht genug Platten mit freiem Platz für
+1576	Nicht genug Platten mit freiem Platz für {}× : {}
+1577	Ordner begrenzt – weitere Änderungen werden beim regelmäßigen Abgleich erkannt
+1578	Platte aus dem Pool nehmen
+1579	Platte entfernen
+1580	Pool neu einhängen
+1581	Pool neu einhängen: {}
+1582	Viele Änderungen auf einmal – vollständiger Abgleich wird geplant
+1583	Vollständiger Abgleich
+1584	Warte auf laufenden Scan von
+1585	Warte auf laufenden Scan von {}
+1586	Zu viele Ordner für die Echtzeit-Überwachung – Änderungen werden zusätzlich beim täglichen Abgleich erkannt
+1587	auf SSD-Cache
+1588	aus Pool
+1589	entfernt – die Dateien bleiben auf der Platte erhalten
+1590	schreibgeschützt
+1591	wartet – großer Kopiervorgang läuft
+1592	{} Dateien konnten nicht umkopiert werden – Platte bleibt im Pool
+1593	{} aus Pool {} entfernt – die Dateien bleiben auf der Platte erhalten
+1594	Überzählige Kopie
+1595	Überzählige Kopie {} von {}
+1596	% geprüft
+1597	% voll
+1598	Dateien mit abweichenden Kopien
+1599	Integritätsprüfung
+1600	Integritätsprüfung: {} offene Probleme
+1601	Sicherung
+1602	Sicherung {}: seit über einer Woche nicht erfolgreich
+1603	ist zu
+1604	noch nie
+1605	offene Probleme
+1606	seit über einer Woche nicht erfolgreich
+1607	{} ist zu {} % voll
+1608	{}: {} Dateien mit abweichenden Kopien
+1609	🛡️ Integrität
+1610	🛡️ Integrität: {} % geprüft
+1611	(automatische Reparatur aus)
+1612	Bei
+1613	Bei {} Dateien unterscheiden sich die Kopien – bitte in RAIDPool auswählen, welche richtig ist.
+1614	Dateien sind beschädigt und ohne gute Kopie – bitte aus einer Sicherung wiederherstellen.
+1615	Dateien unterscheiden sich die Kopien – bitte in RAIDPool auswählen, welche richtig ist.
+1616	Die Integritätsprüfung läuft bereits
+1617	Inhalt der Kopien verschieden, keine eindeutig richtig
+1618	Inhalt hat sich ohne Änderung der Datei verändert – keine gute Kopie vorhanden
+1619	Integritätsprüfung: beschädigte Kopie repariert
+1620	Integritätsprüfung: beschädigte Kopie repariert: {}
+1621	Kopie beschädigt – gute Kopie vorhanden
+1622	Nach der Reparatur weiterhin fehlerhaft – Platte prüfen
+1623	aus einer guten Kopie ersetzt
+1624	beschädigt
+1625	beschädigte Kopien wurden aus einer guten Kopie repariert.
+1626	{} Dateien sind beschädigt und ohne gute Kopie – bitte aus einer Sicherung wiederherstellen.
+1627	{} beschädigte Kopien wurden aus einer guten Kopie repariert.
+1628	Dateien suchen
+1629	Die ersten 300 Treffer
+1630	Name oder Teil des Pfads, z. B. „urlaub 2023“
+1631	Suchen
+1632	Sucht im Datei-Index aller Pools – mehrere Wörter müssen alle vorkommen. Die Platten werden dafür nicht geweckt.
+1633	Treffer
+1634	header nav
+1635	sucht …
+1636	· {} Dateien
+1637	🔎 Suchen
+1638	RAIDPool {} Anläufe
+1639	RAIDPool {} Kopf-Parkvorgänge
+1640	Ungültiges Netzwerk, z. B. 192.168.1.0/24
+1641	(leer = {})
+1642	(optional, durch Komma getrennt – z. B. die E-Mail-Adresse, mit der sich Geräte am alten Windows-Server anmelden)
+1643	(z. B. der Name des alten Windows-Servers – Geräte müssen nichts ändern)
+1644	(z. B. die alte IP des Windows-Servers, falls Geräte \\192.168… nutzen)
+1645	+ Benutzer
+1646	+ Ordner freigeben
+1647	, {} übersprungen
+1648	. Die alte Adresse im Router für DHCP sperren, damit sie nicht neu vergeben wird.
+1649	Aktive Verbindungen
+1650	Aktivieren
+1651	Alle Home-Assistant-Benutzer sind bereits übernommen.
+1652	Als Time-Machine-Ziel verwenden
+1653	Anmeldenamen
+1654	Anmeldenamen für
+1655	Anmeldenamen für {}
+1656	Anzeigename
+1657	Arbeitsgruppe
+1658	Auch erreichbar als \\
+1659	Auch erreichbar als \\{}
+1660	Aus Home Assistant übernehmen
+1661	Bei Erreichen wird die Freigabe schreibgeschützt, bis wieder Platz ist.
+1662	Benutzer angelegt
+1663	Benutzer aus Home Assistant
+1664	Benutzer entfernt
+1665	Benutzer „
+1666	Benutzer „{}“ entfernen? Er verliert den Zugriff auf alle Freigaben.
+1667	Beschreibung
+1668	Deaktivieren
+1669	Der Name
+1670	Der Name {} wird im Netzwerk noch von {} verwendet (alter Server noch an?). Trotzdem hinzufügen? Es gibt dann einen Namenskonflikt, bis das andere Gerät aus ist.
+1671	Direktfreigaben der Platten
+1672	Eigene Adresse(n
+1673	Eigene Adresse(n): {}. Die alte Adresse im Router für DHCP sperren, damit sie nicht neu vergeben wird.
+1674	Entsperren
+1675	Erzeugte smb.conf ansehen
+1676	Freigabe aktiv
+1677	Freigabe aktiviert
+1678	Freigabe bearbeiten
+1679	Freigabe deaktiviert
+1680	Freigabe gespeichert
+1681	Freigabe „{}“ entfernen? Es werden keine Dateien gelöscht.
+1682	Freigaben aktiv
+1683	Freigaben lesen
+1684	Freigaben vom alten Server übernehmen
+1685	Freigaben übernehmen
+1686	Freigaben übernommen
+1687	Freigegebener Ordner
+1688	Für Geräte ohne Home-Assistant-Konto, z. B. Fernseher oder Mediaplayer.
+1689	Für macOS optimieren
+1690	Ganzen Pool freigeben
+1691	Gerät
+1692	Home Assistant
+1693	Home Assistant gibt sein Passwort nicht heraus – für Freigaben wird deshalb ein eigenes Passwort vergeben. Es darf gleich sein.
+1694	Home Assistant zusätzlich unter
+1695	Home Assistant zusätzlich unter {} erreichbar machen? Die Adresse darf von keinem anderen Gerät mehr benutzt werden – also erst, wenn der alte Server aus ist. Das wird vorher geprüft.
+1696	IP-Adresse entfernt
+1697	IP-Adresse hinzugefügt
+1698	Im Netzwerk sichtbar
+1699	Im Netzwerk sichtbar (sonst nur über den direkten Pfad erreichbar)
+1700	In der Windows-Netzwerkumgebung anzeigen (WS-Discovery)
+1701	Jede Platte eines Pools zusätzlich als eigene Freigabe – mit dem kompletten Inhalt der Platte (PoolPart-Ordner und sonstige Dateien). Schaltbar auch in Home Assistant:
+1702	Jeder im Netzwerk kann ohne Passwort zugreifen.
+1703	Kein Zugriff
+1704	Liest die Freigaben (Namen, Beschreibung und – mit Administratorrechten – den Ordner) des alten Windows-Servers aus. Die Zugangsdaten werden nur für diesen Abruf verwendet und nicht gespeichert.
+1705	Maximale Größe für Time Machine (GB, 0 = unbegrenzt)
+1706	Name der Freigabe
+1707	Name entfernt
+1708	NetBIOS – Namensauflösung im Netzwerk (bei weiteren Servernamen automatisch an)
+1709	Neue Freigabe
+1710	Neuer SMB-Benutzer
+1711	Neues SMB-Passwort
+1712	Noch kein Benutzer berechtigt
+1713	Noch keine Benutzer angelegt – unten bei „Benutzer“ hinzufügen oder Gastzugriff erlauben.
+1714	Noch keine Benutzer – Rechte danach pro Freigabe vergeben.
+1715	Noch keine Benutzer.
+1716	Noch keine Benutzer. Ohne Benutzer funktionieren nur Freigaben mit Gastzugriff.
+1717	Noch keine Freigabe. Gib den ganzen Pool oder einzelne Ordner daraus frei – beides gleichzeitig ist möglich.
+1718	Noch keine Platten in einem Pool.
+1719	Optionen
+1720	Ordner fehlt
+1721	Ordner gefunden
+1722	Ordner zum Freigeben wählen
+1723	Papierkorb
+1724	Papierkorb – über die Freigabe gelöschte Dateien landen in
+1725	Passwort für
+1726	Passwort für {}
+1727	Passwort geändert
+1728	Passwort neu setzen
+1729	Passwort wiederholen
+1730	Passwort ändern
+1731	Passwörter stimmen nicht überein
+1732	Per Link nach außen freigeben
+1733	Pfad nicht lesbar (keine Administratorrechte) – Ordner nach Namen vermutet
+1734	Protokoll
+1735	Prüfe für jede Freigabe den Ordner im Pool. Grün = Ordner im Pool gefunden. Der Laufwerksbuchstabe des alten Servers wird entfernt.
+1736	SMB 1 (alt, unsicher – nur für sehr alte Geräte)
+1737	SMB 2.1 (empfohlen)
+1738	SMB 3 (sicherer, ältere Geräte gehen evtl. nicht)
+1739	SMB-Server eingeschaltet
+1740	SMB-Server {} · Arbeitsgruppe {}
+1741	Schreibschutz aktiv:
+1742	Server-Einstellungen gespeichert
+1743	Servername
+1744	Speicherbegrenzung (GB, 0 = unbegrenzt)
+1745	Sperren
+1746	Time Machine
+1747	Unter diesen Namen kann sich
+1748	Unter diesen Namen kann sich {} zusätzlich anmelden – mit demselben SMB-Passwort. Praktisch, wenn Geräte die Anmeldung vom alten Windows-Server gespeichert haben (oft die E-Mail-Adresse des Microsoft-Kontos).
+1749	Vom alten Server übernehmen …
+1750	Vorherige Versionen – geänderte Dateien regelmäßig aufheben (Windows: Eigenschaften → Vorherige Versionen)
+1751	Weitere Anmeldenamen
+1752	Weitere Anmeldenamen (durch Komma getrennt)
+1753	Weitere Servernamen
+1754	Wiederholen
+1755	Zuerst einen Pool anlegen
+1756	Zugriff
+1757	Zugriff auf alle Direktfreigaben
+1758	Zugriff für die übernommenen Freigaben
+1759	Zugriff gespeichert
+1760	Zusätzliche IP-Adressen
+1761	active acc-
+1762	alle Freigaben sind nur lesbar, bis
+1763	auch erreichbar als
+1764	auch erreichbar als {}
+1765	ausgeschaltet wird.
+1766	erreichbar machen? Die Adresse darf von keinem anderen Gerät mehr benutzt werden – also erst, wenn der alte Server aus ist. Das wird vorher geprüft.
+1767	existiert schon
+1768	intern für Home Assistant
+1769	leer =
+1770	lesen + schreiben
+1771	max. {} GB{}
+1772	meldet sich auch an als
+1773	meldet sich auch an als: {}
+1774	nur SMB
+1775	und ein Schalter pro Platte. Änderungen an Pool-Dateien über eine Direktfreigabe werden von der Duplizierung erkannt.
+1776	ungültiger Name
+1777	verwendet (alter Server noch an?). Trotzdem hinzufügen? Es gibt dann einen Namenskonflikt, bis das andere Gerät aus ist.
+1778	wird im Netzwerk noch von
+1779	zusätzlich anmelden – mit demselben SMB-Passwort. Praktisch, wenn Geräte die Anmeldung vom alten Windows-Server gespeichert haben (oft die E-Mail-Adresse des Microsoft-Kontos).
+1780	zusätzliche IP
+1781	zusätzliche IP: {}
+1782	{} Freigaben übernommen
+1783	{} – lesen + schreiben
+1784	{}{} · {} Freigaben{}
+1785	}),"Gespeichert")'>
+1786	Ändern …
+1787	Übernehmen
+1788	“ entfernen? Er verliert den Zugriff auf alle Freigaben.
+1789	“ entfernen? Es werden keine Dateien gelöscht.
+1790	👥 Gast (ohne Anmeldung)
+1791	🔗 Link
+1792	Befehls-Zeitüberschreitungen
+1793	Die Platte entwickelt Fehler. Daten sichern und einen Austausch planen.
+1794	Meist ein Kabel- oder Anschlussproblem – Kabel prüfen bzw. tauschen.
+1795	Nennwert meist 300.000–600.000
+1796	Sehr viele Kopf-Parkvorgänge
+1797	Sehr viele Kopf-Parkvorgänge: {} (Nennwert meist 300.000–600.000)
+1798	Verschleiß (NVMe, %)
+1799	Verschleiß {} %
+1800	smartctl Rückgabewert
+1801	smartctl Rückgabewert {}
+1802	# Automatisch erzeugt von RAIDPool – Änderungen werden überschrieben
+1803	Adresse wird von einem anderen Gerät verwendet – alter Server noch an?
+1804	Anmeldename '
+1805	Anmeldename '{}' wird schon von einem anderen Benutzer verwendet
+1806	Anmeldung fehlgeschlagen – Benutzername/Passwort prüfen
+1807	Benutzer aus Home Assistant nicht lesbar
+1808	Benutzer aus Home Assistant nicht lesbar: {}
+1809	Benutzer nicht gefunden
+1810	Die Speicherbegrenzung von
+1811	Die Speicherbegrenzung von {} GB ist erreicht – die Freigabe ist bis auf Weiteres schreibgeschützt.
+1812	Es gibt bereits eine Freigabe mit diesem Namen
+1813	Es ist wieder Platz unter der Speicherbegrenzung.
+1814	GB ist erreicht – die Freigabe ist bis auf Weiteres schreibgeschützt.
+1815	Keine Verbindung zu Home Assistant (kein Supervisor-Token)
+1816	Passwort mit mindestens 4 Zeichen angeben
+1817	Pool auswählen
+1818	Port 445 ist belegt – läuft das offizielle Samba-Add-on? Bitte dort stoppen, dann hier „Starten“.
+1819	Ungültige IP-Adresse '
+1820	Ungültige IP-Adresse '{}' (z. B. 192.168.1.10 oder 192.168.1.10/24)
+1821	Ungültiger Anmeldename '
+1822	Ungültiger Anmeldename '{}'
+1823	Ungültiger Freigabename
+1824	Ungültiger Servername '
+1825	Ungültiger Servername '{}' (max. 15 Zeichen, Buchstaben/Ziffern/-)
+1826	comment = Direkter Zugriff auf
+1827	comment = Direkter Zugriff auf {} (Pool {})
+1828	Netzwerkspeicher von Home Assistant nicht lesbar
+1829	Netzwerkspeicher von Home Assistant nicht lesbar: {}
+1830	Zeitüberschreitung
+1831	{} nicht gefunden
+1832	Für diesen Ordner sind keine Versionen eingeschaltet
+1833	Version nicht gefunden
+1834	Schutz
+1835	Lade …

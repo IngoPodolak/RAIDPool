@@ -1,0 +1,400 @@
+1055	Checking … (certificate may take 1–2 min)
+1056	Push for requests
+1057	Send the QR code as an image too?
+1058	Print QR code
+1059	Copy QR code
+1060	QR code copied
+1061	Save QR code
+1062	Permissions
+1063	Order for the recipient: direct → peer-to-peer → normal route.
+1064	=
+1065	Router: port
+1066	Router: forward port {} (TCP) to this server. FritzBox with UPnP: tick “Allow independent port sharing” for the device – otherwise under
+1067	Key
+1068	=
+1069	How to set this up
+1070	TCP) to this server. FritzBox with UPnP: tick “Allow independent port sharing” for the device – otherwise under
+1071	Sharing isn't supported here – text with link copied
+1072	=
+1073	Copy text
+1074	Text with link copied
+1075	Existing from /ssl (see above)
+1076	Which folder should be shared?
+1077	Who may enter?
+1078	Anyone who knows the link gets in – like Google Drive's “Anyone with the link”.
+1079	Access for
+1080	Allow access for {}
+1081	Reset counter (so far
+1082	Reset counter (so far {}, {} files)
+1083	aiortc missing
+1084	on the start page
+1085	gets their own link, which appears on the request page.
+1086	=
+1087	so that the links work from outside.
+1088	for
+1089	for DNS record and certificate
+1090	checked
+1091	valid until {}
+1092	add a “Public Hostname” in the Cloudflare dashboard under Zero Trust → Networks → Tunnels.
+1093	running on port
+1094	running on port {}
+1095	does not expire
+1096	max. {} MB/file
+1097	at least 6 characters
+1098	wants
+1099	without a specific folder
+1100	and turn on “HTTPS” below (certificate e.g. from the DuckDNS or Let's Encrypt add-on), or via NGINX Proxy Manager.
+1101	by hand.
+1102	e.g.
+1103	e.g. Exchange/
+1104	e.g. Exchange/{}
+1105	{} / {} files
+1106	{} · checked {}
+1107	{} · wants {} · {}
+1108	{} · opened {}× · {} downloads
+1109	{}{} gets their own link, which appears on the request page.
+1110	=
+1111	Public IP
+1112	× opened
+1113	Via the Home Assistant address
+1114	– off: all links are blocked, the link server is not running
+1115	– the name is visible to everyone, but you only get in with sign-in
+1116	”? Anyone who has it can no longer get to the files.
+1117	“Read + write” may only add – existing files are never overwritten. Deleted items go to the pool's recycle bin.
+1118	Offer “Request access” on the link page (when someone has no login)
+1119	… or take over a share
+1120	☁️ normal route
+1121	⚠️ direct route turned on, but not ready yet (settings)
+1122	⚡ directly via
+1123	🌍 Anyone with the link
+1124	🏠 Home Assistant sign-in
+1125	🔑 Own login
+1126	🔔 Access requests
+1127	🔔 Access requests ({})
+1128	(without a specific folder)
+1129	Please enter the address as https://name.example.com
+1130	Choose address
+1131	Request not found
+1132	Not enough space on the server
+1133	Users not readable
+1134	Enter a user name for the link
+1135	File too large (at most
+1136	File too large (at most {} MB)
+1137	files reached
+1138	The main folder cannot be deleted
+1139	The server is write-protected
+1140	This link has expired
+1141	Please enter the direct address as a name only, e.g. direct.example.com
+1142	Share not found
+1143	For
+1144	Please choose a folder for this request
+1145	For {}
+1146	Already exists
+1147	Home Assistant answers with
+1148	Home Assistant answers with {} – is the “RAIDPool” integration set up and Home Assistant restarted?
+1149	Home Assistant doesn't forward yet – restart Home Assistant
+1150	Home Assistant not reachable
+1151	Home Assistant not reachable ({})
+1152	Maximum of
+1153	Maximum of {} files reached
+1154	Is the “RAIDPool” integration set up and Home Assistant restarted?
+1155	No password needed
+1156	Link not found
+1157	Link not found or expired
+1158	Length missing
+1159	Deleting not allowed
+1160	MB free
+1161	More data than announced
+1162	Folder does not exist (write protection active)
+1163	Enter a password for the link
+1164	Password with at least 6 characters
+1165	Peer-to-peer is off
+1166	Invalid port
+1167	Port between 1024 and 65535 (not 8099/445)
+1168	Port {} is already used by another service – link server runs on port {}
+1169	Link storage limit reached (still
+1170	Link storage limit reached ({} MB free)
+1171	Part too large
+1172	Ticket invalid or expired
+1173	Renaming not allowed
+1174	Invalid request
+1175	Invalid folder
+1176	The certificate must be in the /ssl folder
+1177	Choose certificate
+1178	Too large
+1179	Too many requests – please try again later
+1180	Too many attempts – please try again later
+1181	Choose access/permissions
+1182	for “
+1183	for “{}”
+1184	is already used by another service – link server runs on port
+1185	read, write, delete
+1186	wants access
+1187	can only be checked in Home Assistant
+1188	{} wants access {} – {}.
+1189	% · updated
+1190	({}) · {}{} files · disk {}/{}{}
+1191	Memory
+1192	Load
+1193	CPU total
+1194	CPU per program in the add-on (100 % = one core):
+1195	file(s) waiting for duplication
+1196	files at once
+1197	files · disk
+1198	Reading file list
+1199	Deleting duplicates
+1200	Duplicate search
+1201	Currently open via shares
+1202	Nothing is running in the background.
+1203	Active now
+1204	No files open.
+1205	No data.
+1206	cores
+1207	Copy operation detected
+1208	Read {} · write {} ·
+1209	=
+1210	No changes since startup.
+1211	folders checked
+1212	Disk-to-disk duplication, scans and reconciliation wait until then.
+1213	RAIDPool (management)
+1214	SSD cache is being distributed
+1215	SSD cache → disks
+1216	Scans, reconciliation and duplicate search wait until it is finished – only new files are processed.
+1217	Quick scan
+1218	Write
+1219	operation(s) active
+1220	Recently changed
+1221	nothing active
+1222	{} / {} · {} read
+1223	{} folders checked ·
+1224	=
+1225	· to the recycle bin
+1226	· {} files at once
+1227	· {} · CPU {} % · updated {}
+1228	– only once the SSD cache is distributed
+1229	⏳ {} file(s) waiting for duplication{}
+1230	Spin-ups
+1231	Mounted
+1232	Move SSD cache to disks
+1233	Other (outside the pool)
+1234	degraded
+1235	paho-mqtt not installed
+1236	Unmount failed (still in use?)
+1237	Share belongs to pool '
+1238	Share belongs to pool '{}'
+1239	Unmount the share first, then edit
+1240	Enter server and share
+1241	Invalid server name
+1242	– check user name/password
+1243	– server not reachable
+1244	Invalid offer
+1245	aiortc not installed
+1246	aiortc not installed ({})
+1247	, with SSD cache
+1248	Old disk does not belong to the pool
+1249	The scan is still running – please wait until it is finished
+1250	The disk already belongs to a pool
+1251	Duplication must be between 1 and
+1252	Duplication must be between 1 and {}
+1253	One of the disks already belongs to another pool
+1254	For a new PoolPart folder, 'read_only' must be turned off
+1255	For new (empty) disks, 'read_only' must be turned off in the add-on options
+1256	No disk of the pool available
+1257	Select at least one disk
+1258	=
+1259	Partition {} not found
+1260	Pool is still in use
+1261	Scan is already running
+1262	not found
+1263	Invalid mode
+1264	=
+1265	(not mounted)
+1266	(“This site can't be reached”, address starts with
+1267	). That's how it should be.
+1268	+ New backup
+1269	. It is turned on per share (edit share → “Previous versions”).
+1270	Address
+1271	Look for changes every … minutes
+1272	As a copy
+1273	Mark as done
+1274	Ideally a separate disk that is not in the pool – e.g. a USB disk you can also keep away from home.
+1275	To the original location (existing files are overwritten)
+1276	Choose a provider and sign in. The data is encrypted before uploading – the provider cannot read it.
+1277	Another pool
+1278	Open sign-in page
+1279	Also as a notification in Home Assistant
+1280	Also re-read recently checked files
+1281	Exclusions (one per line, e.g.
+1282	Finding
+1283	User (optional)
+1284	Repair damaged copies automatically from a good copy
+1285	Please confirm that you noted the password
+1286	=
+1287	=
+1288	The browser then shows an
+1289	The backup program (restic) is missing in this installation.
+1290	Restore file
+1291	Restore file …
+1292	The check runs at lowest priority and pauses while a lot is copied via the shares. If it doesn't finish in one night, it continues the next night.
+1293	Tuesday
+1294	Remove this backup from RAIDPool? The data already backed up at the destination is kept and can be connected again later with the same password.
+1295	Back up this folder
+1296	Thursday
+1297	Duplication protects against a disk failure – but not against accidental deletion, ransomware, theft or fire. A backup stores encrypted versions on a USB disk, another server or in the cloud. Only changes are transferred.
+1298	Properties → Previous Versions
+1299	Once a month, check a sample to make sure the backup is readable
+1300	Once a week a summary: disk health, storage space, duplication, integrity check and backups. As a push to your phone, by email (if an email notification service is set up in Home Assistant) or as a notification in Home Assistant.
+1301	File versions settings
+1302	Integrity check settings
+1303	Weekly report settings
+1304	Endpoint
+1305	error page
+1306	Friday
+1307	For Backblaze B2, Wasabi, Hetzner Object Storage, Amazon S3, MinIO and other S3-compatible storage.
+1308	Secret key
+1309	Changed files are kept every
+1310	Changed files are kept every {} minutes and retained for {} days. In Windows they appear via right-click →
+1311	Skip larger files (MB)
+1312	At most space (% of the pool)
+1313	At most per night (hours)
+1314	I have noted the password
+1315	Into a new folder “Restored” in the pool (nothing is overwritten)
+1316	Check every file every (days)
+1317	Check automatically every night
+1318	Yearly
+1319	No notification services found (e.g. Home Assistant app on the phone).
+1320	No versions.
+1321	No free disk found – connect a disk
+1322	Read speed max. (MB/s, 0 = unlimited)
+1323	Regularly reads every file and compares it with its checksum and with the other copies. That way, silently damaged files are noticed before you need them. A damaged copy is replaced from a good copy.
+1324	minutes and retained for
+1325	With
+1326	Connect to {}
+1327	Wednesday
+1328	Monthly
+1329	Monday
+1330	Reconnect
+1331	New backup
+1332	No backup set up yet.
+1333	No version yet.
+1334	Only send if there is something to look at
+1335	Manual only
+1336	Without this password the backup cannot be opened after a total failure. RAIDPool shows it again later under “Edit”.
+1337	Folder on the server
+1338	Folder on the disk
+1339	Folder in the bucket
+1340	Folder in the cloud
+1341	Folder to back up
+1342	Password (optional)
+1343	Backup password – please write it down!
+1344	Problems
+1345	Checking …
+1346	Check running
+1347	Check RAID arrays on the 1st of every month
+1348	Also back up the RAIDPool settings (for recovery after a total failure)
+1349	=
+1350	Saturday
+1351	Generate key
+1352	Write protection active – no versions are created.
+1353	Send to
+1354	=
+1355	Edit backup
+1356	Backup removed
+1357	Backup saved
+1358	Useful for a second pool on other disks. In the same pool, the backup only protects against deletion, not against disk failure.
+1359	As soon as the disk is connected
+1360	Sunday
+1361	State of
+1362	Start at
+1363	Day
+1364	days. In Windows they appear via right-click →
+1365	days checked
+1366	Daily versions
+1367	Time
+1368	Connect
+1369	Test connection
+1370	Connected
+1371	Connected to
+1372	=
+1373	Versions
+1374	Keeping versions and more
+1375	Keep versions (days)
+1376	Loading versions …
+1377	Existing files at the original location will be overwritten with the backed-up state. Continue?
+1378	What to back up?
+1379	Restore …
+1380	Restore started – progress in the “External backup” card
+1381	Send weekly report
+1382	Weekly
+1383	Access key (Key ID)
+1384	Last
+1385	Recently repaired
+1386	Last {} ({}): {}
+1387	at the destination
+1388	selected
+1389	when the disk is connected
+1390	of this error page from the address bar and paste it here:
+1391	modified
+1392	in the last
+1393	checked in the last {} days
+1394	no problems
+1395	no versions
+1396	complete address
+1397	last run
+1398	active at night
+1399	newly transferred
+1400	never run
+1401	manual only
+1402	restic REST server, e.g. on a second NAS at friends or relatives.
+1403	s at
+1404	daily
+1405	and sign in or allow access.
+1406	unchanged
+1407	of {} files
+1408	=
+1409	=
+1410	e.g. USB disk basement
+1411	last repaired
+1412	{} files, {} newly transferred{}{}
+1413	{} share{}
+1414	{} problems
+1415	{} selected
+1416	{} · modified {}
+1417	{} · {} files · {} read{}
+1418	{}s at {}
+1419	=
+1420	=
+1421	=
+1422	· approx.
+1423	· next:
+1424	· {} versions, {} at the destination
+1425	· {} of {}
+1426	RAIDPool's public SSH key – add it on the server to
+1427	Overview
+1428	oldest
+1429	“As a copy” puts the version next to the file. “Replace” overwrites the current file – its state is kept as a version first.
+1430	💾 External backup
+1431	📬 Weekly report
+1432	🔑 Show password
+1433	🕘 File versions
+1434	🛡️ Integrity check
+1435	(kernel module may be missing)
+1436	+ Create RAID
+1437	Mismatches in the last check
+1438	All data on the selected disks will be irrevocably deleted.
+1439	All data in the array will be lost.
+1440	The array is then rebuilt automatically – depending on size this can take hours. The data stays reachable meanwhile.
+1441	File system
+1442	Defective disk / disk to replace
+1443	The disks are then shown as empty disks again.
+1444	Initial sync
+1445	An array needs empty disks – when creating it, all data on the selected disks is deleted.
+1446	No disks found.
+1447	Delete …
+1448	At least
+1449	Select at least {} disks
+1450	New disk (will be erased)
+1451	No RAID array yet.
+1452	Usable storage:
+1453	Disk added – rebuild running
+1454	Disk in

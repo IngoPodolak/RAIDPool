@@ -1,0 +1,4 @@
+LIBRARY RAIDPoolThumb
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

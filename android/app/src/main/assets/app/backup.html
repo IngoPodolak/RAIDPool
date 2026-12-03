@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kartensicherung</title>
+<script src="/app/rp-android.js"></script>
+<link rel="stylesheet" href="/web/style.css">
+<link rel="stylesheet" href="/web/files.css">
+<link rel="stylesheet" href="/web/looks.css">
+<script src="/web/theme.js"></script>
+<style>
+  body { --text: var(--L-fg, var(--fg)); --sub: var(--L-mu, var(--muted)); --acc: var(--L-acc, var(--accent)); --on-acc: var(--L-on, #fff);
+    --card: var(--L-card, #1d2024); --card2: var(--L-card2, #282a2f); --line: var(--L-line, #8883); --bg: var(--L-bg, #111318); }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: Roboto, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+  main { max-width: 760px; margin: 0 auto; padding: 8px 12px 110px; }
+  .top { display: flex; align-items: center; gap: 6px; height: 60px; padding: 0 4px 0 8px; }
+  .top h1 { flex: 1; font-size: 22px; font-weight: 400; margin: 0; }
+  html:not([data-look=android]) .top h1 { font-weight: 600; }
+  .ib { width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; color: var(--sub); display: inline-flex; align-items: center; justify-content: center; }
+  .card { background: var(--card); border-radius: var(--L-r, 22px); padding: 16px; margin: 10px 0; }
+  html:not([data-look=android]) .card { border: 1px solid var(--line); }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .fi { width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; flex: none; background: #f5c26b26; color: #f5c26b; }
+  html[data-look=android] .fi { border-radius: 22px; }
+  .t { font-weight: 600; } .s { color: var(--sub); font-size: 13px; margin-top: 2px; }
+  .bar { height: 6px; border-radius: 3px; background: var(--card2, #0002); overflow: hidden; margin: 8px 0 6px; } .bar i { display: block; height: 100%; background: var(--acc); }
+  .btn { height: 40px; border-radius: 20px; border: 0; padding: 0 18px; font: 500 14.5px inherit; background: var(--card2, #8882); color: var(--text); display: inline-flex; align-items: center; gap: 8px; }
+  .btn.p { background: var(--acc); color: var(--on-acc, #fff); } .btn.d { color: #ff8a80; }
+  .btn:disabled { opacity: .45; }
+  .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; justify-content: flex-end; }
+  .opt { display: flex; align-items: center; gap: 14px; padding: 10px 2px; }
+  .opt input { width: 22px; height: 22px; accent-color: var(--acc); flex: none; }
+  .opt .s { margin: 0; }
+  .ses { display: flex; align-items: center; gap: 10px; padding: 10px 2px 0; margin-top: 10px; border-top: 1px solid var(--line); }
+  .st { display: inline-flex; gap: 4px; } .st span { width: 24px; height: 24px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; }
+  .st .on { background: #1e3d2a; color: #6fdc8c; } .st .wait { background: #3a2f12; color: #f5c26b; } .st .off { background: var(--card2, #8882); color: var(--sub); opacity: .5; }
+  html[data-theme=light] .st .on { background: #d6f5dd; color: #1b7a34; } html[data-theme=light] .st .wait { background: #fdecc8; color: #8a5a00; }
+  .legend { display: flex; gap: 12px; align-items: center; color: var(--sub); font-size: 12px; padding: 0 8px 4px; flex-wrap: wrap; }
+  .warn { margin: 12px 0; padding: 12px 14px; border-radius: 14px; background: #3a2f12; color: #f5c26b; font-size: 14px; line-height: 1.45; }
+  .ok { margin: 12px 0; padding: 12px 14px; border-radius: 14px; background: #1e3d2a; color: #6fdc8c; font-size: 14px; }
+  html[data-theme=light] .warn { background: #fdecc8; color: #7a4f00; } html[data-theme=light] .ok { background: #d6f5dd; color: #1b7a34; }
+  .empty { text-align: center; color: var(--sub); padding: 40px 20px; line-height: 1.5; }
+  .dlg { position: fixed; inset: 0; background: #0009; display: flex; align-items: flex-end; justify-content: center; z-index: 200; }
+  .dlg[hidden] { display: none; }
+  .box { background: var(--card); width: 100%; max-width: 560px; border-radius: 28px 28px 0 0; padding: 20px 20px 26px; max-height: 88vh; overflow: auto; }
+  @media (min-width: 700px) { .dlg { align-items: center; } .box { border-radius: 28px; } }
+  .box h3 { font-size: 21px; font-weight: 400; margin: 6px 0 12px; }
+  .box p { color: var(--sub); font-size: 14.5px; line-height: 1.5; margin: 8px 0; }
+  .box input[type=text] { width: 100%; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--text); font-size: 16px; padding: 0 14px; box-sizing: border-box; }
+  .sw { position: relative; width: 52px; height: 32px; flex: none; } .sw input { display: none !important; }
+  .sw i { position: absolute; inset: 0; border-radius: 16px; background: var(--card2, #8884); border: 2px solid var(--sub); transition: .15s; }
+  .sw i::after { content: ""; position: absolute; left: 5px; top: 5px; width: 18px; height: 18px; border-radius: 9px; background: var(--sub); transition: .15s; }
+  .sw input:checked + i { background: var(--acc); border-color: var(--acc); } .sw input:checked + i::after { left: 23px; top: 3px; width: 22px; height: 22px; background: var(--on-acc, #fff); }
+  .set { display: flex; align-items: center; gap: 14px; padding: 14px 4px; border-bottom: 1px solid var(--line); }
+  .set div { flex: 1; } .set b { font-weight: 400; font-size: 15.5px; display: block; }
+  #toast2 { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: #323232; color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 14px; opacity: 0; transition: opacity .2s; z-index: 300; pointer-events: none; max-width: 90vw; }
+  #toast2.show { opacity: 1; }
+</style>
+</head>
+<body>
+<main id="m"></main>
+<div class="dlg" id="dlg" hidden><div class="box" id="box"></div></div>
+<div id="toast2"></div>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const B = (n) => { if (!n) return "0 B"; const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0; while (n >= 1000 && i < 4) { n /= 1000; i++; } return (i ? n.toFixed(n < 10 ? 1 : 0).replace(".", ",") : n) + " " + u[i]; };
+const N = (n) => Number(n || 0).toLocaleString("de-DE");
+const D = (t) => t ? new Date(t).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+const IC = {
+  sd: "M8 3h8l3 3v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6zM9 6v3M12 6v3M15 6v3", phone: "M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
+  pool: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  ssd: "M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM7 10h6M7 14h3", cam: "M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
+  gear: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4", shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5",
+  back: "M19 12H5M11 6l-6 6 6 6", dots: "M12 5h.01M12 12h.01M12 19h.01", wifi: "M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0M12 19h.01",
+};
+const svg = (k, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[k]}"/></svg>`;
+const call = (c, a) => window.rpNative(c, a || {});
+function toast(t) { const e = $("#toast2"); e.textContent = t; e.classList.add("show"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("show"), 3500); }
+let S = null, view = "list", pending = null, busy = false;
+
+function dlg(html) {
+  $("#box").innerHTML = html; $("#dlg").hidden = false;
+  return new Promise((res) => {
+    $("#dlg").onclick = (e) => {
+      if (e.target.id === "dlg") { $("#dlg").hidden = true; return res(null); }
+      const b = e.target.closest("[data-r]"); if (!b) return;
+      const f = {}; $("#box").querySelectorAll("input").forEach((x) => { f[x.name] = x.type === "checkbox" ? x.checked : x.value; });
+      $("#dlg").hidden = true; res(b.dataset.r === "cancel" ? null : { v: b.dataset.r, f });
+    };
+  });
+}
+const stIcons = (p, s, d) => `<span class="st"><span class="${p}" title="Handy">${svg("phone", 13)}</span><span class="${s}" title="Server">${svg("pool", 13)}</span><span class="${d}" title="SSD">${svg("ssd", 13)}</span></span>`;
+const cls = (n, have, wait) => (have >= n && n ? "on" : wait ? "wait" : have ? "wait" : "off");
+
+async function refresh() {
+  if (busy) return;
+  try { S = await call("bk_list"); } catch (e) { $("#m").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  render();
+}
+
+function render() {
+  if (view === "settings") return renderSettings();
+  const j = S.job, u = S.up;
+  let h = `<div class="top"><h1>Kartensicherung</h1><button class="ib" data-a="settings" aria-label="Einstellungen">${svg("gear")}</button></div>`;
+  if (j && (j.state === "läuft" || Date.now() - j.t0 < 600000)) {
+    const pct = j.totalBytes ? Math.round(100 * j.bytes / j.totalBytes) : 0;
+    h += `<div class="card"><div class="row"><div class="fi">${svg("sd")}</div><div style="flex:1"><div class="t">${j.state === "läuft" ? "Karte wird gesichert" : j.state === "fertig" ? "Sicherung fertig" : j.state === "abgebrochen" ? "Sicherung abgebrochen" : "Sicherung fehlgeschlagen"}</div>
+      <div class="s">${N(j.done)} von ${N(j.total)} Dateien · ${B(j.bytes)} von ${B(j.totalBytes)}${j.file ? " · " + esc(j.file) : ""}</div></div><b>${pct} %</b></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="s">${[j.phone ? "Handy" : "", j.ssd ? "SSD" : "", j.server ? "Server (danach, im WLAN)" : ""].filter(Boolean).join(" · ")}${j.error ? " · " + esc(j.error) : ""}</div>
+      ${j.state === "läuft" ? `<div class="acts"><button class="btn" data-a="cancel">Abbrechen</button></div>` : ""}</div>`;
+  }
+  // zum Server
+  const waitS = S.cards.reduce((a, c) => a + c.sessions.reduce((x, s) => x + s.waitServer, 0), 0);
+  if (u && u.state === "läuft") {
+    const pct = u.totalBytes ? Math.round(100 * u.bytes / u.totalBytes) : 0;
+    h += `<div class="card"><div class="row"><div class="fi" style="background:#3d9df326;color:#3d9df3">${svg("pool")}</div><div style="flex:1"><div class="t">Zum Server</div><div class="s">${N(u.done)} von ${N(u.total)} Dateien${u.file ? " · " + esc(u.file) : ""}</div></div><b>${pct} %</b></div><div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="acts"><button class="btn" data-a="cancel">Anhalten</button></div></div>`;
+  } else if (waitS) {
+    h += `<div class="card"><div class="row"><div class="fi" style="background:#3a2f12;color:#f5c26b">${svg("wifi")}</div><div style="flex:1"><div class="t">${N(waitS)} Dateien warten auf den Server</div>
+      <div class="s">${!S.online ? "Server gerade nicht erreichbar – geht automatisch weiter." : S.metered && S.settings.wifiOnly ? "Geht automatisch weiter, sobald WLAN da ist." : u && u.state === "fehler" ? esc(u.error) : "Wird gleich übertragen."}</div></div></div>
+      <div class="acts">${S.online && S.metered ? `<button class="btn" data-a="mobile">Jetzt über mobile Daten</button>` : ""}${S.online && !S.metered ? `<button class="btn p" data-a="upnow">Jetzt übertragen</button>` : ""}</div></div>`;
+  }
+  // eingesteckte Karten
+  for (const c of S.cards.filter((c) => c.mounted)) {
+    h += `<div class="card" data-vol="${esc(c.mounted)}"><div class="row"><div class="fi">${svg("cam", 24)}</div><div style="flex:1"><div class="t">${esc(c.camera || "Kamerakarte")} ist eingesteckt</div><div class="s">${esc(c.name)} · ${N(c.files)} Dateien im Index</div></div></div>
+      <div class="acts"><button class="btn" data-a="clear" data-vol="${esc(c.mounted)}">Karte leeren …</button><button class="btn p" data-a="scan" data-vol="${esc(c.mounted)}">${svg("shield", 16)} Sichern …</button></div></div>`;
+  }
+  h += `<div class="legend"><span class="st"><span class="on">${svg("phone", 13)}</span></span>Handy <span class="st"><span class="on">${svg("pool", 13)}</span></span>Server <span class="st"><span class="on">${svg("ssd", 13)}</span></span>SSD <span class="st"><span class="wait">${svg("pool", 13)}</span></span>wartet / teilweise</div>`;
+  if (!S.cards.length) h += `<div class="empty">${svg("sd", 48)}<br><br>Noch keine Kartensicherung.<br>Steck eine SD-Karte oder einen Stick mit Kameraordnern (DCIM, PRIVATE …) ein – die App fragt dann, ob gesichert werden soll.</div>`;
+  for (const c of S.cards) {
+    h += `<div class="card"><div class="row"><div class="fi">${svg("sd")}</div><div style="flex:1;min-width:0"><div class="t">${esc(c.name)}</div><div class="s">${esc(c.camera)} · Index: ${N(c.files)} Dateien</div></div>
+      <button class="ib" data-a="cardmenu" data-card="${esc(c.card)}" aria-label="Mehr">${svg("dots")}</button></div>
+      ${c.sessions.map((s) => `<div class="ses"><div style="flex:1"><div style="font-size:14px">${D(s.t)}</div><div class="s">${N(s.count)} Dateien · ${B(s.bytes)}${s.waitServer ? ` · ${N(s.waitServer)} warten auf Server` : ""}</div></div>
+        ${stIcons(cls(s.count, s.phone, s.waitPhone), cls(s.count, s.server, s.waitServer), cls(s.count, s.ssd, s.waitSsd))}
+        <button class="ib" data-a="sesmenu" data-card="${esc(c.card)}" data-i="${s.i}" aria-label="Mehr">${svg("dots", 18)}</button></div>`).join("")}</div>`;
+  }
+  $("#m").innerHTML = h;
+}
+
+async function askBackup(vol) {
+  busy = true;
+  try {
+    const [sc, tg] = await Promise.all([call("bk_scan", { vol }), call("bk_targets")]);
+    const ssd = tg.ssd[0];
+    const r = await dlg(`<div class="row"><div class="fi" style="width:56px;height:56px">${svg("cam", 30)}</div><div><h3 style="margin:0">Kamerakarte erkannt</h3><div class="s">${esc(sc.camera)} · ${esc(sc.name)}${sc.size ? " · " + B(sc.size) : ""}</div></div></div>
+      <div class="card" style="background:var(--card2)">${sc.newCount ? `<div class="row" style="justify-content:space-between"><span>Neu seit letzter Sicherung</span><b>${N(sc.newCount)} Dateien · ${B(sc.newBytes)}</b></div>
+        <div class="s" style="margin-top:6px">${sc.done ? `${N(sc.done)} Dateien schon gesichert${sc.last ? " (" + D(sc.last) + ")" : ""} · ` : ""}${N(sc.raw)} RAW, ${N(sc.jpg)} JPG, ${N(sc.video)} Videos</div>` : `<b>Alles schon gesichert</b><div class="s">${N(sc.done)} Dateien im Index</div>`}</div>
+      <div class="t" style="margin:14px 0 4px">Sichern nach</div>
+      <label class="opt"><input type="checkbox" name="phone" checked><div><div>Dieses Handy</div><div class="s">zuerst hierhin – ${B(tg.phoneFree)} frei</div></div></label>
+      <label class="opt"><input type="checkbox" name="server" checked><div><div>RAIDPool-Server</div><div class="s">${tg.online && !tg.metered ? "jetzt im WLAN" : "sobald WLAN zu Hause"} · ${esc((tg.settings.pattern || "").replace("{Datum}", "Datum"))}</div></div></label>
+      ${ssd ? `<label class="opt"><input type="checkbox" name="ssd" checked><div><div>${esc(ssd.name)}</div><div class="s">angeschlossen · ${B(ssd.free)} frei</div></div></label>` : `<div class="s" style="padding:6px 2px">Keine SSD angeschlossen – kann später ergänzt werden.</div>`}
+      <div class="acts"><button class="btn" data-r="cancel">Später</button><button class="btn p" data-r="go" ${sc.newCount ? "" : "disabled"}>${svg("shield", 16)} Jetzt sichern</button></div>`);
+    if (r && r.v === "go") {
+      if (!r.f.phone && !r.f.server && !r.f.ssd) { toast("Bitte mindestens ein Ziel wählen"); return; }
+      await call("bk_start", { vol, phone: !!r.f.phone, ssd: r.f.ssd && ssd ? ssd.id : null, server: !!r.f.server });
+      toast("Sicherung läuft");
+    }
+  } catch (e) { toast(e.message); } finally { busy = false; refresh(); }
+}
+
+async function mobileNow() {
+  if (S.settings.mobileAsk) {
+    const r = await dlg(`<h3>Über mobile Daten übertragen?</h3><p>Fotos und Videos sind groß – das kann viel Datenvolumen kosten und je nach Vertrag teuer werden.</p>
+      <label class="opt"><input type="checkbox" name="noask"><div>Nicht mehr nachfragen</div></label>
+      <div class="acts"><button class="btn" data-r="cancel">Abbrechen</button><button class="btn p" data-r="go">Trotzdem übertragen</button></div>`);
+    if (!r) return;
+    if (r.f.noask) await call("bk_settings", { mobileAsk: false });
+  }
+  await call("bk_upload", { mobile: true }); toast("Übertragung zum Server läuft"); refresh();
+}
+
+async function deletePhone(card, i) {
+  const ck = await call("bk_delete_phone", { card, session: i, mode: "check" });
+  const r = await dlg(`<h3>Sicherung vom Handy löschen?</h3>
+    ${ck.notOnServer ? `<div class="warn">⚠ ${N(ck.notOnServer)} Dateien (${B(ck.notOnServerBytes)}) sind <b>noch nicht auf dem Server</b>. Nach dem Löschen liegen sie nur noch auf Karte bzw. SSD.</div><p>Empfehlung: warten, bis die Übertragung zum Server fertig ist.</p>` : `<div class="ok">✓ Alles ist auf dem Server – die Kopie auf dem Handy kann weg.</div>`}
+    <div class="acts"><button class="btn" data-r="cancel">Abbrechen</button>${ck.notOnServer ? `<button class="btn" data-r="done">Nur Übertragenes löschen</button><button class="btn d" data-r="all">Alles löschen</button>` : `<button class="btn p" data-r="all">Löschen</button>`}</div>`);
+  if (!r) return;
+  const x = await call("bk_delete_phone", { card, session: i, mode: r.v });
+  toast(`${N(x.deleted)} Dateien vom Handy gelöscht`); refresh();
+}
+
+async function clearCard(vol) {
+  const ck = await call("bk_clear", { vol, mode: "check" });
+  const r = await dlg(`<h3>Karte leeren?</h3>
+    ${ck.notSafe ? `<div class="warn">⚠ ${N(ck.notSafe)} von ${N(ck.files)} Dateien sind noch nicht auf dem Server oder einer SSD gesichert. Erst sichern, dann leeren.</div>
+      <div class="acts"><button class="btn" data-r="cancel">Schließen</button></div>`
+      : `<div class="ok">✓ Alle ${N(ck.files)} Dateien sind gesichert${ck.server ? ` · Server ${N(ck.server)}` : ""}${ck.ssd ? ` · SSD ${N(ck.ssd)}` : ""}</div>
+      <p>Löscht alle Fotos und Videos auf der Karte. Das lässt sich nicht rückgängig machen. Zum Einrichten wie neu danach in der Kamera „Karte formatieren“ wählen.</p>
+      <p>Zum Bestätigen <b>LEEREN</b> eingeben:</p><input type="text" name="c" autocomplete="off" autocapitalize="characters">
+      <div class="acts"><button class="btn" data-r="cancel">Abbrechen</button><button class="btn d" data-r="go">Karte leeren</button></div>`}`);
+  if (!r || r.v !== "go") return;
+  if ((r.f.c || "").trim().toUpperCase() !== "LEEREN") return toast("Nicht bestätigt – Karte bleibt unverändert");
+  try { await call("bk_clear", { vol, mode: "clear" }); toast("Karte geleert"); } catch (e) { toast(e.message); }
+  refresh();
+}
+
+async function cardMenu(card, i) {
+  const c = S.cards.find((x) => x.card === card);
+  const r = await dlg(`<h3>${esc(c.name)}${i != null ? " · " + D(c.sessions.find((s) => s.i == i).t) : ""}</h3>
+    <div style="display:flex;flex-direction:column;gap:8px">
+    <button class="btn" data-r="del">Kopie auf dem Handy löschen …</button>
+    ${c.mounted ? `<button class="btn" data-r="backup">Jetzt sichern …</button><button class="btn d" data-r="clear">Karte leeren …</button>` : ""}
+    <button class="btn" data-r="open">Im Dateimanager öffnen</button>
+    <button class="btn" data-r="cancel">Schließen</button></div>`);
+  if (!r) return;
+  if (r.v === "del") return deletePhone(card, i == null ? -1 : +i);
+  if (r.v === "backup") return askBackup(c.mounted);
+  if (r.v === "clear") return clearCard(c.mounted);
+  if (r.v === "open") window.rpAndroidHost.postMessage({ cmd: "tab", k: "files", root: "local:int", path: "RAIDPool Sicherung/" + (c.camera || "") });
+}
+
+function renderSettings() {
+  const s = S.settings;
+  const sw = (k, t, d) => `<label class="set"><div><b>${t}</b><div class="s">${d}</div></div><span class="sw"><input type="checkbox" data-k="${k}" ${s[k] ? "checked" : ""}><i></i></span></label>`;
+  $("#m").innerHTML = `<div class="top"><button class="ib" data-a="list">${svg("back")}</button><h1>Sicherung · Einstellungen</h1></div>
+    ${sw("auto", "Karten automatisch erkennen", "Fragt beim Einstecken von SD-Karten und USB-Sticks mit Kameraordnern (DCIM, PRIVATE, DJI …)")}
+    ${sw("wifiOnly", "Zum Server nur im WLAN", "Keine mobilen Daten für große Dateien – von Hand geht es trotzdem")}
+    ${sw("mobileAsk", "Vor mobilen Daten nachfragen", "Warnung, bevor über mobile Daten übertragen wird")}
+    ${sw("verify", "Prüfsummen vergleichen", "Jede Kopie wird nachgelesen und geprüft")}
+    ${sw("delPhone", "Handy-Kopie nach Server-Sicherung löschen", "Gibt Platz frei, sobald der Server alles hat")}
+    <div class="s" style="padding:18px 6px 6px;text-transform:uppercase;letter-spacing:.05em">Ziel auf dem Server</div>
+    <div class="card"><div class="s" style="margin-bottom:8px">Ordner im Pool – {Kamera}, {Datum} und {Karte} werden ersetzt</div>
+      <input type="text" data-k="pattern" value="${esc(s.pattern)}" style="width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--text);font-size:15px;padding:0 12px;box-sizing:border-box">
+      <div class="s" style="margin-top:8px">z. B. ${esc(s.pattern.replace("{Kamera}", "Canon EOS R6").replace("{Datum}", "2026-12-03").replace("{Karte}", "SD-Karte"))}</div></div>`;
+}
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const a = b.dataset.a;
+  if (a === "settings") { view = "settings"; render(); }
+  else if (a === "list") { view = "list"; refresh(); }
+  else if (a === "scan") askBackup(b.dataset.vol);
+  else if (a === "clear") clearCard(b.dataset.vol);
+  else if (a === "cancel") { await call("bk_cancel"); refresh(); }
+  else if (a === "mobile") mobileNow();
+  else if (a === "upnow") { await call("bk_upload", { mobile: false }); refresh(); }
+  else if (a === "cardmenu") cardMenu(b.dataset.card, null);
+  else if (a === "sesmenu") cardMenu(b.dataset.card, b.dataset.i);
+});
+document.addEventListener("change", async (e) => {
+  const k = e.target.dataset.k; if (!k) return;
+  await call("bk_settings", { [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+  S = await call("bk_list"); if (view === "settings") renderSettings();
+});
+window.rpBackupCard = (vol) => askBackup(vol);
+window.rpBack = () => { if (!$("#dlg").hidden) { $("#dlg").hidden = true; return true; } if (view === "settings") { view = "list"; refresh(); return true; } return false; };
+window.rpBackupChanged = () => refresh();
+refresh();
+setInterval(() => { if (!document.hidden && view === "list") refresh(); }, 2000);
+const v0 = new URLSearchParams(location.search).get("card"); if (v0) setTimeout(() => askBackup(v0), 400);
+</script>
+</body>
+</html>

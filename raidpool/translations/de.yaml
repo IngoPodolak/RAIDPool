@@ -1,0 +1,30 @@
+configuration:
+  read_only:
+    name: Nur lesen
+    description: >-
+      Alle Platten und Freigaben nur lesend einbinden – auf den Platten wird nichts verändert. Empfohlen, bis
+      alles eingerichtet ist; Duplizierung, Cache, Löschen und Hochladen brauchen diese Option aus.
+  auto_mount_ntfs:
+    name: NTFS-Platten automatisch einhängen
+    description: NTFS-Platten beim Start einhängen, um vorhandene DrivePool-Ordner zu finden.
+  power_default:
+    name: Standard-Energiemodus
+    description: "always = immer an (kein Standby), vendor = Herstellervorgabe, spindown = nach der Zeit unten abschalten."
+  spindown_minutes:
+    name: Abschalten nach (Minuten)
+    description: Nur für Energiemodus „spindown“.
+  smart_interval_minutes:
+    name: SMART-Abfrage alle (Minuten)
+    description: Wie oft die SMART-Werte gelesen werden.
+  smart_wake_disks:
+    name: Platten für SMART wecken
+    description: SMART-Werte auch von schlafenden Platten lesen (weckt sie auf).
+  publish_sensors:
+    name: Entitäten in Home Assistant
+    description: Geräte, Sensoren und Schalter über MQTT anlegen (braucht den Mosquitto-Broker).
+  sensor_interval_seconds:
+    name: Sensoren aktualisieren alle (Sekunden)
+    description: Wie oft die Entitäten aktualisiert werden.
+  log_level:
+    name: Protokoll-Stufe
+    description: Wie ausführlich das Protokoll der App ist.

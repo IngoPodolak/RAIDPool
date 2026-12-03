@@ -1,0 +1,70 @@
+# RAIDPool für Android
+
+## 0.5.0 – Neue App-Kennung
+- Die App hat eine neue interne Kennung. Bitte die bisherige RAIDPool-App einmal deinstallieren, diese installieren und neu koppeln. Danach laufen Updates wie gewohnt.
+
+## 0.4.2 – Aufgeräumt
+- Beispiel-Adressen in der Einrichtung neutral gehalten.
+
+## 0.4.1 – Zurück-Taste bleibt
+- Im Player-Vollbild bleiben die Navigationstasten (Zurück, Start, Übersicht) sichtbar – nur die Statusleiste oben wird ausgeblendet.
+
+## 0.4.0 – Player spielt alles, sieht aus wie immer
+- VLC arbeitet unsichtbar unter der RAIDPool-Bedienleiste: MKV, AVI, HEVC/4K, DTS, AC3 … laufen direkt – offline vom Handy, von SD-Karte/USB und vom Server, ohne Umwandeln.
+- Gleiche Bedienung wie im Browser und unter Windows: Tonspur, Untertitel, Tempo, Bild (Einpassen/Füllen/Original), doppelt tippen = ±10 s, Vollbild ohne Systemleisten.
+- Offline verfügbar machen fragt nicht mehr nach „umwandeln“.
+- Wieder je Prozessor eine eigene APK (Updates holen automatisch die passende).
+
+## 0.3.1 – Gewohnter Player
+- Videos laufen wieder im gewohnten RAIDPool-Player – gleiche Optik wie im Browser und unter Windows, für alle Formate.
+- Kann das Handy HEVC/H.265, VP9 oder AV1 selbst abspielen, verpackt der Server nur um statt umzuwandeln.
+- VLC-Teil entfernt: wieder eine einzige, deutlich kleinere APK für alle Handys.
+
+## 0.3.0 – Eingebauter Player (VLC)
+- Videos laufen im eingebauten Player (libVLC): MKV, AVI, HEVC/4K, DTS, AC3, TrueHD … direkt – vom Server ohne Umwandeln, offline und von Handy/Karte.
+- Tonspur und Untertitel wählbar, Tempo 0,5–2×, Einpassen/Füllen/Original, doppelt tippen links/rechts = 10 s zurück/vor, nächstes/voriges Video im Ordner.
+- Die App gibt es jetzt je Prozessor als eigene Datei (kleiner); Updates holen automatisch die passende.
+
+## 0.2.0 – Handy als Dateimanager
+- Interner Speicher, SD-Karte, USB-Stick und SSD erscheinen als eigene Orte („Dieses Gerät“), dazu Kamera, Bilder, Downloads, Dokumente, Videos, Musik.
+- Ansehen, Abspielen, Öffnen in anderen Apps, Teilen, Umbenennen, Löschen, neuer Ordner – und Kopieren/Verschieben zwischen Handy, Karte und Server (mit Fortschritt unter „Übertragungen“, abbrechbar).
+- Vorschaubilder für Fotos (auch RAW) und Videos auf dem Gerät.
+- Beim ersten Öffnen fragt die App nach „Zugriff auf alle Dateien“.
+- **Kartensicherung** (neuer Reiter „Sicherung“): Beim Einstecken einer Kamerakarte (SD oder USB mit DCIM, PRIVATE, DJI …) fragt die App, ob gesichert werden soll – aufs Handy, auf eine angeschlossene SSD und/oder zum Server. Jede Kopie wird per Prüfsumme kontrolliert.
+- Für jede Karte gibt es einen Index: beim nächsten Einstecken werden nur fehlende Dateien ergänzt. Pro Sicherung zeigen drei Symbole, ob sie auf Handy, Server und SSD liegt (grün = ja, gelb = wartet/teilweise).
+- Zum Server geht es automatisch im WLAN; über mobile Daten nur von Hand – mit Warnung und „Nicht mehr nachfragen“.
+- „Kopie auf dem Handy löschen“ warnt, wenn noch nicht alles auf dem Server ist. „Karte leeren“ geht nur, wenn alles auf Server oder SSD gesichert ist, und nach Eingabe von LEEREN (echtes Formatieren erlaubt Android Apps nicht – das macht die Kamera).
+- Die Sicherung läuft auch im Hintergrund weiter (Hinweis in der Statusleiste).
+
+## 0.1.5 – Umwandeln nur auf Wunsch
+- Beim „Offline verfügbar machen“ fragt die App, wenn Videos dabei sind, die das Handy ohne Verbindung nicht selbst abspielt: umwandeln lassen oder nur das Original herunterladen. Ganze Ordner merken sich die Wahl für später hinzukommende Videos.
+
+## 0.1.4 – Alles offline abspielen
+- Videos, die das Handy nicht selbst abspielen kann (MKV, AVI, HEVC, AC3-/DTS-Ton …), wandelt der Server beim Offline-Speichern einmal in MP4 um – die Kopie auf dem Gerät läuft dann ohne Verbindung. Fortschritt „Wird auf dem Server umgewandelt … %“ unter Übertragungen.
+- Offline-Kopien werden immer direkt vom Gerät abgespielt (auch wenn der Server erreichbar ist).
+- Vorschaubilder offline gespeicherter Dateien bleiben auf dem Gerät – Fotos und Videos sind auch ohne Verbindung zu sehen.
+
+## 0.1.3 – Videos
+- Kein graues Platzhalterbild mehr vor dem Start: stattdessen das Vorschaubild des Videos und „Wird geladen …“ bzw. „Wird gepuffert …“.
+- Videos, die das Handy nicht selbst abspielen kann (z. B. manche MOV/HEVC), wandelt der Server jetzt automatisch um, wenn sie nach 15 Sekunden nicht starten.
+- Vollbild-Knopf im Video funktioniert (Zurück-Taste beendet das Vollbild).
+
+## 0.1.2 – Übertragungen sichtbar und abbrechbar
+- Öffnen, Teilen, Herunterladen und Offline-Speichern erscheinen wie am PC unter „Übertragungen“ (Fortschritt, Tempo, Restzeit, Dateien) – jede mit ✕ abbrechbar.
+- Handy: Chip mit Prozent oben, Tippen öffnet die Liste; Tablet/Desktop: Bereich rechts.
+- Hinweise erscheinen oben statt über der Aktionsleiste.
+
+## 0.1.1 – Offline verfügbar
+- **Offline verfügbar machen** (Menü einer Datei oder eines Ordners): lädt sie aufs Gerät; ganze Ordner bleiben aktuell (neue und geänderte Dateien kommen von selbst nach).
+- Geräte-Symbol in der Statusspalte und in der Handy-Liste überall dort, wo eine Datei offline auf dem Gerät liegt.
+- Öffnen, Ansehen und Abspielen nehmen die Kopie auf dem Gerät (schneller, auch ohne Verbindung); ohne Verbindung zeigt die App die offline verfügbaren Dateien.
+- „Nicht mehr offline“ gibt den Platz wieder frei.
+
+## 0.1.0 – erste Version
+- Dateien von RAIDPool auf Handy, Tablet und im Desktop-Modus (Samsung DeX, Pixel, Motorola): Ordner, Fotos, Videos, Musik, Suche.
+- Optik umschaltbar: Android (Material You, Farben vom Hintergrundbild) oder RAIDPool.
+- Handy: Suche oben, Pfad als Chips, Leiste unten (Dateien, Fotos, RAIDPool), Plus-Knopf, langes Drücken markiert.
+- Tablet: Leiste links, Ordnerbaum, Liste und Infobereich. Desktop-Modus: wie am PC mit Fenstern, Tabs und Rechtsklick.
+- Koppeln im Heimnetz mit Code oder unterwegs mit dem Home-Assistant-Konto; Verbindung wählt die App selbst (zu Hause direkt, unterwegs über Home Assistant).
+- In anderer App öffnen, Teilen über Android, Herunterladen nach „Downloads/RAIDPool“, Hochladen vom Handy.
+- Updates direkt aus GitHub (Play-Store-Ausgabe ohne eigene Updates).

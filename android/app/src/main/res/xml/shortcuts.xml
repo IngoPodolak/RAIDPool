@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="pool" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_pool" android:shortcutLongLabel="@string/sc_pool_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.raidpool" android:targetClass="app.raidpool.PoolActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="photos" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_photos">
+        <intent android:action="app.raidpool.PHOTOS" android:targetPackage="app.raidpool" android:targetClass="app.raidpool.MainActivity" />
+    </shortcut>
+</shortcuts>

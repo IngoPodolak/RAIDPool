@@ -1,0 +1,30 @@
+configuration:
+  read_only:
+    name: Read-only mode
+    description: >-
+      Mount all disks and shares read-only. Nothing on the disks is changed. Recommended until everything
+      is set up; duplication, cache, deleting and uploads need this switched off.
+  auto_mount_ntfs:
+    name: Mount NTFS disks automatically
+    description: Mount NTFS disks at start to find existing DrivePool folders.
+  power_default:
+    name: Default power mode
+    description: "always = always on (no standby), vendor = disk default, spindown = spin down after the time below."
+  spindown_minutes:
+    name: Spin-down time (minutes)
+    description: Only for power mode "spindown".
+  smart_interval_minutes:
+    name: SMART interval (minutes)
+    description: How often SMART values are read.
+  smart_wake_disks:
+    name: Wake disks for SMART
+    description: Read SMART also from sleeping disks (wakes them up).
+  publish_sensors:
+    name: Entities in Home Assistant
+    description: Create devices, sensors and switches via MQTT (needs the Mosquitto broker).
+  sensor_interval_seconds:
+    name: Sensor interval (seconds)
+    description: How often the entities are updated.
+  log_level:
+    name: Log level
+    description: Amount of detail in the app log.

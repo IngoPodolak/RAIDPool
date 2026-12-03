@@ -1,0 +1,52 @@
+name: Fehler melden / Bug report
+description: Etwas funktioniert nicht wie erwartet / Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Melden! / Thanks for reporting!
+        **Bitte die Diagnose-Datei anhängen** – RAIDPool → Reiter „Home Assistant“ → „Diagnose herunterladen“.
+        **Please attach the diagnostics file** – RAIDPool → tab "Home Assistant" → "Diagnose herunterladen".
+        Sie enthält keine Passwörter, Token oder Dateinamen. / It contains no passwords, tokens or file names.
+  - type: input
+    id: version
+    attributes:
+      label: RAIDPool-Version / version
+      placeholder: "0.25.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation
+      options:
+        - Home Assistant OS (Bare Metal / Raspberry Pi / Mini-PC)
+        - Home Assistant OS in Proxmox / VM
+        - Home Assistant Supervised
+        - Andere / other
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Platten und Anschluss / disks and connection
+      description: z. B. „4× WD Red 10 TB, NTFS, SATA-Controller per PCIe durchgereicht“ / e.g. "4× 8 TB ext4 in USB enclosure"
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert? / What happened?
+      description: Was hast du gemacht, was hast du erwartet, was ist stattdessen passiert? Screenshots helfen.
+    validations:
+      required: true
+  - type: textarea
+    id: diag
+    attributes:
+      label: Diagnose-Datei / diagnostics file
+      description: Datei hierher ziehen / drag the file here
+  - type: checkboxes
+    id: data
+    attributes:
+      label: Datenverlust? / Data loss?
+      options:
+        - label: Es fehlen Dateien oder Dateien sind beschädigt / files are missing or damaged

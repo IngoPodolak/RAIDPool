@@ -1,0 +1,28 @@
+{
+  "config": {
+    "step": {
+      "hassio_confirm": {
+        "title": "RAIDPool as backup location",
+        "description": "The RAIDPool app was found. After confirming, RAIDPool is available as a location under Settings → System → Backups. Choose the folder in the RAIDPool app (tab “Home Assistant”)."
+      },
+      "user": {
+        "title": "Connect RAIDPool",
+        "description": "RAIDPool is normally discovered automatically. The token is shown in the RAIDPool app (tab “Home Assistant”).",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "token": "Token"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach RAIDPool – is the app running?",
+      "invalid_auth": "Invalid token"
+    },
+    "abort": {
+      "already_configured": "RAIDPool is already configured",
+      "single_instance_allowed": "RAIDPool is already configured",
+      "reauth_successful": "Reconnected"
+    }
+  }
+}

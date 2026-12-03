@@ -1,0 +1,330 @@
+725	↩ Back
+726	(media browser,
+727	(after installing/updating the app).
+728	+ Mount …
+729	, address
+730	, port
+731	, token:
+732	, for other apps like JDownloader or Plex) or
+733	location. RAIDPool creates the share, internal user and network storage itself – no password needed.
+734	. Home Assistant first downloads it completely – it doesn't matter that RAIDPool restarts meanwhile.
+735	: under the locations
+736	: the newest backup at
+737	: “RAIDPool” is shown as
+738	=
+739	Backup deleted
+740	Backup “
+741	Delete backup “{}” permanently?
+742	Backup folder saved
+743	Backup destination in Home Assistant
+744	Backups in folder
+745	Backups in folder ({})
+746	If there is an error, please report it on
+747	Mounting …
+748	Date
+749	The folder is automatically stored 2× if the pool has at least 2 disks.
+750	Download diagnostics
+751	The corresponding share is removed as well, the files are kept.
+752	This installation was restored from the emergency copy of
+753	This installation was restored from the emergency copy of {}. Please set the passwords of the share users again – or restore a Home Assistant backup (then everything is as before).
+754	Browse …
+755	A folder from the pool appears in Home Assistant as
+756	Mount
+757	Settings → Devices & services
+758	Settings → System → Backups
+759	Settings → System → Backups → Backup settings
+760	Removed
+761	If the system SSD fails, everything important is on the disks:
+762	=
+763	Add
+764	Home Assistant once
+765	Restart Home Assistant
+766	Restart Home Assistant, the discovered integration
+767	In Home Assistant
+768	Mounted in Home Assistant
+769	Install
+770	Integration provided – please restart Home Assistant
+771	Add integration → RAIDPool
+772	Integration “RAIDPool”
+773	Last access from Home Assistant
+774	Last access from Home Assistant: {}{}
+775	Set up manually (if RAIDPool is not found)
+776	Media
+777	Name in Home Assistant
+778	Name: letters, digits and _ (no spaces). The share is created under this name too. For backups, the RAIDPool backup destination above is usually the better choice.
+779	Network storage in Home Assistant
+780	Network storage “
+781	Remove network storage “{}” from Home Assistant?
+782	Reinstall
+783	Install a new SSD, install Home Assistant OS, set it up briefly (a temporary user is enough).
+784	New version
+785	New version {} installed, Home Assistant still uses {} –
+786	No network storage pointing to RAIDPool yet.
+787	No pool yet – nothing to back up.
+788	No backups yet. As soon as RAIDPool is active as a location in Home Assistant, they end up here.
+789	Emergency copy of the settings
+790	Emergency: new system SSD
+791	Folder for Home Assistant
+792	Folder in the pool
+793	Folder in the pool (empty = whole pool)
+794	Mount a folder in Home Assistant
+795	Report problems
+796	RAIDPool appears under
+797	add the RAIDPool repository, install the app, turn off protection mode, start. RAIDPool finds the disks and restores pools, shares, RAID and backup folder from the
+798	=
+799	It contains version, settings, state of pools/disks and the log – but no passwords, tokens, names, paths or file names.
+800	=
+801	Usage
+802	Written automatically to every pool disk on every change (folder
+803	as a location – like Google Drive. Backups go straight to RAIDPool, without a network drive (nothing can hang at restart).
+804	shown →
+805	select →
+806	loaded version
+807	add.
+808	installed, Home Assistant still uses
+809	and attach the diagnostics file.
+810	restart
+811	not installed
+812	not written yet
+813	not connected yet
+814	.
+815	restored. Please set the passwords of the share users again – or restore a Home Assistant backup (then everything is as before).
+816	e.g. Movies
+817	· loaded version {}
+818	– choose –
+819	” from Home Assistant?
+820	” permanently?
+821	⬆️ Backup is being saved
+822	⬇️ Backup is being read
+823	🎬 Media
+824	🎬 Media – media browser, /media
+825	💾 Backup
+826	💾 Backup – location for backups
+827	📁 Share
+828	📁 Share – for other apps, /share
+829	. Please **restart** Home Assistant once. RAIDPool then appears as discovered under *Settings → Devices & services* – confirm once, and RAIDPool is available as a location under *Settings → System → Backups*.
+830	No backup folder is set in RAIDPool yet (tab “Home Assistant”)
+831	Metadata incomplete
+832	Metadata incomplete: {}
+833	Name: only letters, digits and _ (no spaces, max. 32 characters)
+834	Emergency copy of the RAIDPool settings (pools, shares, backup folder). A newly installed RAIDPool app reads it automatically. Please do not delete.
+835	Only available in Home Assistant
+836	Enter a folder
+837	RAIDPool found an emergency copy on the disks and restored pools, shares and the backup folder. Please set the passwords of the share users again in RAIDPool (or restore a Home Assistant backup – then everything is as before).
+838	Write protection (read_only) is active – backup folder cannot be created
+839	Invalid backup name
+840	Choose usage
+841	mounted read-only
+842	(pool {}, since {}). The pool keeps running, missing copies are copied to the remaining disks.
+843	(ntfsck not available)
+844	. Afterwards, all files that fell below their target duplication are copied to the new disk automatically. Nothing is deleted on the old disk.
+845	. The pool keeps running, missing copies are copied to the remaining disks.
+846	Battery low from (%)
+847	Battery sensor (optional)
+848	Start the extended SMART self-test? The disk checks its entire surface by itself. Depending on size this takes several hours; the disk stays usable.
+849	Check and repair automatically
+850	Check and repair automatically{}
+851	On low battery, cleanly unmount all pools and disks
+852	Check file system
+853	For this, the disk is briefly detached from the pool and unmounted – the pool keeps running with the other disks. Files that exist only on this disk are unavailable during the check. With large disks this can take a while.
+854	Duplication and duplicate search are paused.
+855	Mount as
+856	Replace
+857	Replaced
+858	Errors found are fixed automatically.
+859	Note: ntfsck is not available, ntfsfix is used. It only fixes basic errors and resets the “dirty” flag – not a full check like chkdsk.
+860	On battery power, duplication, duplicate search and balancing are paused immediately and all data is written to the disks.
+861	No free disk found. Connect a new disk (pass it through in Proxmox) and format it as NTFS, ext4 or XFS.
+862	Recent events
+863	Last result
+864	Last result: {}
+865	Show notifications in Home Assistant (failure, check, power outage)
+866	New files then also land on this disk, and missing copies are added.
+867	Mount read-only and notify (recommended)
+868	Check only – nothing is changed.
+869	Surface test (SMART, like chkdsk /r)
+870	Surface test started
+871	Replace disk
+872	Replace disk …
+873	Disk replaced
+874	Disk added
+875	Add disk to pool
+876	Disk {} failed
+877	PoolPart folder (existing files stay separate
+878	PoolPart folder (existing files stay separate){}
+879	Check
+880	Check and repair
+881	Check started
+882	Write protection active – new copies are only made after turning off
+883	Safety & power
+884	Safety & power {}
+885	Start
+886	UPS status sensor
+887	Mount normally anyway
+888	UPS (via the NUT integration in Home Assistant)
+889	UPS on battery
+890	Search UPS sensors
+891	Dirty NTFS disks (e.g. after a power failure)
+892	contains DrivePool folders
+893	running · remaining
+894	running · {} % remaining
+895	dirty – check recommended
+896	being checked
+897	{} – duplication and duplicate search are paused.
+898	– missing copies are being created
+899	– no UPS –
+900	– only with write access
+901	** in pool
+902	Unmount
+903	Unmount not possible (still in use?
+904	Unmount not possible (still in use?): {}
+905	Please check the disk or replace it in the pool.
+906	Files that thereby fall below their target duplication are now copied again.
+907	File system check
+908	The system disk is not checked
+909	Duplication is running again.
+910	A check is already running
+911	In array **
+912	Array **{}** ({}) is missing {} disk(s). The data is still reachable, but without full redundancy – please replace the disk.
+913	Disk **
+914	Disk **{}** in pool {} is no longer reachable. The pool keeps running with the remaining disks.
+915	Disk **{}** in pool {} is available again and was mounted.
+916	Detach disk from pool
+917	Disk failed
+918	Disk unmounted
+919	Disk temporarily detached from pool
+920	Disk temporarily detached from pool {}
+921	Disk back
+922	disk(s). The data is still reachable, but without full redundancy – please replace the disk.
+923	Pools are unmounted so that nothing gets damaged on shutdown.
+924	Checking file system …
+925	Check for file system '
+926	Check for file system '{}' not possible
+927	RAID degraded
+928	RAID complete again
+929	RAID is being rebuilt
+930	Repair only with 'read_only' turned off
+931	Sensors not readable from HA
+932	Sensors not readable from HA: {}
+933	Test could not be started
+934	UPS on battery – duplication, duplicate search and balancing are paused, data was written to the disks.
+935	Remount
+936	Remount failed
+937	Remount failed: {}
+938	btrfs is only checked – please repair with “btrfs scrub” while the disk is mounted
+939	detached
+940	is no longer reachable. The pool keeps running with the remaining disks.
+941	is available again and was mounted.
+942	repair incomplete
+943	{} running
+944	=
+945	=
+946	=
+947	(0 = none)
+948	(integration not installed – tab “Home Assistant”)
+949	(port forwarding, full speed)
+950	(WebRTC, no port forwarding – slower, not on every network)
+951	(empty = unchanged)
+952	+ Link
+953	, choose your domain, enter the token here. RAIDPool creates the record (grey cloud = DNS only) itself, keeps the IP up to date and gets the HTTPS certificate.
+954	Declined
+955	Decline
+956	Address in the links
+957	Sign in with your Home Assistant account.
+958	Also IPv6 (AAAA record)
+959	Show on the start page
+960	Turn off
+961	Automatic (Let's Encrypt via Cloudflare)
+962	User name and password just for this link – ideal for guests without an HA account.
+963	User name: {} You will get the password separately.
+964	Visitors may “Request access”
+965	Cloudflare API token (edit DNS)
+966	This lets you share folders to the outside via a link – like Google Drive. It opens access from the internet; but every link has its own permissions, sign-in and expiry date.
+967	You will get the password separately.
+968	Data directly – without Cloudflare
+969	The name must be one of its own (not the Cloudflare tunnel's), e.g.
+970	Share this folder
+971	Direct address (own name, “DNS only”)
+972	Direct route
+973	=
+974	Own address
+975	Turn on
+976	Allow
+977	Allow …
+978	Allow/decline works directly from the notification (status
+979	Allow/decline works directly from the notification (status: {}).
+980	External HA address (empty = take from HA)
+981	External HA address unknown – enter it below.
+982	External links
+983	External links turned on
+984	External links are turned off.
+985	External links – settings
+986	Share “
+987	Share “{}” ({} › {})
+988	Earlier requests
+989	Works with any Home Assistant remote access: Cloudflare, Home Assistant Cloud (Nabu Casa), port forwarding, Tailscale. Requirement: the “RAIDPool” integration is set up (tab “Home Assistant”).
+990	For the link “
+991	For the link “{}”.
+992	Valid until
+993	Valid until {}.
+994	Valid for days (0 = unlimited)
+995	Valid for days from now (0 = unlimited)
+996	Validity
+997	HTTPS directly in the link server (only with port forwarding without proxy) – certificate
+998	Here is the link to “{}”: {}
+999	Note for the recipient (optional)
+1000	Restart Home Assistant now
+1001	Restart Home Assistant now? This takes about 1–2 minutes. RAIDPool and the shares keep running.
+1002	Home Assistant is restarting …
+1003	At most files
+1004	At most in total (MB)
+1005	Internet → Permit Access → Port Sharing
+1006	Check now
+1007	No phones with the Home Assistant app found – requests then only appear as a notification in HA.
+1008	Copying images doesn't work here – please use “Save QR code”
+1009	Copied
+1010	Read
+1011	Read + write
+1012	Read, write, delete
+1013	Write limit
+1014	Link turned off
+1015	Edit link
+1016	Link turned on
+1017	Create link
+1018	Link created
+1019	Link deleted
+1020	Copy link
+1021	Link “
+1022	Delete link “{}”? Anyone who has it can no longer get to the files.
+1023	The link page and sign-in keep working as above; only the files themselves flow directly to the server. If that doesn't work for the recipient, it automatically takes the normal route.
+1024	Link server is not running
+1025	Link server is not running{}.
+1026	Links via the HA address don't work yet:
+1027	My Profile → API Tokens → Create Token → template “Edit zone DNS”
+1028	Name (the recipient sees it too)
+1029	Page name
+1030	Create a new link address (the old one then stops working)
+1031	New links valid for days (0 = unlimited)
+1032	New link
+1033	Not available
+1034	Not available: {}
+1035	No link yet. With a link, someone outside can view, download or upload files – like Google Drive. Create one via “+ Link” or via “🔗 Link” on a share.
+1036	No external address known yet – under
+1037	No external address set yet – the link only works on the home network (External links → Settings).
+1038	Not active yet
+1039	Only people with a Home Assistant account. Optionally only certain users.
+1040	Only these users (none selected = all):
+1041	Without Cloudflare:
+1042	Folder for
+1043	Folder for the link
+1044	Folder for {}
+1045	Password {}
+1046	Pop-up blocked
+1047	=
+1048	Port (outside and inside)
+1049	Link server port
+1050	Port {} → {} ({})
+1051	Port forwarding in the router to port
+1052	Port forwarding in the router to port {} and turn on “HTTPS” below (certificate e.g. from the DuckDNS or Let's Encrypt add-on), or via NGINX Proxy Manager.
+1053	Set up port forwarding in the router automatically via UPnP
+1054	At most per file (MB)

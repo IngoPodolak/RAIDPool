@@ -1,0 +1,395 @@
+0	Backup not found
+1	File not found
+2	This folder already exists
+3	Saved, but mounting failed
+4	Saved, but mounting failed: {}
+5	Folder not found
+6	Disk belongs to pool '
+7	Disk belongs to pool '{}' – unmount the pool first
+8	Pool not found
+9	Write protection (read_only) is active
+10	Invalid token
+11	Invalid name
+12	Invalid path
+13	Invalid JSON
+14	+ Folder
+15	Your shares are then also reachable via WebDAV – sign in with the RAIDPool users and the same password, permissions as for the shares. Deleted files go to the share's recycle bin.
+16	Use this folder
+17	Mount on Linux:
+18	Allowed network
+19	Error
+20	TVs, receivers and game consoles will then find RAIDPool on the network automatically – no Plex or Jellyfin needed. New files appear by themselves after a short while.
+21	Offer HTTPS (recommended)
+22	HTTPS with a self-signed certificate: on first connect the device asks whether to trust it. Windows (Map network drive) requires HTTPS.
+23	Turn on media server
+24	Media server saved
+25	Media server is rescanning
+26	Turn on NFS
+27	NFS saved
+28	NFS has no user sign-in – access is restricted by network. Only for devices on your own home network.
+29	Name on the network
+30	Rescan
+31	No folders yet.
+32	Folder
+33	Folder for the media server
+34	Port (HTTP)
+35	Port (HTTPS)
+36	Save
+37	Turn on WebDAV
+38	WebDAV saved
+39	More ways to access
+40	Create a share first.
+41	no NFS
+42	read and write
+43	running
+44	not available
+45	read only
+46	starting …
+47	=
+48	🌐 WebDAV – for phone apps, macOS, Linux
+49	🌐 WebDAV – for phone apps, macOS, Linux {}
+50	🐧 NFS – for Linux computers and servers
+51	🐧 NFS – for Linux computers and servers {}
+52	📺 Media server (DLNA) – movies, music and photos on your TV
+53	📺 Media server (DLNA) – movies, music and photos on your TV {}
+54	=
+55	% used · default duplication
+56	(default)
+57	(empty = guest)
+58	(write access only)
+59	(optional)
+60	(optional, email or phone)
+61	(read_only active)
+62	+ Network share
+63	+ Add disk
+64	+ Pool
+65	. In Proxmox, pass through the SATA controller via PCIe, not just the individual disk.
+66	=
+67	1× (none)
+68	1× stored
+69	3× and more
+70	Cancel
+71	Sign out
+72	=
+73	Turn off
+74	Turn off after
+75	Turn off after {}
+76	Turn off after {} min
+77	All disks and pools are mounted read-only – nothing on the disks is changed. To write, in the add-on options
+78	All SMART attributes
+79	Adopt as pool
+80	As ZIP
+81	Request expired
+82	Request declined
+83	Send request
+84	Create
+85	Spin-ups (motor)
+86	Sign in
+87	Sign-in required
+88	Sign in with user name
+89	Sign in with Home Assistant
+90	Sign-in with Home Assistant required
+91	=
+92	=
+93	Attribute
+94	Also upload files
+95	Remove from pool
+96	Balance
+97	Automatic
+98	Edit
+99	Connect automatically at startup
+100	Used
+101	Users
+102	User name
+103	Existing DrivePool found:
+104	Power-on hours
+105	Dashboard created
+106	Dashboard created: {}
+107	Create dashboard in HA
+108	Create or update the dashboard “RAIDPool” in Home Assistant? It contains pie charts (apexcharts-card) and Bubble Cards for all pools and disks. Your own changes to this dashboard will be overwritten.
+109	File
+110	Files
+111	Files here
+112	Data
+113	Data flows directly to the server
+114	Data flows directly to the server via peer-to-peer
+115	Data takes the normal route
+116	Your name
+117	Your request goes to the owner of the server. You will then get a page where you can see whether it was accepted – best save it as a bookmark.
+118	Your request is waiting for an answer
+119	The
+120	The owner declined the request.
+121	The share will be
+122	The share will be mounted {}. The password is stored separately and not in the visible configuration folder.
+123	The duplication currently detected (how often each file is stored on the disks) becomes the target setting per folder. Existing target settings of this pool will be replaced. Continue?
+124	This page updates itself. Save it as a bookmark to check later.
+125	This folder is empty.
+126	Domain
+127	=
+128	Adopt DrivePool
+129	You are signed in as
+130	Duplicates
+131	Duplication
+132	Create own PoolPart folder
+133	Create own PoolPart folder{}
+134	Power cycles
+135	Power
+136	Power setting saved
+137	Remove
+138	Entities
+139	Detected duplication as target
+140	Try again
+141	Replace …
+142	There was no answer. You can send a new request.
+143	Showing the first 500 entries.
+144	=
+145	Movies
+146	Photos and videos from the gallery (several possible)
+147	Ask the person who sent you the link.
+148	Free
+149	Share
+150	Share removed
+151	Shares
+152	Even out disk fill levels
+153	Deleted
+154	Saved
+155	Requested
+156	Applies to all folders without their own setting. After adopting DrivePool, use “Detected duplication as target”.
+157	Size
+158	Manufacturer default
+159	Download
+160	Here you find shared folders. Pick one and sign in – with your Home Assistant account or the credentials you received. If you got a link, simply open it.
+161	Here is the link to “
+162	Here is the link to “{}”:
+163	No shares are listed here yet.
+164	Add and connect
+165	Upload and delete
+166	Always on (continuous operation)
+167	Search in this folder …
+168	Actual
+169	Reconcile now
+170	cards added
+171	No standby, head parking off, disk is briefly read every 3 min.
+172	No access to the disks:
+173	No files in this view.
+174	No data – pool not scanned yet?
+175	No partitions
+176	No connection to the add-on
+177	No connection to the add-on: {}
+178	No other mounted disks or shares.
+179	Head parks (load cycles)
+180	Copies
+181	Copy
+182	Read and upload
+183	Read, upload and delete
+184	Last scan
+185	Last scan: {} – {}{}
+186	Link copied
+187	Delete
+188	Resolve …
+189	Sign in with Home Assistant
+190	=
+191	=
+192	=
+193	=
+194	Message
+195	Name
+196	Name of the new folder:
+197	Edit network share
+198	Add network share
+199	Network share connected
+200	Network share “
+201	Remove network share “{}”? Nothing is deleted on the server.
+202	Network shares
+203	Create new pool
+204	New name:
+205	Nothing found.
+206	No pool set up yet.
+207	No pool yet.
+208	No network share mounted yet. Shares of another NAS (SMB or NFS) can be added to a pool like a disk or searched for duplicates.
+209	Still empty – drag files here or choose “Upload”.
+210	Not scanned yet
+211	View and download only
+212	Only the first 5000 entries are shown.
+213	Read only
+214	Open folder
+215	Original
+216	Partitions
+217	Password
+218	Peer-to-peer didn't work – downloading the standard way
+219	Peer-to-peer connection not possible
+220	Disk
+221	Disk missing
+222	Disks
+223	=
+224	Pool created – scan running
+225	Create pool
+226	Pool removed
+227	Pool {}
+228	Pool “
+229	Remove pool “{}”? NO files are deleted – only the pool setting and the index. The files stay on the disks.
+230	PoolPart folder on
+231	PoolPart folder: pool files stay separate from other data. Direct: all files of the
+232	PoolPart folder: pool files stay separate from other data. Direct: all files of the {} appear in the pool (e.g. external NAS).
+233	=
+234	Protocol version
+235	Save QR
+236	=
+237	Raw value
+238	SMART not readable
+239	SMART not readable{}. In Proxmox, pass through the SATA controller via PCIe, not just the individual disk.
+240	=
+241	=
+242	=
+243	SMB 1 (old, insecure)
+244	=
+245	=
+246	=
+247	Scan running
+248	Scan running: {} files ({}), disk {}/{}
+249	Close
+250	Write protection active.
+251	Protection mode
+252	Threshold
+253	Reload the page in HA once (Ctrl+F5
+254	Server (name or IP)
+255	Target
+256	Target {}×
+257	Target duplication saved
+258	Fully establish target duplication now
+259	Target duplication {}: {}
+260	Target duplication adopted
+261	Other
+262	Save and connect
+263	Default
+264	Default ({})
+265	=
+266	Temperature
+267	Results for “
+268	Type
+269	Rename
+270	Connecting to Home Assistant …
+271	Connecting …
+272	Disconnected
+273	Connection interrupted
+274	Wear
+275	Existing DrivePool folders
+276	Mount existing content directly
+277	More disks and network shares
+278	Value
+279	=
+280	How can we reach you?
+281	Welcome
+282	Request access
+283	Access until
+284	Access until {}
+285	Access granted
+286	Back
+287	differing copies
+288	but you have no access to this folder.
+289	on disks
+290	used incl. copies
+291	used of
+292	of this app is turned on. In Home Assistant, go to Settings → Apps → RAIDPool, turn off “Protection mode” and restart the app.
+293	of this folder
+294	. The password is stored separately and not in the visible configuration folder.
+295	mounted
+296	inherit ({}×)
+297	appear in the pool (e.g. external NAS).
+298	=
+299	free of
+300	valid until
+301	uploading
+302	uploading (standard route)
+303	=
+304	max. {} per file
+305	with write access
+306	=
+307	retrying …
+308	not mounted
+309	only 1×
+310	read-only
+311	per file
+312	asleep
+313	below target
+314	leave unchanged
+315	e.g. Synology Movies
+316	{} PoolPart folders on {} disks.
+317	{} results for “{}”
+318	{} total · {} % used · default duplication {}×
+319	{} of {} files
+320	{} of {} uploaded
+321	· guest
+322	· cards added: {} – reload the page in HA once (Ctrl+F5)
+323	=
+324	· valid until {}
+325	– keeping awake by reading is active.
+326	”? Nothing is deleted on the server.
+327	”? NO files are deleted – only the pool setting and the index. The files stay on the disks.
+328	” saved
+329	” – delete?
+330	” – share
+331	” is loading via peer-to-peer …
+332	”: please create folders individually
+333	“{}” saved
+334	Delete “{}”?
+335	Share “{}”
+336	“{}” is loading via peer-to-peer …
+337	“{}”: please create folders individually
+338	▦ Gallery
+339	☁️ Standard
+340	☰ List
+341	⚡ Direct
+342	✓ Access
+343	✕ Close search
+344	⬆ Files
+345	⬇ Everything as ZIP
+346	📤 Share
+347	📤 Share …
+348	🔗 Connected to Home Assistant via MQTT
+349	🔗 Connected to Home Assistant via MQTT · {} entities
+350	=
+351	🖼 Photos/videos
+352	Cleaning up old versions
+353	There is already a backup with a different password at the destination
+354	Sign-in could not be started
+355	Sign-in not completed
+356	Sign-in not completed: {}
+357	Cleanup failed:
+358	Please select what should be restored
+359	Please start the sign-in first
+360	Please choose a destination
+361	Please select at least one folder to back up
+362	This backup is already running
+363	Some files could not be read
+364	Reachable – the backup will be created on the first run
+365	Reachable – there is already a backup there
+366	Wrong password for this backup destination
+367	The pasted address lacks the sign-in code – please copy the complete address from the address bar
+368	No access key received:
+369	Path does not belong to this backup
+370	Disk is not mounted – it will be mounted automatically when backing up
+371	Pool {} is not mounted
+372	Check
+373	Backup check
+374	Check: {}
+375	Server not found – check the address
+376	Backup damaged or incomplete:
+377	Backup not found
+378	Checking the backup (5 % sample)
+379	Invalid version
+380	Invalid destination path
+381	Destination is not reachable
+382	Destination disk is not connected
+383	Destination disk is not connected ({})
+384	Destination pool not found
+385	Access denied – check credentials or SSH key
+386	is not mounted
+387	rclone is not available in this installation
+388	restic is not available in this installation
+389	Keep archive parts at most … hours
+390	Always keep free on the SSD (GB)
+391	On the system SSD, be sure to leave enough space for Home Assistant. When turning the cache on/off or changing the SSD, the pool is briefly remounted (SMB connections to this pool are briefly interrupted); when turning off, the cache is emptied first.
+392	Cache at most (GB)
+393	Files are stored only 1× until they are moved
+394	Finish downloads on the SSD

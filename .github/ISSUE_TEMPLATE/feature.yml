@@ -1,0 +1,14 @@
+name: Idee / Feature request
+description: Vorschlag für eine neue Funktion / Suggest a new feature
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Was soll RAIDPool können? / What should RAIDPool do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Wofür brauchst du das? / What do you need it for?

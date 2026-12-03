@@ -1,0 +1,28 @@
+{
+  "config": {
+    "step": {
+      "hassio_confirm": {
+        "title": "RAIDPool als Backup-Speicherort",
+        "description": "Die RAIDPool-App wurde gefunden. Nach dem Bestätigen steht RAIDPool unter Einstellungen → System → Backups als Speicherort zur Verfügung. Den Ordner im Pool legst du in RAIDPool im Reiter „Home Assistant“ fest."
+      },
+      "user": {
+        "title": "RAIDPool verbinden",
+        "description": "Normalerweise wird RAIDPool automatisch gefunden. Den Token findest du in RAIDPool im Reiter „Home Assistant“.",
+        "data": {
+          "host": "Adresse",
+          "port": "Port",
+          "token": "Token"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "RAIDPool ist nicht erreichbar – läuft die App?",
+      "invalid_auth": "Token ungültig"
+    },
+    "abort": {
+      "already_configured": "RAIDPool ist bereits eingerichtet",
+      "single_instance_allowed": "RAIDPool ist bereits eingerichtet",
+      "reauth_successful": "Erneut verbunden"
+    }
+  }
+}
