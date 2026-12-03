@@ -185,6 +185,9 @@ The **Sorting** tab tidies folders by rules – as a preview first; nothing is m
   (optional); the button "Recheck unrecognised" checks only these folders.
 - **Remove empty folders** (per profile): after moving, remove all empty subfolders in the source, "Zu entscheiden",
   series, name and tidy folders; undo restores them.
+- **Sort collection** (own profile type): fixed split into performers (videos/pictures), series (episodes without
+  subfolders, optionally renamed uniformly), films (all parts in one folder) and "to decide" with a reason, based on all
+  clues together (names, sites, date, release, parts, episode numbers, length); existing folders count as known.
 - **Own word lists:** release markers, sites/studios ("Name|abbr"), common and filler words – edit, import and export
   them in the tab; they are stored only on the server.
 - **Export / import:** save a profile as a JSON file (backup or for another RAIDPool) and load it again –

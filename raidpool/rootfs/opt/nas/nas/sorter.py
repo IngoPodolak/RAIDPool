@@ -585,6 +585,11 @@ class Sorter:
                         raise ValueError(f"Regel „{r['pattern']}“: ungültiger Ausdruck ({e})") from e
             rules.append(r)
         p["rules"] = rules
+        if p.get("kind") == "collection":
+            from . import collection  # noqa: PLC0415
+            collection.defaults(p)
+        else:
+            p["kind"] = "rules"
         return p
 
     def save_profile(self, body):
@@ -795,7 +800,8 @@ class Sorter:
             scan = self.app.index.scan_info(pool)
         except Exception:  # noqa: BLE001
             pass
-        plan.update(id=uuidlib.uuid4().hex[:8], profile=pid, profile_name=prof["name"], pool=pool, ignore=prof["ignore"],
+        plan.update(id=uuidlib.uuid4().hex[:8], profile=pid, profile_name=prof["name"], pool=pool,
+                    ignore=plan.pop("ignore", None) or prof["ignore"], kind=prof.get("kind", "rules"),
                     mode=prof["_mode"], sources=plan.pop("sources", []),
                     created=time.time(), took=round(time.time() - t0, 2),
                     index_time=(scan or {}).get("finished"))
@@ -806,6 +812,12 @@ class Sorter:
         return self.plan_meta()
 
     def _build(self, db, prof):
+        if prof.get("kind") == "collection":
+            from . import collection  # noqa: PLC0415
+            return collection.build(self, db, prof)
+        return self._build_rules(db, prof)
+
+    def _build_rules(self, db, prof):
         pool, target, source = prof["pool"], prof["target"], prof["source"]
         types = prof["types"]
         drop = prof["drop_digits"]
@@ -1413,7 +1425,7 @@ class Sorter:
         if not p:
             return None
         return {k: p.get(k) for k in ("id", "profile", "profile_name", "pool", "created", "took", "index_time",
-                                      "summary", "suggest", "mode", "sources", "empty_roots")} | {"skipped": sum(1 for i in p["items"] if i["skip"])}
+                                      "summary", "suggest", "mode", "sources", "empty_roots", "kind")} | {"skipped": sum(1 for i in p["items"] if i["skip"])}
 
     def items(self, plan_id, offset=0, limit=100, q="", rule="", only=""):
         p = self.plan
@@ -1569,7 +1581,7 @@ class Sorter:
                     if not os.path.lexists(src):
                         raise OSError("nicht mehr vorhanden")
                     self._mkdirs(root, it["dst_dir"], journal)
-                    dst = os.path.join(dst_dir, it["name"])
+                    dst = os.path.join(dst_dir, it.get("rename") or it["name"])
                     if it["dir"] and os.path.isdir(src) and os.path.isdir(dst):
                         self._merge(src, dst, journal, j)
                     else:

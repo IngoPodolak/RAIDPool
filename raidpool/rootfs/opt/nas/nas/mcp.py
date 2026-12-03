@@ -643,8 +643,8 @@ class Mcp:
         lim = max(1, min(int(a.get("limit") or 200), 1000))
         r = self.app.sorter.items(a.get("plan"), max(0, int(a.get("offset") or 0)), lim, a.get("q") or "",
                                   a.get("rule") or "", a.get("only") or "")
-        keep = ("i", "src", "dst_dir", "dir", "files", "bytes", "rule", "note", "skip")
-        r["items"] = [{k: it[k] for k in keep} for it in r["items"]]
+        keep = ("i", "src", "dst_dir", "rename", "dir", "files", "bytes", "rule", "note", "skip")
+        r["items"] = [{k: it.get(k) for k in keep} for it in r["items"]]
         r["next_offset"] = int(a.get("offset") or 0) + lim if int(a.get("offset") or 0) + lim < r["total"] else None
         return r
 

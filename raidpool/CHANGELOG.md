@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.56.40 – Sortieren: neue Profilart „Sammlung sortieren“
+- Neben den Regel-Profilen gibt es **„+ Sammlung sortieren“**: feste Einteilung in **Darsteller** (Videos/Bilder),
+  **Serien** (Folgen direkt im Serienordner, ohne Unterordner), **Filme** (alle Teile eines Films in einem Ordner) und
+  **Zu entscheiden** mit Grund („Mehrere Darsteller“, „Neue Darsteller“, „Serie oder Film“, „Unklar“).
+- Statt „erste passende Regel gewinnt“ wird jeder Eintrag erst verstanden: bekannte Namen und Zusatznamen,
+  Seiten/Studios, Datum, Release-Angaben, Teile (CD1/CD2, Szene, „(1)/(2)“), Folgennummern, die über den ganzen Bestand
+  wiederkehren, und – nur wenn sonst nichts hilft – die Länge eines Videos (ab einstellbarer Minutenzahl ein Film).
+- Die vorhandenen Ordner sind das Gedächtnis: Was in Darsteller, Serien und Filme liegt, gilt beim nächsten Lauf als
+  bekannt. „Zu entscheiden“ wird bei jeder Vorschau nochmal geprüft.
+- Serienfolgen können einheitlich benannt werden („2014-03-27 Titel.mp4“); frühere Folgen-Ordner werden aufgelöst,
+  Kürzel-Ordner bekannter Seiten zusammengeführt, Darsteller- und Filmordner aufgeräumt. Beiwerk wie `.nfo` und
+  Samples bleibt liegen und fällt mit „Leere Ordner entfernen“ weg. Alles lässt sich rückgängig machen.
+
 ## 0.56.39 – Sortieren: leere Ordner entfernen
 - Neue Profil-Option **„Leere Ordner entfernen“**: Nach dem Verschieben werden in Quelle, „Zu entscheiden“, Serien-,
   Namens- und Aufräum-Ordnern alle leeren Unterordner entfernt – auch solche, die schon vorher leer waren. Die Ordner

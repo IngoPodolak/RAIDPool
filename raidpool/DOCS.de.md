@@ -295,6 +295,10 @@ Reiter **Sortieren** räumt Ordner nach Regeln auf – zuerst als Vorschau, vers
   geprüft (abschaltbar); der Knopf „Nicht Erkannte nochmal prüfen“ prüft nur diese Ordner.
 - **Leere Ordner entfernen** (je Profil): nach dem Verschieben alle leeren Unterordner in Quelle, „Zu entscheiden“,
   Serien-, Namens- und Aufräum-Ordnern entfernen; Rückgängig stellt sie wieder her.
+- **Sammlung sortieren** (eigene Profilart): teilt fest ein in Darsteller (Videos/Bilder), Serien (Folgen ohne
+  Unterordner, wahlweise einheitlich benannt), Filme (alle Teile in einem Ordner) und Zu entscheiden mit Grund. Jeder
+  Eintrag wird anhand aller Merkmale eingeordnet (Namen, Seiten, Datum, Release, Teile, Folgennummern, Länge); die
+  vorhandenen Ordner gelten als bekannt.
 - **Eigene Wortlisten:** Kennwörter für Releases, Seiten/Studios (mit Kürzeln „Name|kurz“), Allerwelts- und Füllwörter –
   im Reiter bearbeiten, importieren und exportieren; sie liegen nur auf dem Server.
 - **Exportieren / Importieren:** Profil als JSON-Datei sichern (oder für einen anderen RAIDPool) und wieder

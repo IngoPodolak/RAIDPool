@@ -28,7 +28,10 @@ function szRuleLabel(r) {
   if (r.type === "parts") return `Mehrteilig → ${r.folder || "Ziel"}`;
   return `${r.pattern ? "„" + r.pattern + "“" : SZ_KINDS.find((k) => k[0] === r.kind)[1]} → ${r.dest || "Ziel"}`;
 }
+const SZ_CLASSES = { darsteller: "Darsteller", neu: "Neue Darsteller", serie: "Serie", film: "Film",
+  zu_entscheiden: "Zu entscheiden", aufraeumen: "Aufräumen" };
 function szRuleName(id) {
+  if (SZ_CLASSES[id]) return SZ_CLASSES[id];
   if (id === "rest") return "Rest (keine Regel)";
   if (id === "tidy") return "Aufräumen";
   if (id === "hand") return "von Hand geändert";
@@ -77,6 +80,7 @@ window.renderSorter = async function (auto) {
           ${!sz.draft.id ? `<option selected>${esc(sz.draft.name)} (neu)</option>` : ""}
         </select>
         <button class="btn" onclick="szNew()">+ Neues Profil</button>
+        <button class="btn" onclick="szNew('collection')" title="Fest eingeteilt in Darsteller, Serien, Filme und Zu entscheiden – erkennt Namen, Seiten, Releases, Folgen und Teile selbst">+ Sammlung sortieren</button>
         <button class="btn" onclick="szImport()" title="Profil aus einer Datei übernehmen (z. B. von einem anderen RAIDPool)">Importieren …</button>
         ${sz.draft.id ? `<button class="btn" onclick="szExportProfile()" title="Profil als Datei speichern – zum Sichern oder für einen anderen RAIDPool">Exportieren</button>` : ""}
         ${sz.draft.id ? `<button class="btn danger" onclick="szDelete()">Profil löschen</button>` : ""}
@@ -95,6 +99,7 @@ window.renderSorter = async function (auto) {
 
 // ------------------------------------------------------------------ Profil bearbeiten
 function szEditor() {
+  if (sz.draft && sz.draft.kind === "collection") return szCollectionEditor();
   const d = sz.draft;
   const pools = (state.status && state.status.pools) || [];
   const poolName = (pools.find((p) => p.id === d.pool) || {}).name || "–";
@@ -162,10 +167,64 @@ function szEditor() {
     </div>
   </details></div>`;
 }
+function szCollectionEditor() {
+  const d = sz.draft;
+  const pools = (state.status && state.status.pools) || [];
+  const poolName = (pools.find((p) => p.id === d.pool) || {}).name || "–";
+  const loc = (p) => (p ? esc(poolName + " › " + p.replace(/\//g, " › ")) : `<span class="muted">${esc(poolName)} (ganzer Pool)</span>`);
+  const fld = (k, l) => `<label class="row small">${l}: <input type="text" style="flex:1" value="${esc(d[k] || "")}" onchange="szSet('${k}',this.value.trim())"></label>`;
+  return `<div class="card"><details class="settings" ${sz.editOpen ? "open" : ""} ontoggle="sz.editOpen=this.open">
+    <summary>Sammlung „${esc(d.name)}“${sz.dirty ? ' <span class="badge warn">nicht gespeichert</span>' : ""}</summary>
+    <div class="small muted" style="margin:6px 0 10px">Jeder Eintrag wird erst verstanden – Namen, Seiten/Studios, Datum, Release-Angaben,
+      Teile (CD1/CD2, Szene, (1)/(2)), Folgennummern, Länge – und dann eingeordnet: <b>Darsteller</b> (Videos/Bilder),
+      <b>Serien</b> (Folgen direkt im Serienordner), <b>Filme</b> (alle Teile in einem Ordner) oder <b>Zu entscheiden</b> mit Grund.
+      Was in Darsteller, Serien und Filme liegt, gilt beim nächsten Mal als bekannt.</div>
+    <div class="settings-grid">
+      <div class="field"><label>Name</label><input type="text" value="${esc(d.name)}" onchange="szSet('name',this.value)"></div>
+      <div class="field"><label>Was soll sortiert werden? (Quelle)</label>
+        <div class="row"><span class="small grow">${d.pool ? loc(d.source) : "–"}</span><button class="btn" onclick="szPickDir('source')">Wählen …</button></div></div>
+      <div class="field"><label>Sammlung (darin liegen die vier Ordner)</label>
+        <div class="row"><span class="small grow">${d.pool ? loc(d.target) : "–"}</span><button class="btn" onclick="szPickDir('target')">Wählen …</button></div></div>
+    </div>
+    <div class="field"><label>Ordner in der Sammlung</label>
+      <div class="settings-grid">${fld("performers", "Darsteller")}${fld("series", "Serien")}${fld("films", "Filme")}${fld("undecided", "Zu entscheiden")}</div></div>
+    <div class="row small" style="flex-wrap:wrap;gap:14px;margin-top:6px">
+      <label class="row" title="Ein einzelnes Video ohne jeden Hinweis gilt ab dieser Länge als Film, sonst kommt es nach „Zu entscheiden“">Film ab <input type="number" min="1" max="600" style="width:70px" value="${d.film_minutes || 40}" onchange="szSet('film_minutes',Number(this.value)||40)"> Minuten</label>
+      <label class="row" title="Folgen bekommen einen einheitlichen Namen, z. B. „2014-03-27 Titel.mp4“"><input type="checkbox" ${d.rename_series !== false ? "checked" : ""} onchange="szSet('rename_series',this.checked)"> Serienfolgen einheitlich benennen</label>
+      <label class="row" title="„Zu entscheiden“ wird bei jeder Vorschau mit den aktuellen Ordnern und Listen nochmal geprüft"><input type="checkbox" ${d.recheck !== false ? "checked" : ""} onchange="szSet('recheck',this.checked)"> Nicht Erkanntes nochmal prüfen</label>
+      <label class="row" title="Nach dem Verschieben leere Ordner entfernen; Rückgängig stellt sie wieder her"><input type="checkbox" ${d.remove_empty ? "checked" : ""} onchange="szSet('remove_empty',this.checked)"> Leere Ordner entfernen</label>
+      <label class="row" title="Ab wie vielen Titeln ein wiederkehrender Name als neuer Darsteller gilt">Neuer Name ab <input type="number" min="1" max="50" style="width:60px" value="${d.new_min || 2}" onchange="szSet('new_min',Number(this.value)||2)"> Treffern</label>
+    </div>
+    <details style="margin-top:12px"><summary class="small" style="cursor:pointer"><b>Zusatznamen und weitere Einstellungen</b></summary>
+      <div class="field"><label>Zusatznamen <span class="muted small">(Pseudonym → Darsteller-Ordner)</span></label>
+        ${d.aliases.length ? `<div class="table-wrap"><table class="small"><tr><th>Zusatzname</th><th>Hauptordner</th><th></th></tr>
+          ${d.aliases.map((a, i) => `<tr><td><input type="text" value="${esc(a.alias)}" onchange="szAlias(${i},'alias',this.value)"></td>
+            <td><input type="text" value="${esc(a.main)}" onchange="szAlias(${i},'main',this.value)"></td>
+            <td><button class="btn danger" onclick="szAliasDel(${i})">✕</button></td></tr>`).join("")}</table></div>` : ""}
+        <div><button class="btn" onclick="szAliasAdd()">+ Zusatzname</button></div></div>
+      <div class="field"><label>Typ-Ordner bei Darstellern</label>
+        <div class="settings-grid">${SZ_TYPES.map(([k, l]) => `<label class="row small">${l}: <input type="text" style="flex:1" value="${esc(d.types[k] || "")}" onchange="szType('${k}',this.value)"></label>`).join("")}</div></div>
+      <div class="settings-grid">
+        <div class="field"><label>Frühere Ordner mit nachsortieren <span class="muted small">(relativ zur Sammlung, Komma)</span></label>
+          <input type="text" value="${esc((d.legacy || []).join(", "))}" onchange="szList('legacy',this.value)"></div>
+        <div class="field"><label>Dateien liegen lassen <span class="muted small">(Platzhalter erlaubt)</span></label>
+          <input type="text" value="${esc(d.ignore.join(", "))}" onchange="szList('ignore',this.value)"></div>
+        <label class="row small" style="margin-top:22px"><input type="checkbox" ${d.drop_digits ? "checked" : ""} onchange="szSet('drop_digits',this.checked)"> Zahlen beim Namensvergleich ignorieren</label>
+        <label class="row small">Ordner öffnen bis Tiefe <input type="number" min="0" max="5" style="width:60px" value="${d.descend ?? 2}" onchange="szSet('descend',Number(this.value)||0)"></label>
+      </div>
+    </details>
+    <div class="row spread" style="margin-top:14px;flex-wrap:wrap">
+      <span class="small muted">${st0()}</span>
+      <div class="row"><button class="btn" onclick="szSave()" ${sz.dirty ? "" : "disabled"}>Speichern</button>
+      <button class="btn" onclick="szPreview('recheck')" ${window.sorterRunning() ? "disabled" : ""} title="Nur „Zu entscheiden“ nochmal durchgehen">Nicht Erkannte nochmal prüfen</button>
+      <button class="btn primary" onclick="szPreview()" ${window.sorterRunning() ? "disabled" : ""}>${szPreviewBusy() ? "Vorschau wird erstellt …" : "Vorschau erstellen"}</button></div>
+    </div>
+  </details></div>`;
+}
 function st0() {
   const d = sz.draft;
   if (!d.pool) return "Bitte zuerst Quelle und Ziel wählen.";
-  if (!d.rules.length && !d.tidy.length && !d.fallback) return "Tipp: mit „+ Bekannte Namen“ anfangen.";
+  if (d.kind !== "collection" && !d.rules.length && !d.tidy.length && !d.fallback) return "Tipp: mit „+ Bekannte Namen“ anfangen.";
   return "";
 }
 
@@ -258,9 +317,12 @@ window.szPick = (id) => {
   try { localStorage.setItem("raidpool.sorter.prof", id); } catch (e) { /* egal */ }
   window.renderSorter();
 };
-window.szNew = () => {
+window.szNew = (kind) => {
   if (sz.dirty && !confirm("Ungespeicherte Änderungen verwerfen?")) return;
-  sz.draft = szNewProfile(); sz.profId = null; sz.dirty = true; sz.editOpen = true; window.renderSorter();
+  sz.draft = szNewProfile();
+  if (kind === "collection") Object.assign(sz.draft, { kind: "collection", name: "Sammlung sortieren", performers: "Darsteller",
+    series: "Serien", films: "Filme", undecided: "Zu entscheiden", film_minutes: 40, rename_series: true, recheck: true });
+  sz.profId = null; sz.dirty = true; sz.editOpen = true; window.renderSorter();
 };
 window.szDelete = () => {
   if (!confirm(`Profil „${sz.draft.name}“ löschen? Dateien werden dabei nicht verändert.`)) return;
@@ -388,7 +450,7 @@ function szPlanCard() {
       ${it.items.map((x) => `<tr style="${x.skip ? "opacity:.45" : ""}">
         <td><input type="checkbox" title="übernehmen" ${x.skip ? "" : "checked"} onchange="szItem(${x.i},{skip:!this.checked})"></td>
         <td class="mono">${x.dir ? "📁" : fileIcon(x.name)} ${esc(x.src)}${x.note ? `<div class="muted">${esc(x.note)}</div>` : ""}</td>
-        <td class="mono">${esc(x.dst_dir)}<div class="muted">${esc(szRuleName(x.rule))}</div></td>
+        <td class="mono">${esc(x.dst_dir)}${x.rename ? `<div>→ ${esc(x.rename)}</div>` : ""}<div class="muted">${esc(szRuleName(x.rule))}</div></td>
         <td class="num">${fmtNum(x.files)}</td><td class="num">${fmtBytes(x.bytes)}</td>
         <td><button class="btn" title="Ziel ändern" onclick="szEditDst(${x.i}, ${js(x.dst_dir)})">✎</button></td></tr>`).join("")}
     </table></div>
