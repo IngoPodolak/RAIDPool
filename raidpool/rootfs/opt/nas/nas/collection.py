@@ -93,8 +93,26 @@ def title_ok(s):
     return other >= 6                                         # andere Schrift (z. B. kyrillisch)
 
 
+def new_name_ok(name):
+    """Taugt ein Ordner unter „Neue Darsteller“ als Name? Nicht bei Allerweltswörtern, Nummern am Ende
+    („bild0029“) oder Kennungen ohne Vokale."""
+    words = [w for w in re.split(r"[^\w]+", name) if w]
+    if not words or re.search(r"\d{2,}$", name.strip()):
+        return False
+    real = []
+    for w in words:
+        lw = w.casefold()
+        if lw in S.STOP or lw in S.GENERIC or lw in S.COMMON or lw in TECH:
+            continue
+        if not re.search(r"[aeiouyäöü]", lw) or len(re.findall(r"[^\W\d_]", w)) < 3:
+            return False
+        real.append(w)
+    return bool(real)
+
+
 def clean_title(s):
     s = re.sub(r"[._]+", " ", s)
+    s = re.sub(r"^\s*(?:com|net|org|tv|xxx)\b[\s\-–]*", "", s, flags=re.I)   # Rest der Domain nach dem Seitennamen
     s = re.sub(r"\s*-\s*$", "", s)
     s = re.sub(r"\s{2,}", " ", s).strip(" -–_")
     return s
@@ -217,7 +235,8 @@ def build(sz, db, prof):
     new_dir = S.join(UND, REASON_NEW)
     newp = S.Matcher(drop)                         # neue Namen (noch nicht bestätigt)
     for name, path in sorted(sz._children(db, pool, new_dir).items()):
-        newp.add(name, path)
+        if new_name_ok(name):                      # früher aus Allerweltswörtern/Dateinamen angelegte Ordner nicht weitertragen
+            newp.add(name, path)
 
     sites = S.Matcher(False)
     site_alias = {}
@@ -359,9 +378,15 @@ def build(sz, db, prof):
         multi = len(vids) > 1
 
         def rn(d, v):
-            if not title or not prof["rename_series"]:
+            if not prof["rename_series"]:
                 return None
-            ext = os.path.splitext(v["name"])[1]
+            stem, ext = os.path.splitext(v["name"])
+            if v["kind"] == "video":
+                rel = S.find_release(stem)
+                if rel and rel[2]:                       # Datei trägt selbst Datum und Titel – das ist der bessere Name
+                    return ser_name(rel[2], ext)
+            if not title:
+                return None
             if v["kind"] != "video" or multi:
                 return S.safe_name(clean_title(title) + " - " + os.path.splitext(v["name"])[0]) + ext
             return S.safe_name(clean_title(title)) + ext

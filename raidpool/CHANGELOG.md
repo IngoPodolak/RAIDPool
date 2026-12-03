@@ -4,6 +4,10 @@
 - Ein Filmordner zählt als Bilderordner, wenn er mehr als dreimal so viele Bilder wie Videos enthält (vorher nach
   Größe) – er kommt dann als Ganzes nach „Zu entscheiden/Unklar“ statt Datei für Datei aufgelöst zu werden.
 - Filmtitel dürfen aus Allerweltswörtern der eigenen Wortlisten bestehen; nur technische Kennungen zählen nicht.
+- Ordner unter „Zu entscheiden/Neue Darsteller“, die nur aus Allerweltswörtern, Nummern am Ende oder Kennungen ohne
+  Vokale bestehen, gelten nicht mehr als Name.
+- Serienfolgen: trägt die Datei selbst Datum und Titel, wird dieser Name verwendet; ein „com“/„net“ nach dem
+  Seitennamen fällt beim Umbenennen weg.
 
 ## 0.56.43 – Sammlung sortieren: Filme nur mit echtem Titel
 - Ein Film wird nur noch angelegt, wenn der Name als Titel taugt – nicht aus Nummern, Auflösungs-/Bitraten-Kennungen
