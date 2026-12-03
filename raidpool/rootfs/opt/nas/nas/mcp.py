@@ -530,6 +530,10 @@ class Mcp:
              {}, []),
             ("activity_log", "Letzte Ereignisse (Duplizierung, Fehler, Warnungen, Aufträge).",
              {"limit": {"type": "integer", "default": 40}}, []),
+            ("app_logs", "Diagnose-Protokoll des Players aus Browser, Windows- und Android-App (Start, Wiedergabe-Technik, "
+             "Puffern, Fehler, Hänger). Ohne source: Liste der vorhandenen Quellen.",
+             {"source": {"type": "string", "description": "browser, windows-app oder android-app"},
+              "lines": {"type": "integer", "default": 200}, "search": {"type": "string"}}, []),
         ]
         if act:
             T += [
@@ -966,6 +970,10 @@ class Mcp:
         return {"version": getattr(self.app, "version", ""), "pools": pools, "disks": disks,
                 "job": rep.get("job"), "queue": rep.get("queue"),
                 "content_search": {k: v for k, v in self.app.fulltext.status().items() if k in ("docs", "pending", "folders", "db_bytes")}}
+
+    def t_app_logs(self, a):
+        from .playerlog import diag_read
+        return diag_read(a.get("source"), a.get("lines") or 200, a.get("search"))
 
     def t_activity_log(self, a):
         n = max(1, min(int(a.get("limit") or 40), 200))

@@ -77,6 +77,8 @@ class VlcHost(private val act: BaseActivity) {
                 media.setHWDecoderEnabled(true, false)
                 val at = m.optDouble("at", 0.0)
                 if (at > 0.5) media.addOption(":start-time=${"%.1f".format(java.util.Locale.ROOT, at)}")
+                log("VLC öffnet (" + (if (local != null && local.exists()) "Datei auf dem Gerät" else "vom Server") + ")")
+                openAt = android.os.SystemClock.elapsedRealtime()
                 p.setMedia(media)
                 media.release()
                 tracksSent = false; buffering = true; paused = false
@@ -101,6 +103,9 @@ class VlcHost(private val act: BaseActivity) {
         mp?.updateVideoSurfaces()
     }
 
+    private var openAt = 0L
+    private fun log(msg: String) = send(JSONObject().put("ev", "log").put("msg", msg))
+
     private fun send(o: JSONObject) { web?.js("window.__rpVlc && __rpVlc($o)") }
 
     private fun status() {
@@ -120,12 +125,12 @@ class VlcHost(private val act: BaseActivity) {
 
     private fun onEvent(ev: MediaPlayer.Event) {
         when (ev.type) {
-            MediaPlayer.Event.Playing -> { buffering = false; paused = false; if (!tracksSent) { tracksSent = true; h.postDelayed({ tracks() }, 700) }; status() }
+            MediaPlayer.Event.Playing -> { if (openAt > 0) { log("VLC spielt nach ${android.os.SystemClock.elapsedRealtime() - openAt} ms"); openAt = 0 }; buffering = false; paused = false; if (!tracksSent) { tracksSent = true; h.postDelayed({ tracks() }, 700) }; status() }
             MediaPlayer.Event.Paused -> { paused = true; status() }
             MediaPlayer.Event.Buffering -> buffering = ev.buffering < 100f
             MediaPlayer.Event.ESAdded, MediaPlayer.Event.ESDeleted -> if (tracksSent) h.postDelayed({ tracks() }, 300)
             MediaPlayer.Event.EndReached -> { status(); send(JSONObject().put("ev", "end")) }
-            MediaPlayer.Event.EncounteredError -> send(JSONObject().put("ev", "error").put("msg", "VLC kann diese Datei nicht abspielen."))
+            MediaPlayer.Event.EncounteredError -> { log("VLC meldet Fehler beim Abspielen"); send(JSONObject().put("ev", "error").put("msg", "VLC kann diese Datei nicht abspielen.")) }
         }
     }
 

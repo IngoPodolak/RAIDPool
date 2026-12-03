@@ -101,7 +101,7 @@ namespace RAIDPoolApp
                 else Util.Shell(e.Uri);
             };
             cw.DocumentTitleChanged += (_, __) => { var t = cw.DocumentTitle; string app = IsFiles ? "Dateimanager" : "RAIDPool"; Text = string.IsNullOrEmpty(t) || t == "RAIDPool" ? app : t + " – " + app; };
-            cw.NavigationCompleted += async (_, __) => { await PushTheme(); await PushFrame(); };
+            cw.NavigationCompleted += async (_, __) => { await PushTheme(); await PushFrame(); vlcHost?.FlushLocal(); };
             // Vollbild aus dem Video (Taste unten im Player): ganzer Bildschirm wie bei Windows-Playern
             cw.ContainsFullScreenElementChanged += (_, __) => SetFullScreen(cw.ContainsFullScreenElement);
             if (Frameless)

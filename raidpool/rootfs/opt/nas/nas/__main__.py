@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import config, sensors
+from .playerlog import diag_add
 from .disks import DiskManager
 from .cache import CacheManager
 from .dupes import DupeFinder
@@ -28,7 +29,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.48"
+VERSION = "0.56.49"
 
 log = logging.getLogger("nas")
 
@@ -682,6 +683,8 @@ class App:
         raise KeyError(path)
 
     def api_post(self, path, body):
+        if path == "fm/diag":
+            return diag_add(body)
         if path == "disks/mount":
             self.disks.refresh()
             self.disks.mount(body["uuid"])

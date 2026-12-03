@@ -1,5 +1,8 @@
 # RAIDPool für Android
 
+## 0.5.1 – Diagnose
+- Der Player meldet Start, Puffern und Fehler ins Diagnose-Protokoll des eigenen Servers.
+
 ## 0.5.0 – Neue App-Kennung
 - Die App hat eine neue interne Kennung. Bitte die bisherige RAIDPool-App einmal deinstallieren, diese installieren und neu koppeln. Danach laufen Updates wie gewohnt.
 

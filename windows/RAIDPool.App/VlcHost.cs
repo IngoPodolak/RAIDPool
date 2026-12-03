@@ -1,8 +1,10 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Diagnostics;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using LibVLCSharp.Shared;
@@ -21,15 +23,93 @@ namespace RAIDPoolApp
         readonly WebView2 web;
         MediaPlayer mp;
         VideoView view;
-        readonly Timer tick = new Timer { Interval = 250 };
+        readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer { Interval = 250 };
         bool buffering, tracksSent;
         int gen;
+        // Alle VLC-Aufrufe laufen nacheinander auf einem eigenen Faden – Stop/Play können dauern und dürfen die
+        // Oberfläche nie blockieren (sonst hängt die ganze App, z. B. beim Zurückgehen)
+        readonly SemaphoreSlim queue = new SemaphoreSlim(1, 1);
+        static volatile string lastOp = "";
+        long openTick;
+        static readonly string DiagFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RAIDPool", "diag.log");
+        static readonly object diagLock = new object();
 
         public VlcHost(Form f, WebView2 w)
         {
             form = f; web = w;
             tick.Tick += (s, e) => Status();
-            f.FormClosing += (s, e) => { tick.Stop(); try { mp?.Stop(); } catch { } };
+            f.FormClosing += (s, e) => { tick.Stop(); var p = mp; if (p != null) Task.Run(() => { try { p.Stop(); } catch { } }); };
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Local("Absturz: " + e.ExceptionObject);
+            StartWatchdog();
+        }
+
+        /// <summary>Ereignis ins Diagnose-Protokoll (landet über die Weboberfläche auf dem Server).</summary>
+        void Log(string msg) => Ui(() => Send(new JsonObject { ["ev"] = "log", ["msg"] = msg }));
+
+        /// <summary>Nur lokal merken (wenn die Oberfläche gerade nicht kann) – wird beim nächsten Seitenaufbau nachgereicht.</summary>
+        static void Local(string msg)
+        {
+            try
+            {
+                lock (diagLock)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(DiagFile));
+                    File.AppendAllText(DiagFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " " + msg.Replace("\r", "").Replace("\n", " ⏎ ") + Environment.NewLine);
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>Gemerkte Einträge (Hänger, Abstürze) an die Weboberfläche geben.</summary>
+        public void FlushLocal()
+        {
+            string[] lines;
+            try { lock (diagLock) { if (!File.Exists(DiagFile)) return; lines = File.ReadAllLines(DiagFile); File.Delete(DiagFile); } }
+            catch { return; }
+            foreach (var l in lines.TakeLast(200)) Send(new JsonObject { ["ev"] = "log", ["msg"] = "früher: " + l });
+        }
+
+        /// <summary>Wächter: reagiert die Oberfläche mehr als 3 s nicht, wird das mit der letzten VLC-Aktion notiert.</summary>
+        void StartWatchdog()
+        {
+            long pong = Environment.TickCount64;
+            var t = new Thread(() =>
+            {
+                long hungSince = 0;
+                while (!form.IsDisposed)
+                {
+                    Thread.Sleep(1000);
+                    try { if (form.IsHandleCreated) form.BeginInvoke(new Action(() => pong = Environment.TickCount64)); } catch { }
+                    long now = Environment.TickCount64, late = now - Interlocked.Read(ref pong);
+                    if (late > 3000 && hungSince == 0) { hungSince = now - late; Local($"Oberfläche hängt (seit {late / 1000} s) – letzte VLC-Aktion: {lastOp}"); }
+                    else if (late < 1500 && hungSince != 0)
+                    {
+                        var d = (now - hungSince) / 1000.0; hungSince = 0;
+                        Local($"Oberfläche wieder frei nach {d:0.0} s – letzte VLC-Aktion: {lastOp}");
+                        Ui(FlushLocal);
+                    }
+                }
+            }) { IsBackground = true, Name = "RAIDPool-Wächter" };
+            t.Start();
+        }
+
+        /// <summary>VLC-Aufruf im Hintergrund, der Reihe nach; dauert er lange, wird das notiert.</summary>
+        void Bg(string what, Action a)
+        {
+            Task.Run(async () =>
+            {
+                await queue.WaitAsync();
+                var sw = Stopwatch.StartNew();
+                lastOp = what + " (läuft)";
+                try { a(); }
+                catch (Exception e) { Log($"VLC {what}: Fehler {e.Message}"); }
+                finally
+                {
+                    queue.Release();
+                    lastOp = what;
+                    if (sw.ElapsedMilliseconds > 400) Log($"VLC {what} dauerte {sw.ElapsedMilliseconds} ms");
+                }
+            });
         }
 
         void Send(JsonObject o)
@@ -55,13 +135,13 @@ namespace RAIDPoolApp
             {
                 case "open": _ = OpenSafe(m?["root"]?.ToString(), m?["path"]?.ToString(), D("at"), D("vol", 1), B("muted"), (float)D("rate", 1)); break;
                 case "rect": Place(I("x"), I("y"), I("w"), I("h")); break;
-                case "play": mp?.Play(); break;
-                case "pause": mp?.SetPause(true); break;
-                case "seek": if (mp != null && mp.IsSeekable) mp.Time = (long)(D("t") * 1000); break;
-                case "rate": mp?.SetRate((float)D("v", 1)); break;
-                case "vol": if (mp != null) { mp.Volume = (int)(D("v", 1) * 100); mp.Mute = B("muted"); } break;
-                case "audio": mp?.SetAudioTrack(I("id")); break;
-                case "sub": mp?.SetSpu(I("id")); break;
+                case "play": { var p = mp; if (p != null) Bg("play", () => p.Play()); break; }
+                case "pause": { var p = mp; if (p != null) Bg("pause", () => p.SetPause(true)); break; }
+                case "seek": { var p = mp; long t = (long)(D("t") * 1000); if (p != null) Bg("seek", () => { if (p.IsSeekable) p.Time = t; }); break; }
+                case "rate": { var p = mp; float v = (float)D("v", 1); if (p != null) Bg("rate", () => p.SetRate(v)); break; }
+                case "vol": { var p = mp; int v = (int)(D("v", 1) * 100); bool mu = B("muted"); if (p != null) Bg("vol", () => { p.Volume = v; p.Mute = mu; }); break; }
+                case "audio": { var p = mp; int id = I("id"); if (p != null) Bg("audio", () => p.SetAudioTrack(id)); break; }
+                case "sub": { var p = mp; int id = I("id"); if (p != null) Bg("sub", () => p.SetSpu(id)); break; }
                 case "stop": Stop(); break;
             }
         }
@@ -77,16 +157,16 @@ namespace RAIDPoolApp
 
         void Ensure()
         {
-            if (vlc == null) { InitCore(); vlc = new LibVLC("--http-reconnect", "--network-caching=1500", "--file-caching=600", "--audio-time-stretch", "--sub-autodetect-file"); }
+            if (vlc == null) { var sw = Stopwatch.StartNew(); InitCore(); vlc = new LibVLC("--http-reconnect", "--network-caching=1500", "--file-caching=600", "--audio-time-stretch", "--sub-autodetect-file"); Log($"VLC gestartet in {sw.ElapsedMilliseconds} ms ({vlc.Version})"); }
             if (mp == null)
             {
                 mp = new MediaPlayer(vlc) { EnableMouseInput = false, EnableKeyInput = false };
-                mp.Playing += (s, e) => Ui(() => { buffering = false; if (!tracksSent) { tracksSent = true; Task.Delay(700).ContinueWith(_ => Ui(Tracks)); } Status(); });
+                mp.Playing += (s, e) => Ui(() => { if (openTick > 0) { Log($"VLC spielt nach {Environment.TickCount64 - openTick} ms"); openTick = 0; } buffering = false; if (!tracksSent) { tracksSent = true; Task.Delay(700).ContinueWith(_ => Ui(Tracks)); } Status(); });
                 mp.Paused += (s, e) => Ui(Status);
                 mp.Buffering += (s, e) => { buffering = e.Cache < 100f; };
                 mp.ESAdded += (s, e) => { if (tracksSent) Task.Delay(300).ContinueWith(_ => Ui(Tracks)); };
                 mp.EndReached += (s, e) => Ui(() => { Status(); Send(new JsonObject { ["ev"] = "end" }); });
-                mp.EncounteredError += (s, e) => Ui(() => Send(new JsonObject { ["ev"] = "error", ["msg"] = "VLC kann diese Datei nicht abspielen." }));
+                mp.EncounteredError += (s, e) => Ui(() => { Log("VLC meldet Fehler beim Abspielen"); Send(new JsonObject { ["ev"] = "error", ["msg"] = "VLC kann diese Datei nicht abspielen." }); });
             }
             if (view == null)
             {
@@ -109,14 +189,23 @@ namespace RAIDPoolApp
         {
             Ensure();
             int my = ++gen;
+            openTick = Environment.TickCount64;
+            var sw = Stopwatch.StartNew();
             string src = await Source(root ?? "", path ?? "");
+            string kind = src.StartsWith("http") ? "über die App vom Server" : src.StartsWith(@"\\") ? "Freigabe" : "Datei auf dem PC";
+            Log($"VLC öffnet ({kind}, Quelle in {sw.ElapsedMilliseconds} ms gefunden)");
             if (my != gen || mp == null) return;
-            using var media = src.StartsWith("http") ? new Media(vlc, new Uri(src)) : new Media(vlc, src, FromType.FromPath);
-            if (at > 0.5) media.AddOption(":start-time=" + at.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
-            tracksSent = false; buffering = true;
-            mp.Play(media);
-            mp.SetRate(rate);
-            mp.Volume = (int)(vol * 100); mp.Mute = muted;
+            var p = mp; var lib = vlc;
+            Bg("öffnen", () =>
+            {
+                if (my != gen) return;
+                using var media = src.StartsWith("http") ? new Media(lib, new Uri(src)) : new Media(lib, src, FromType.FromPath);
+                if (at > 0.5) media.AddOption(":start-time=" + at.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+                tracksSent = false; buffering = true;
+                p.Play(media);
+                p.SetRate(rate);
+                p.Volume = (int)(vol * 100); p.Mute = muted;
+            });
             tick.Start();
         }
 
@@ -129,42 +218,51 @@ namespace RAIDPoolApp
             view.BringToFront();
         }
 
+        int statusBusy;
+
         void Status()
         {
-            if (mp == null || form.IsDisposed) return;
-            try { StatusInner(); } catch { }
-        }
-
-        void StatusInner()
-        {
-            var o = new JsonObject
+            var p = mp;
+            if (p == null || form.IsDisposed || Interlocked.Exchange(ref statusBusy, 1) == 1) return;
+            Task.Run(() =>   // Werte im Hintergrund lesen – VLC kann dabei kurz blockieren
             {
-                ["ev"] = "status", ["t"] = mp.Time / 1000.0, ["len"] = mp.Length / 1000.0, ["playing"] = mp.IsPlaying,
-                ["buffering"] = buffering, ["paused"] = mp.State == VLCState.Paused
-            };
-            try { uint w = 0, h = 0; if (mp.Size(0, ref w, ref h) && w > 0) { o["w"] = (int)w; o["h"] = (int)h; } } catch { }
-            Send(o);
+                try
+                {
+                    var o = new JsonObject
+                    {
+                        ["ev"] = "status", ["t"] = p.Time / 1000.0, ["len"] = p.Length / 1000.0, ["playing"] = p.IsPlaying,
+                        ["buffering"] = buffering, ["paused"] = p.State == VLCState.Paused
+                    };
+                    try { uint w = 0, h = 0; if (p.Size(0, ref w, ref h) && w > 0) { o["w"] = (int)w; o["h"] = (int)h; } } catch { }
+                    Ui(() => Send(o));
+                }
+                catch { }
+                finally { Interlocked.Exchange(ref statusBusy, 0); }
+            });
         }
 
         void Tracks()
         {
-            if (mp == null || form.IsDisposed) return;
-            try { TracksInner(); } catch { }
+            var p = mp;
+            if (p == null || form.IsDisposed) return;
+            Task.Run(() => { try { TracksInner(p); } catch { } });
         }
 
-        void TracksInner()
+        void TracksInner(MediaPlayer mp)
         {
             var a = new JsonArray(); foreach (var t in mp.AudioTrackDescription ?? Array.Empty<LibVLCSharp.Shared.Structures.TrackDescription>()) a.Add(new JsonObject { ["id"] = t.Id, ["name"] = t.Name ?? "" });
             var s = new JsonArray(); foreach (var t in mp.SpuDescription ?? Array.Empty<LibVLCSharp.Shared.Structures.TrackDescription>()) s.Add(new JsonObject { ["id"] = t.Id, ["name"] = t.Name ?? "" });
-            Send(new JsonObject { ["ev"] = "tracks", ["audio"] = a, ["sub"] = s, ["a"] = mp.AudioTrack, ["s"] = mp.Spu });
+            var o = new JsonObject { ["ev"] = "tracks", ["audio"] = a, ["sub"] = s, ["a"] = mp.AudioTrack, ["s"] = mp.Spu };
+            Ui(() => Send(o));
         }
 
         public void Stop()
         {
             gen++;
             tick.Stop();
-            try { mp?.Stop(); } catch { }
-            if (view != null) view.Visible = false;
+            openTick = 0;
+            if (view != null) view.Visible = false;   // sofort weg – das eigentliche Anhalten läuft im Hintergrund
+            var p = mp; if (p != null) Bg("stopp", () => p.Stop());
         }
 
         /// <summary>Quelle: Datei auf diesem PC, offline verfügbare Kopie, Freigabe (zu Hause) oder über die App vom Server.</summary>

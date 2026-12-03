@@ -6,7 +6,7 @@ plugins {
 }
 
 // Version der App – bei jeder Änderung erhöhen (GitHub-Release „android-v…“)
-val appVersion = "0.5.0"
+val appVersion = "0.5.1"
 val appCode = appVersion.split(".").let { it[0].toInt() * 10000 + it[1].toInt() * 100 + it[2].toInt() }
 
 android {

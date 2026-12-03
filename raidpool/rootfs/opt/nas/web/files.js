@@ -2074,6 +2074,8 @@
   window.fmSetImmersive = setImmersive;
   function toggleQ() { if (V.win) LS.set("vqWin", !LS.get("vqWin", false)); else LS.set("vqShow", !LS.get("vqShow", true)); applyQ(); }
   function stopMedia() {
+    const t0 = performance.now(), hadVideo = !!(V.vlc || $(".fm-viewer video", root()));
+    setTimeout(() => { const d = performance.now() - t0; if (hadVideo) diag("video schließen", d > 300 ? "Oberfläche blockiert " + Math.round(d) + " ms" : ""); }, 0);
     if (V._barClean) { try { V._barClean(); } catch (e) { /* egal */ } V._barClean = null; }
     vlcStop();
     if (V.cleanup) { try { V.cleanup(); } catch (e) { /* egal */ } V.cleanup = null; }
@@ -2084,7 +2086,8 @@
     const el = $(".fm-viewer", root()); const x = V.list[V.i]; if (!x) return closeViewer();
     const player = V.mode === "player";
     if (x.kind === "video" && !x.asImage && x.engine == null) {
-      if (VLCHOST()) { x.engine = "?"; pickEngine(x).then((e) => { x.engine = e; if (V.list[V.i] === x && !el.hidden) showItem(at); }); }
+      diagT0 = performance.now(); diag("video öffnen", { name: x.name, ort: x.root.split(":")[0] });
+      if (VLCHOST()) { x.engine = "?"; pickEngine(x).then((e) => { diag("technik", { technik: e, plan: x.plan && x.plan.mode }); x.engine = e; if (V.list[V.i] === x && !el.hidden) showItem(at); }); }
       else x.engine = "html";
     }
     const media = x.kind === "video" || x.kind === "audio";
@@ -2124,7 +2127,7 @@
     if (x.kind === "video" && !x.asImage && x.engine === "vlc") setupVlc(el, x, at);
     const m = $("video,audio", el);
     if (m) mediaPrefs(m, el);
-    if (m && x.kind === "video") { rpBar(el, x, m); m.addEventListener("playing", () => { const p2 = $(".rpp-poster", el); if (p2) p2.hidden = true; }); }
+    if (m && x.kind === "video") { diagMedia(m, x); diag(x.stream ? "browser: über den Server" : "browser: direkt"); rpBar(el, x, m); m.addEventListener("playing", () => { const p2 = $(".rpp-poster", el); if (p2) p2.hidden = true; }); }
     if (m && x.stream) setupStream(el, m, x, at || 0);
     else if (m) {
       if (x.kind === "video") m.addEventListener("loadedmetadata", () => {
@@ -2186,6 +2189,39 @@
     probe.onerror = () => { if (V.list[V.i] !== x) return; cantPlay(el, x); const s2 = msg && $(".fm-vfail .muted", el); if (s2) s2.textContent = msg; };
     probe.src = rawUrl(x.root, x.path);
   }
+  // ------------------------------------------------------------ Diagnose (Player)
+  // Ereignisse rund ums Abspielen gehen gesammelt an den eigenen Server (bleiben dort, „app_logs“ über die KI-Schnittstelle).
+  const DIAG_SRC = window.rpAndroid ? "android-app" : window.chrome && window.chrome.webview ? "windows-app" : "browser";
+  let diagBuf = [], diagT = null, diagT0 = 0;
+  function diag(ev, data) {
+    const now = new Date(), rel = diagT0 ? " +" + ((performance.now() - diagT0) / 1000).toFixed(2) + "s" : "";
+    let line = now.toTimeString().slice(0, 8) + "." + String(now.getMilliseconds()).padStart(3, "0") + rel + " " + ev;
+    if (data != null) { try { line += " " + (typeof data === "string" ? data : JSON.stringify(data)); } catch (e) { /* egal */ } }
+    diagBuf.push(line); if (diagBuf.length > 400) diagBuf.splice(0, diagBuf.length - 400);
+    if (!diagT) diagT = setTimeout(diagFlush, 4000);
+  }
+  function diagFlush() {
+    clearTimeout(diagT); diagT = null;
+    if (!diagBuf.length) return;
+    const lines = diagBuf.splice(0);
+    api("fm/diag", { src: DIAG_SRC, lines: [navigator.userAgent.slice(0, 160)].concat(lines) }).catch(() => {});
+  }
+  window.rpDiag = diag;
+  window.addEventListener("pagehide", diagFlush);
+  window.addEventListener("error", (e) => diag("js-fehler", (e.message || "") + " @" + String(e.filename || "").split("/").pop() + ":" + e.lineno));
+  window.addEventListener("unhandledrejection", (e) => diag("js-promise", String((e.reason && e.reason.message) || e.reason)));
+  // Video-Element: die wichtigsten Ereignisse mit Zeit seit dem Öffnen
+  function diagMedia(m, x) {
+    let waitAt = 0;
+    const on = (ev, f) => m.addEventListener(ev, f);
+    on("loadedmetadata", () => diag("metadaten", { w: m.videoWidth, h: m.videoHeight, dauer: Math.round(m.duration || 0) }));
+    on("playing", () => { diag("spielt", waitAt ? "nach Puffern " + ((performance.now() - waitAt) / 1000).toFixed(1) + "s" : ""); waitAt = 0; });
+    on("waiting", () => { waitAt = performance.now(); diag("puffert", { t: Math.round(m.currentTime) }); });
+    on("stalled", () => diag("stockt (keine Daten)", { t: Math.round(m.currentTime) }));
+    on("error", () => diag("fehler", { code: m.error && m.error.code, msg: m.error && m.error.message, name: x.name }));
+    on("ended", () => diag("ende"));
+  }
+
   // ------------------------------------------------------------ Einheitlicher Player
   // Die Bedienleiste ist auf allen Geräten gleich. Darunter spielt der Browser (Video-Element) – oder in den Apps VLC:
   // Android immer (alles offline, ohne Umwandeln), Windows je nach Einstellung „Video-Unterbau“.
@@ -2251,7 +2287,14 @@
       else if (o.ev === "click" || o.ev === "dblclick") this._ev("v" + o.ev);   // Windows: Klick ins VLC-Bild
     }
   }
-  window.__rpVlc = (o) => { try { if (V.vlc) V.vlc._native(typeof o === "string" ? JSON.parse(o) : o); } catch (e) { /* egal */ } };
+  window.__rpVlc = (o) => {
+    try {
+      o = typeof o === "string" ? JSON.parse(o) : o;
+      if (o.ev === "log") { diag("app: " + o.msg); return; }
+      if (o.ev === "error") diag("vlc-fehler", o.msg);
+      if (V.vlc) V.vlc._native(o);
+    } catch (e) { /* egal */ }
+  };
   const curMedia = (vw) => V.vlc || $(".fm-vstage video, .fm-vstage audio", vw || root()) || $(".fm-viewer video, .fm-viewer audio", root());
   // Welcher Unterbau? Windows „Automatisch“: Browser, solange er es (ggf. nur umverpackt) kann – VLC, wenn der Server
   // umrechnen müsste oder nicht erreichbar ist. „ffmpeg“: immer Browser/Server, nur ohne Server VLC.
@@ -2502,8 +2545,8 @@
     m._vol = Math.max(0, Math.min(1, +LS.get("vol", 1))); m._muted = !!LS.get("muted", false); m._rate = V.rate || 1;
     if (VLCHOST() === "android") hole(true);
     const wait = $(".fm-vwait", el), poster = $(".rpp-poster", el);
-    m.addEventListener("playing", () => { if (wait) wait.hidden = true; if (poster) poster.hidden = true; });
-    m.addEventListener("waiting", () => { if (wait) { wait.hidden = false; wait.textContent = "Wird gepuffert …"; } });
+    m.addEventListener("playing", () => { diag("vlc spielt"); if (wait) wait.hidden = true; if (poster) poster.hidden = true; });
+    m.addEventListener("waiting", () => { diag("vlc puffert", { t: Math.round(m.currentTime) }); if (wait) { wait.hidden = false; wait.textContent = "Wird gepuffert …"; } });
     m.addEventListener("volumechange", () => { LS.set("muted", m.muted); if (!m.muted && m.volume > 0) LS.set("vol", m.volume); });
     m.addEventListener("ended", () => { if (V.mode === "player" || V.slide || LS.get("vnext", false)) step(1, true); });
     m.addEventListener("error", () => {
@@ -2516,6 +2559,7 @@
     let alive = false; m.addEventListener("timeupdate", () => { alive = true; }, { once: true });
     setTimeout(() => {
       if (alive || V.vlc !== m || V.list[V.i] !== x) return;
+      diag("vlc meldet sich nicht – Rückfall auf Browser", x.name);
       x.engine = "html"; vlcStop(); toast("VLC startet nicht – Wiedergabe über den Browser"); showItem(at);
     }, 8000);
     vlcCmd("open", { root: x.root, path: x.path, name: x.name, at: at || 0, vol: m._vol, muted: m._muted, rate: m._rate });
@@ -2540,6 +2584,7 @@
   // Gerät meldet HEVC/VP9/AV1, kann es dann aber doch nicht: für diese Sitzung wieder sicher (H.264 vom Server)
   function dropCaps(x) {
     if (!vcaps()) return false;
+    diag("gerät kann es doch nicht – Server wandelt um", x.name);
     try { sessionStorage.setItem("rp-nocaps", "1"); } catch (e) { /* egal */ }
     CAPS = ""; x.plan = null; return true;
   }
@@ -2562,6 +2607,7 @@
     m.onended = () => { if (V.mode === "player" || V.slide || LS.get("vnext", false)) step(1, true); };
     const MS = window.ManagedMediaSource || window.MediaSource;
     const mime = x.plan.mime || 'video/mp4; codecs="avc1.640028,mp4a.40.2"';
+    diag("plan", { modus: x.plan.mode, video: x.plan.video, ton: x.plan.audio, caps: vcaps() });
     if (x.plan.mode === "remux" && x.plan.video !== "h264" && vcaps()) {
       if ((!MS || !MS.isTypeSupported(mime)) && dropCaps(x)) { setupStream(el, m, x, at); return; }
       // nur umverpacktes HEVC/VP9/AV1, das nach einiger Zeit kein Bild zeigt: doch vom Server umwandeln lassen

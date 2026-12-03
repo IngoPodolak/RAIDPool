@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.56.49 – Player-Diagnose, Windows-App hängt nicht mehr
+- **Diagnose-Protokoll des Players**: Browser, Windows- und Android-App melden Öffnen, gewählte Technik, Puffern,
+  Fehler und Hänger an den eigenen Server (bleibt dort, `/data/diag`). Abrufbar über die KI-Schnittstelle
+  (Werkzeug „app_logs“), damit Probleme ohne Rätselraten nachvollziehbar sind.
+- **Windows-App 0.11.47**: Alle VLC-Aufrufe (Öffnen, Anhalten, Spulen …) laufen im Hintergrund – Zurückgehen oder
+  Schließen des Players kann die App nicht mehr einfrieren. Ein Wächter notiert, falls die Oberfläche doch einmal hängt.
+- **Android-App 0.5.1**: meldet VLC-Start und Fehler ebenfalls ins Diagnose-Protokoll.
+
 ## 0.56.48 – Sammlung sortieren: gemeinsamer Ordner für Zusatznamen
 - Sind mehrere Namen als Zusatznamen eines Hauptnamens eingetragen, werden ihre Ordner beim Aufräumen in einen
   gemeinsamen Ordner mit dem Hauptnamen zusammengeführt – auch wenn es den noch nicht gibt.
