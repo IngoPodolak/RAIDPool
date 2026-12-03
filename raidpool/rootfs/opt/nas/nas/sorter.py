@@ -543,6 +543,7 @@ class Sorter:
         p["drop_digits"] = bool(p.get("drop_digits", True))
         p["folder_names"] = p.get("folder_names", True) is not False
         p["recheck"] = p.get("recheck", True) is not False          # nicht Erkanntes jedes Mal nochmal prüfen
+        p["remove_empty"] = bool(p.get("remove_empty", False))       # nach dem Verschieben leere Ordner entfernen
         p["flatten"] = p.get("flatten", True) is not False          # Aufräumen: Unterordner auflösen
         p["image_sets"] = p.get("image_sets", True) is not False    # reine Bildordner als Bilderserie behalten
         try:
@@ -1328,7 +1329,15 @@ class Sorter:
 
         # --- Vorschläge: ähnliche Ordnernamen (mögliche Aliase) und häufige Namensteile im Rest
         self._phase("Vorschläge sammeln")
-        return {"items": items, "sources": sources_all, "suggest": {"aliases": self._alias_suggestions(db, prof, known_names),
+        empty_roots = []
+        if prof.get("remove_empty"):
+            for x in sources_all + [join(target, t) for t in prof["tidy"]] + \
+                    [join(target, r[k]) for r in prof["rules"] if r["on"] and r["type"] in ("parts", "known")
+                     for k in ("folder", "new") if r.get(k)] + \
+                    [join(target, f) for r in prof["rules"] if r["on"] and r["type"] == "known" for f in r.get("folders") or []]:
+                if x and x != target and x not in empty_roots:
+                    empty_roots.append(x)
+        return {"items": items, "sources": sources_all, "empty_roots": empty_roots, "suggest": {"aliases": self._alias_suggestions(db, prof, known_names),
                                              "tokens": self._token_suggestions(unmatched, prof)}}
 
     def _alias_suggestions(self, db, prof, known_names):
@@ -1404,7 +1413,7 @@ class Sorter:
         if not p:
             return None
         return {k: p.get(k) for k in ("id", "profile", "profile_name", "pool", "created", "took", "index_time",
-                                      "summary", "suggest", "mode", "sources")} | {"skipped": sum(1 for i in p["items"] if i["skip"])}
+                                      "summary", "suggest", "mode", "sources", "empty_roots")} | {"skipped": sum(1 for i in p["items"] if i["skip"])}
 
     def items(self, plan_id, offset=0, limit=100, q="", rule="", only=""):
         p = self.plan
@@ -1468,12 +1477,13 @@ class Sorter:
             raise ValueError("Es läuft schon ein Sortier-Auftrag")
         root = self._root(p["pool"])
         todo = [i for i in p["items"] if not i["skip"]]
-        if not todo:
+        if not todo and not p.get("empty_roots"):
             raise ValueError("Nichts zu verschieben")
         rid = time.strftime("%Y%m%d-%H%M%S") + "-" + uuidlib.uuid4().hex[:4]
         self.job = {"id": rid, "running": True, "cancel": False, "profile": p["profile_name"], "pool": p["pool"],
                     "total": len(todo), "done": 0, "files": 0, "errors": [], "started": time.time(),
-                    "finished": None, "current": None, "state": "läuft", "ignore": p.get("ignore") or []}
+                    "finished": None, "current": None, "state": "läuft", "ignore": p.get("ignore") or [],
+                    "empty_roots": p.get("empty_roots") or [], "removed_dirs": 0}
         self.plan = None     # Vorschau ist mit dem Start verbraucht
         threading.Thread(target=self._run, args=(root, todo, rid), daemon=True, name="sorter").start()
         return {"ok": True, "run": rid}
@@ -1575,9 +1585,15 @@ class Sorter:
             # Ordner, in denen nur noch Dateien wie Thumbs.db liegen, gelten als leer: diese Dateien kommen in den
             # Papierkorb des Pools (.nas-recycle/Sortieren/<Lauf>/…) – Rückgängig holt sie zurück
             junk = j.get("ignore") or []
-            for rel in sorted({it["cleanup"] for it in todo if it.get("cleanup")}, key=len, reverse=True):
+            keep = set(j.get("empty_roots") or [])        # „leere Ordner entfernen“: darin aufräumen, die Wurzel bleibt
+            if keep and not j["cancel"]:
+                j["current"] = "Leere Ordner entfernen"
+            roots = {it["cleanup"] for it in todo if it.get("cleanup")} | (keep if not j["cancel"] else set())
+            for rel in sorted(roots, key=len, reverse=True):
                 top = os.path.join(root, rel)
                 for dp, _dirs, _files in sorted(os.walk(top, topdown=False), key=lambda x: -len(x[0])) if os.path.isdir(top) else []:
+                    if (rel in keep and dp == top) or "/.nas-" in dp.replace(os.sep, "/"):
+                        continue
                     try:
                         names = os.listdir(dp)
                         if names and junk and all(os.path.isfile(os.path.join(dp, n)) and
@@ -1591,6 +1607,7 @@ class Sorter:
                         if not names:
                             os.rmdir(dp)
                             journal.append(["rmdir", dp])
+                            j["removed_dirs"] = j.get("removed_dirs", 0) + 1
                     except OSError:
                         pass
             j["state"] = "abgebrochen" if j["cancel"] else ("fertig mit Fehlern" if j["errors"] else "fertig")
@@ -1598,7 +1615,8 @@ class Sorter:
             log.exception("Sortieren")
             j["errors"].append(str(err))
             j["state"] = "fehler"
-        meta.update(finished=time.time(), state=j["state"], errors=j["errors"][:200], files=j["files"])
+        meta.update(finished=time.time(), state=j["state"], errors=j["errors"][:200], files=j["files"],
+                    removed_dirs=j.get("removed_dirs", 0))
         try:
             self._save_journal(rid, meta, journal)
         except OSError as e:

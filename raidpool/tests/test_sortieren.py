@@ -527,6 +527,33 @@ s.save_profile(dict(pa, recheck=False))
 s.preview(pa["id"])
 check(not any(k2.startswith(U) for k2 in (i["src"] for i in s.plan["items"])), "abgeschaltet: nur die Quelle")
 
+print("Leere Ordner entfernen")
+NE = f"{B}/NeuE"
+mk(f"{NE}/CarlaTest Abend.jpg")
+mkdir(f"{NE}/leer/tiefer leer")
+mk(f"{NE}/nur muell/Thumbs.db")
+mk(f"{NE}/bleibt/unklar.mp4")
+reindex()
+pe = s.save_profile({"name": "Leer", "pool": "p1", "source": NE, "target": B, "fallback": "", "recheck": False,
+                     "remove_empty": True, "rules": [{"type": "known", "folders": ["Personen"]}]})
+meta = s.preview(pe["id"])
+check(NE in meta["empty_roots"] and f"{B}/Personen" in meta["empty_roots"], "Vorschau nennt die Ordner")
+s.apply(meta["id"])
+while s.job["running"]:
+    time.sleep(0.05)
+check(s.job["state"] == "fertig", "Lauf fertig: " + s.job["state"] + " " + "; ".join(s.job["errors"]))
+check(not os.path.exists(os.path.join(POOL, NE, "leer")) and not os.path.exists(os.path.join(POOL, NE, "nur muell")),
+      "leere Ordner (auch vorher schon leer, auch nur mit Thumbs.db) entfernt")
+check(os.path.isdir(os.path.join(POOL, NE)) and os.path.isfile(os.path.join(POOL, NE, "bleibt/unklar.mp4")), "Quelle selbst und Ordner mit Inhalt bleiben")
+check(s.job["removed_dirs"] >= 3, f"Anzahl gemeldet: {s.job['removed_dirs']}")
+s.undo(next(r for r in s.runs() if not r["undone"])["id"])
+while s.job["running"]:
+    time.sleep(0.05)
+check(os.path.isdir(os.path.join(POOL, NE, "leer/tiefer leer")) and os.path.isfile(os.path.join(POOL, NE, "nur muell/Thumbs.db")),
+      "Rückgängig stellt leere Ordner und Thumbs.db wieder her")
+s.save_profile(dict(pe, remove_empty=False))
+check(s.preview(pe["id"])["empty_roots"] == [], "abgeschaltet: nichts")
+
 print("Eigene Listen speichern")
 old = S.read_lists()
 r = S.save_lists({"release_marks": "marke\nkennung", "sites": ["Seite-A", "SeiteB|sb", "SeiteC|sc"]})

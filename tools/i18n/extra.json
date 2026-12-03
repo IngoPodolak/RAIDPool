@@ -1312,5 +1312,9 @@
  "Nicht Erkanntes bei jeder Vorschau nochmal prüfen": "Recheck unrecognised items with every preview",
  "Nicht Erkanntes nochmal prüfen: „{}“": "Rechecking unrecognised: “{}”",
  "Nur den Rest-Ordner und „Zu entscheiden“ der Serien mit den aktuellen Regeln und Listen nochmal durchgehen": "Go through only the rest folder and the series' “Zu entscheiden” again with the current rules and lists",
- "Rest-Ordner und „Zu entscheiden“ der Serien werden bei jeder Vorschau mit den aktuellen Regeln und Listen nochmal geprüft; was dann passt, wird mit einsortiert, der Rest bleibt liegen": "The rest folder and the series' “Zu entscheiden” are rechecked with every preview using the current rules and lists; what fits is sorted in, the rest stays"
+ "Rest-Ordner und „Zu entscheiden“ der Serien werden bei jeder Vorschau mit den aktuellen Regeln und Listen nochmal geprüft; was dann passt, wird mit einsortiert, der Rest bleibt liegen": "The rest folder and the series' “Zu entscheiden” are rechecked with every preview using the current rules and lists; what fits is sorted in, the rest stays",
+ "Leere Ordner entfernen": "Remove empty folders",
+ "{} leere Ordner entfernt": "{} empty folders removed",
+ "Danach werden leere Ordner entfernt in: {}": "Afterwards empty folders are removed in: {}",
+ "Nach dem Verschieben werden in Quelle, „Zu entscheiden“, Serien- und Aufräum-Ordnern alle leeren Unterordner entfernt – auch solche, die schon vorher leer waren. Bleiben nur Dateien wie Thumbs.db übrig, kommen sie in den Papierkorb des Pools. Rückgängig stellt alles wieder her.": "After moving, all empty subfolders in the source, “Zu entscheiden”, series and tidy folders are removed – including ones that were already empty. If only files like Thumbs.db remain, they go to the pool's recycle bin. Undo restores everything."
 }

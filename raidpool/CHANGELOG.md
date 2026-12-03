@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.56.39 – Sortieren: leere Ordner entfernen
+- Neue Profil-Option **„Leere Ordner entfernen“**: Nach dem Verschieben werden in Quelle, „Zu entscheiden“, Serien-,
+  Namens- und Aufräum-Ordnern alle leeren Unterordner entfernt – auch solche, die schon vorher leer waren. Die Ordner
+  selbst bleiben. Liegen nur noch Dateien wie `Thumbs.db` darin, kommen sie in den Papierkorb des Pools. Die Vorschau
+  nennt die betroffenen Ordner, der Lauf meldet die Anzahl; Rückgängig stellt alles wieder her.
+
 ## 0.56.38 – Sortieren: bekannte Seiten direkt als Serie
 - Folgen von Seiten aus der Liste „Seiten/Studios“ kommen direkt in den Serienordner (z. B. `Serien/SeiteA`) statt
   unter „Zu entscheiden“; unbekannte Serien landen weiter dort.

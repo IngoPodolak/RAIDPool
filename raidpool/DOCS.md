@@ -183,6 +183,8 @@ The **Sorting** tab tidies folders by rules – as a preview first; nothing is m
 - **Move:** within the pool, never overwrites, low priority, every run logged and undoable.
 - **Recheck unrecognised:** the rest folder and the series' "Zu entscheiden" are rechecked with every preview
   (optional); the button "Recheck unrecognised" checks only these folders.
+- **Remove empty folders** (per profile): after moving, remove all empty subfolders in the source, "Zu entscheiden",
+  series, name and tidy folders; undo restores them.
 - **Own word lists:** release markers, sites/studios ("Name|abbr"), common and filler words – edit, import and export
   them in the tab; they are stored only on the server.
 - **Export / import:** save a profile as a JSON file (backup or for another RAIDPool) and load it again –

@@ -293,6 +293,8 @@ Reiter **Sortieren** räumt Ordner nach Regeln auf – zuerst als Vorschau, vers
   „Letzte Läufe“ rückgängig machen – auch nach einem Neustart.
 - **Nicht Erkanntes nochmal prüfen:** Rest-Ordner und „Zu entscheiden“ der Serien werden bei jeder Vorschau mit
   geprüft (abschaltbar); der Knopf „Nicht Erkannte nochmal prüfen“ prüft nur diese Ordner.
+- **Leere Ordner entfernen** (je Profil): nach dem Verschieben alle leeren Unterordner in Quelle, „Zu entscheiden“,
+  Serien-, Namens- und Aufräum-Ordnern entfernen; Rückgängig stellt sie wieder her.
 - **Eigene Wortlisten:** Kennwörter für Releases, Seiten/Studios (mit Kürzeln „Name|kurz“), Allerwelts- und Füllwörter –
   im Reiter bearbeiten, importieren und exportieren; sie liegen nur auf dem Server.
 - **Exportieren / Importieren:** Profil als JSON-Datei sichern (oder für einen anderen RAIDPool) und wieder

@@ -125,6 +125,7 @@ function szEditor() {
     <div class="field"><label>Was keine Regel trifft, kommt nach … <span class="muted small">(leer = liegen lassen · {name} = eigener Ordner je Eintrag)</span></label>
       <input type="text" value="${esc(d.fallback)}" placeholder="liegen lassen" onchange="szSet('fallback',this.value)"></div>
     <label class="row small" style="margin-top:6px" title="Rest-Ordner und „Zu entscheiden“ der Serien werden bei jeder Vorschau mit den aktuellen Regeln und Listen nochmal geprüft; was dann passt, wird mit einsortiert, der Rest bleibt liegen"><input type="checkbox" ${d.recheck !== false ? "checked" : ""} onchange="szSet('recheck',this.checked)"> Nicht Erkanntes bei jeder Vorschau nochmal prüfen</label>
+    <label class="row small" style="margin-top:4px" title="Nach dem Verschieben werden in Quelle, „Zu entscheiden“, Serien- und Aufräum-Ordnern alle leeren Unterordner entfernt – auch solche, die schon vorher leer waren. Bleiben nur Dateien wie Thumbs.db übrig, kommen sie in den Papierkorb des Pools. Rückgängig stellt alles wieder her."><input type="checkbox" ${d.remove_empty ? "checked" : ""} onchange="szSet('remove_empty',this.checked)"> Leere Ordner entfernen</label>
 
     <details style="margin-top:12px"><summary class="small" style="cursor:pointer"><b>Aufräumen, Zusatznamen und weitere Einstellungen</b></summary>
       <div class="field"><label>Aufräumen in … <span class="muted small">(in jedem Unterordner lose Dateien und Unterordner in die Typ-Ordner legen, Zusatznamen-Ordner zusammenführen)</span></label>
@@ -362,6 +363,7 @@ function szPlanCard() {
     <div class="row spread" style="flex-wrap:wrap"><h3 style="margin:0">${p.mode === "recheck" ? "Nicht Erkannte nochmal geprüft" : "Vorschau"} „${esc(p.profile_name)}“</h3>
       <span class="small muted">erstellt ${fmtTime(p.created)} in ${p.took} s · Index-Stand ${fmtTime(p.index_time)}</span></div>
     ${old ? '<div class="banner warn">Diese Vorschau gehört zu einem anderen Profil.</div>' : ""}
+    ${(p.empty_roots || []).length ? `<div class="small muted" style="margin:6px 0">Danach werden leere Ordner entfernt in: ${p.empty_roots.map((x) => `<span class="mono">${esc(x)}</span>`).join(", ")}</div>` : ""}
     <div class="stats">
       <div class="stat"><b>${fmtNum(s.units)}</b><span>Einträge verschieben</span></div>
       <div class="stat"><b>${fmtNum(s.files)}</b><span>Dateien darin</span></div>
@@ -456,7 +458,8 @@ window.szExport = async () => {
 window.szApply = () => {
   if (szPreviewBusy()) return toast("Bitte warten, bis die Vorschau fertig ist");
   const p = sz.plan; const n = p.summary.units - p.skipped;
-  if (!confirm(`${fmtNum(n)} Einträge jetzt verschieben?\n\nDie Dateien bleiben im selben Pool, es wird nichts gelöscht. Der Lauf lässt sich danach unter „Letzte Läufe“ rückgängig machen.`)) return;
+  const em = (p.empty_roots || []).length ? "\nDanach werden leere Ordner entfernt." : "";
+  if (!confirm(`${fmtNum(n)} Einträge jetzt verschieben?${em}\n\nDie Dateien bleiben im selben Pool, es wird nichts gelöscht. Der Lauf lässt sich danach unter „Letzte Läufe“ rückgängig machen.`)) return;
   act(async () => { await api("sorter/apply", { plan: p.id }); sz.plan = null; sz.items = null; }, "Verschieben gestartet");
 };
 
@@ -524,7 +527,7 @@ function szJobCard(st) {
     <div class="row spread"><div class="phase">${j.running ? '<div class="spinner"></div>' : ""}<b>${esc(j.undo ? "Rückgängig" : "Sortieren")} „${esc(j.profile || "")}“ – ${esc(j.state)}</b></div>
       ${j.running ? `<button class="btn danger" onclick="act(()=>api('sorter/cancel',{}),'Wird abgebrochen …')">Abbrechen</button>` : `<span class="small muted">${fmtTime(j.finished)}</span>`}</div>
     <div class="progress big"><div style="width:${pct}%"></div></div>
-    <div class="small muted" style="margin-top:6px">${fmtNum(j.done)} / ${fmtNum(j.total)} Einträge${j.files ? ` · ${fmtNum(j.files)} Dateien` : ""}${j.current ? ` · <span class="mono">${esc(j.current)}</span>` : ""}</div>
+    <div class="small muted" style="margin-top:6px">${fmtNum(j.done)} / ${fmtNum(j.total)} Einträge${j.files ? ` · ${fmtNum(j.files)} Dateien` : ""}${j.removed_dirs ? ` · ${fmtNum(j.removed_dirs)} leere Ordner entfernt` : ""}${j.current ? ` · <span class="mono">${esc(j.current)}</span>` : ""}</div>
     ${j.error_count ? `<details style="margin-top:6px"><summary class="small" style="cursor:pointer;color:var(--bad)">${fmtNum(j.error_count)} nicht verschoben</summary>
       <ul class="warnings">${j.errors.map((e) => `<li class="mono">${esc(e)}</li>`).join("")}</ul></details>` : ""}
   </div>`;
