@@ -28,7 +28,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.34"
+VERSION = "0.56.35"
 
 log = logging.getLogger("nas")
 
@@ -651,6 +651,9 @@ class App:
                                      g("rule", ""), g("only", ""))
         if path == "sorter/export":
             return self.sorter.export_csv(g("plan"))
+        if path == "sorter/lists":
+            from .sorter import read_lists  # noqa: PLC0415
+            return read_lists()
         if path == "sorter/profile_export":
             return self.sorter.export_profile(g("id"))
         if path == "dupes/status":
@@ -1040,6 +1043,9 @@ class App:
                 return self.sorter.save_profile(body)
             if a == "profile_delete":
                 return self.sorter.delete_profile(body["id"])
+            if a == "lists":
+                from .sorter import save_lists  # noqa: PLC0415
+                return save_lists(body.get("data") if "data" in body else body)
             if a == "profile_import":
                 return self.sorter.import_profile(body.get("data"), body.get("pool") or None,
                                                   body.get("fallback_pool") or None, body.get("replace") or None)

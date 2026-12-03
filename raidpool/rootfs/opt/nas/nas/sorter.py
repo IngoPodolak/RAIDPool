@@ -51,7 +51,9 @@ PART_RE = [
     re.compile(r"\b(?:part|pt|teil|vol|volume|episode|ep|folge|scene|szene|sc|cd|disc|disk)\s*\.?\s*(\d{1,3})\b", re.I),
     re.compile(r"\b(?:part|pt|teil|vol|volume|episode|folge|scene|szene)\s+(one|two|three|four|five|six|eins|zwei|drei|vier|fünf|sechs)\b", re.I),
     re.compile(r"\be(\d{1,3})\b", re.I),
+    re.compile(r"\s#\s?(\d{1,3})\b"),
 ]
+PAREN_RE = re.compile(r"^(.*?\S)\s*\((\d{1,2})\)$")
 WORDNUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
            "eins": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6}
 
@@ -312,18 +314,24 @@ def find_release(name):
     raw = re.sub(r"-[A-Za-z0-9]{2,15}$", "", raw)           # Release-Gruppe am Ende
     words = [w for w in re.split(r"[._\s]+", raw) if w]
     low = [w.casefold() for w in words]
-    dated = (len(words) > 4 and all(re.fullmatch(r"\d{2}", w) for w in words[1:4]) and not words[0].isdigit()
-             and re.search(r"[A-Za-z]", words[0]) and 1 <= int(words[2]) <= 12 and 1 <= int(words[3]) <= 31)
+    dated = 0
+    for i in range(1, 4):                                    # Seitenname aus 1–3 Wörtern, dann JJ.MM.TT
+        d3 = words[i:i + 3]
+        if len(words) > i + 3 and len(d3) == 3 and all(re.fullmatch(r"\d{2}", w) for w in d3) \
+                and all(re.search(r"[A-Za-z]", w) for w in words[:i]) and 1 <= int(d3[1]) <= 12 and 1 <= int(d3[2]) <= 31:
+            dated = i
+            break
     if not dated and (not REL_MARK.intersection(low) or not any(w in REL_TECH for w in low)):
         return None
     # Seite mit Datum: Seite.JJ.MM.TT.Darsteller.Titel … (auch ohne Kennwort: „sa.14.03.27.max.muster.titel“)
     if dated:
+        i = dated
         rest = []
-        for w in words[4:]:
-            if w.casefold() in REL_STOP:
+        for w in words[i + 3:]:
+            if w.casefold() in REL_STOP or w.casefold() in REL_MARK:
                 break
             rest.append(w)
-        return words[0], None, f"20{words[1]}-{words[2]}-{words[3]}" + (" " + " ".join(rest) if rest else "")
+        return " ".join(words[:i]), None, f"20{words[i]}-{words[i + 1]}-{words[i + 2]}" + (" " + " ".join(rest) if rest else "")
     title, n = [], None
     for w in words:
         lw = w.casefold()
@@ -412,9 +420,18 @@ _LIST_TARGETS = (("stop", STOP), ("generic", GENERIC), ("common", COMMON), ("rel
                  ("release_marks", REL_MARK))
 
 
+_BUILTIN = {key: set(target) for key, target in _LIST_TARGETS}
+LIST_KEYS = [k for k, _ in _LIST_TARGETS] + ["sites"]
+
+
 def load_lists(path=None):
-    """Eigene Listen vom Server einlesen und zu den eingebauten hinzunehmen."""
+    """Eigene Listen vom Server einlesen und zu den eingebauten hinzunehmen (vorher zurücksetzen, damit
+    entfernte Wörter auch wirklich wegfallen)."""
     path = path or LISTS_FILE
+    for key, target in _LIST_TARGETS:
+        target.clear()
+        target |= _BUILTIN[key]
+    DEFAULT_SITES[:] = []
     try:
         with open(path, encoding="utf-8") as fh:
             d = json.load(fh)
@@ -440,6 +457,47 @@ def _seed_lists(path):
     except OSError:
         pass
     return d
+
+
+def read_lists(path=None):
+    path = path or LISTS_FILE
+    try:
+        with open(path, encoding="utf-8") as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        d = {}
+    return {k: [str(x) for x in (d.get(k) or []) if str(x).strip()] for k in LIST_KEYS}
+
+
+def save_lists(data, path=None):
+    """Eigene Listen speichern (nur auf dem Server) und sofort übernehmen."""
+    path = path or LISTS_FILE
+    if isinstance(data, (str, bytes)):
+        try:
+            data = json.loads(data)
+        except ValueError as e:
+            raise ValueError("Keine gültige Listen-Datei (kein JSON)") from e
+    if not isinstance(data, dict) or not any(k in data for k in LIST_KEYS):
+        raise ValueError("Keine Listen gefunden – erwartet: " + ", ".join(LIST_KEYS))
+    out = {}
+    for k in LIST_KEYS:
+        v = data.get(k) or []
+        if isinstance(v, str):
+            v = re.split(r"[\n,]+", v)
+        seen, lst = set(), []
+        for x in v:
+            x = str(x).strip()
+            if x and x.casefold() not in seen:
+                seen.add(x.casefold())
+                lst.append(x)
+        out[k] = lst
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+    load_lists(path)
+    return out
 
 
 class Sorter:
@@ -754,6 +812,22 @@ class Sorter:
         def typ(kind):
             return types.get(kind) or ""
 
+        paren_count = {}
+
+        def paren_key(nm):
+            m = PAREN_RE.match(_clean(nm))
+            return (compact(m.group(1), drop), m.group(1).strip(), int(m.group(2))) if m else None
+
+        def paren_part(nm):
+            k = paren_key(nm)
+            if k and paren_count.get(k[0], 0) >= 2 and len(k[0]) >= 3:
+                return k[1], k[2]
+            return None
+
+        def in_source(path):
+            """Ordner, die selbst sortiert werden, zählen nicht als bekannte Namen oder Serien."""
+            return bool(source) and is_under(path, source) and path != source
+
         # Ordner, die von Regeln/Aufräumen benutzt werden, sind keine zu sortierenden Einträge
         protected = set()
         for r in prof["rules"]:
@@ -775,7 +849,7 @@ class Sorter:
             mains = {}
             for f in r["folders"]:
                 for name, path in sorted(self._children(db, pool, join(target, f)).items()):
-                    if name.casefold() in skip_names:
+                    if name.casefold() in skip_names or in_source(path):
                         continue
                     m.add(name, path)
                     mains[name.casefold()] = path
@@ -847,7 +921,7 @@ class Sorter:
                 m = known[r["id"]]
                 base = join(target, r["new"])
                 for name, path in sorted(self._children(db, pool, base).items()):     # früher schon angelegte neue Namen
-                    if name.casefold() not in skip_names:
+                    if name.casefold() not in skip_names and not in_source(path):
                         m.add(name, path)
                 for key, n in sorted(counts.items(), key=lambda kv: -kv[1]):
                     if n < r["new_min"] or not key:
@@ -866,7 +940,8 @@ class Sorter:
                 ex = {}
                 for base in {join(target, r["folder"]), join(target, r["new"] or r["folder"])}:
                     for name, path in self._children(db, pool, base).items():
-                        ex.setdefault(compact(name, drop), path)
+                        if not in_source(path):
+                            ex.setdefault(compact(name, drop), path)
                 series_existing[r["id"]] = ex
         series_new = {}
         sites = {}
@@ -875,10 +950,10 @@ class Sorter:
             if r["type"] == "parts" and r["on"]:
                 m = Matcher(False)
                 for name, path in sorted(self._children(db, pool, join(target, r["folder"])).items()):
-                    if name.casefold() not in skip_names:
+                    if name.casefold() not in skip_names and not in_source(path):
                         m.add(name, path)                   # vorhandene Serienordner
                 for name, path in sorted(self._children(db, pool, join(target, r["new"] or r["folder"])).items()):
-                    if name.casefold() not in skip_names:
+                    if name.casefold() not in skip_names and not in_source(path):
                         m.add(name, path)
                 alias = {}
                 for entry in r["sites"]:
@@ -921,6 +996,8 @@ class Sorter:
                             mains.append(h[2])
                     if not mains:
                         continue
+                    sure = [x for x in mains if x not in new_paths]
+                    mains = sure or mains[:1]          # neu erkannte Namen ergeben nie „mehrere“
                     if len(mains) > 1:
                         if r["multi"]:
                             return join(target, r["multi"].replace("{name}", safe_name(_clean(nm)))), r["id"], \
@@ -934,7 +1011,7 @@ class Sorter:
                 if r["type"] == "parts":
                     rel = find_release(nm) if r["releases"] else None
                     site = None
-                    fp = None if rel else find_part(nm)
+                    fp = None if rel else (find_part(nm) or paren_part(nm))
                     if not rel and not fp:
                         for h in sites[r["id"]].find(nm):
                             # nur vorne im Namen (führende Nummern/Klammern egal)
@@ -973,6 +1050,8 @@ class Sorter:
                         r["sub"].replace("{n}", f"{(n or 1):02d}").replace("{name}", safe_name(base))
                     if rel:                       # Release-Ordner: Inhalt direkt in die Folge(n)
                         FLAT[id(u)] = None if ftitle else (sp, r["sub"], base, n)
+                    elif u["dir"]:
+                        FLAT[id(u)] = None        # Ordner einer Folge: Inhalt direkt in den Folgen-Ordner
                     return join(sp, sub), r["id"], note
                 if r["type"] == "match":
                     k = r["kind"]
@@ -1115,6 +1194,10 @@ class Sorter:
         unmatched = []
         if prof.get("source_on", True) is not False:
             top = units_of(source)
+            for u in top:                    # „Titel (1)“ und „Titel (2)“ nebeneinander = Teile
+                k = paren_key(stem(u["name"], u["dir"]))
+                if k:
+                    paren_count[k[0]] = paren_count.get(k[0], 0) + 1
             self._phase("Einträge zuordnen", 0, len(top))
             for k, u in enumerate(top):
                 self._phase(done=k)

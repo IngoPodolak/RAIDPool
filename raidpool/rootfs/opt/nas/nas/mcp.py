@@ -31,6 +31,7 @@ from .fulltext import ext_of, extract
 log = logging.getLogger("nas")
 
 WRITE_TOOLS = {"create_share_link", "start_task", "set_duplication", "set_content_search", "sorter_save_profile",
+               "sorter_set_lists",
                "sorter_import_profile", "sorter_preview", "sorter_adjust", "sorter_apply", "sorter_cancel", "sorter_undo"}
 DEFAULTS = {"enabled": False, "port": 5010, "actions": False, "token": "", "public_url": "", "app": True, "app_on": False}
 PAIR_TTL = 600
@@ -562,6 +563,8 @@ class Mcp:
               "only": {"type": "string", "description": "'notes' = nur mit Hinweis, 'skip' = nur abgewählte"}}, ["plan"]),
             ("sorter_export_profile", "Sortier-Profil als übertragbare JSON-Daten (für sorter_import_profile oder eine Datei).",
              {"profile": prof}, ["profile"]),
+            ("sorter_lists", "Eigene Wortlisten des Sortierens (nur auf diesem Server): release_marks, release_words, sites, "
+             "generic, common, stop.", {}, []),
         ]
         if act:
             T += [
@@ -581,6 +584,9 @@ class Mcp:
                  "dest:'Ziel rel., {name} {typ} {1}'}; jede Regel optional on:false.",
                  {"profile": {"type": "string", "description": "vorhandenes Profil (ID oder Name) – leer = neu"},
                   "changes": {"type": "object", "description": "zu setzende Felder (siehe Beschreibung)"}}, ["changes"]),
+                ("sorter_set_lists", "Eigene Wortlisten speichern (ersetzt sie vollständig; vorher sorter_lists lesen und ergänzen). "
+                 "Schlüssel: release_marks, release_words, sites ('Name|Kürzel'), generic, common, stop – je eine Liste.",
+                 {"lists": {"type": "object"}}, ["lists"]),
                 ("sorter_import_profile", "Sortier-Profil aus Export-Daten übernehmen (als neues Profil oder ein vorhandenes ersetzen).",
                  {"data": {"type": ["object", "string"], "description": "Inhalt der Export-Datei"},
                   "pool": {"type": "string", "description": "Pool erzwingen (Name oder ID); sonst Pool aus den Daten"},
@@ -619,6 +625,14 @@ class Mcp:
                            "target": self._sz_show(p)["target"], "rules": len(p.get("rules") or [])} for p in st["profiles"]]
         st.pop("defaults", None)
         return st
+
+    def t_sorter_lists(self, a):
+        from .sorter import read_lists  # noqa: PLC0415
+        return read_lists()
+
+    def t_sorter_set_lists(self, a):
+        from .sorter import save_lists  # noqa: PLC0415
+        return save_lists(a.get("lists") or {})
 
     def t_sorter_profile(self, a):
         return self._sz_show(self.app.sorter.find_profile(a.get("profile")))

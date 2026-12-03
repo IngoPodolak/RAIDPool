@@ -89,7 +89,8 @@ window.renderSorter = async function (auto) {
   ${szPreviewCard(st)}
   ${szEditor()}
   ${szPlanCard()}
-  ${szRunsCard(st)}`);
+  ${szRunsCard(st)}
+  ${szListsCard()}`);
 };
 
 // ------------------------------------------------------------------ Profil bearbeiten
@@ -455,6 +456,61 @@ window.szApply = () => {
   const p = sz.plan; const n = p.summary.units - p.skipped;
   if (!confirm(`${fmtNum(n)} Einträge jetzt verschieben?\n\nDie Dateien bleiben im selben Pool, es wird nichts gelöscht. Der Lauf lässt sich danach unter „Letzte Läufe“ rückgängig machen.`)) return;
   act(async () => { await api("sorter/apply", { plan: p.id }); sz.plan = null; sz.items = null; }, "Verschieben gestartet");
+};
+
+// ------------------------------------------------------------------ Eigene Wortlisten (nur auf diesem Server)
+const SZ_LISTS = [
+  ["release_marks", "Kennwörter für Releases", "Ein Release (Titel.Kennwort.DVDRip-Gruppe) wird erkannt, wenn eines dieser Wörter vorkommt"],
+  ["release_words", "Release-Angaben", "Hier endet der Titel eines Releases"],
+  ["sites", "Seiten/Studios", "Titel, die damit beginnen, sind eine Folge dieser Serie – Kürzel mit | anhängen (Name|kurz)"],
+  ["generic", "Allerweltswörter", "Nie ein Name"],
+  ["common", "Häufige Titelwörter", "Zählen nicht als wiederkehrender Name"],
+  ["stop", "Füllwörter", "Werden beim Vergleichen übergangen"]];
+sz.lists = null; sz.listsOpen = false;
+function szListsCard() {
+  const L = sz.lists;
+  return `<div class="card"><details class="settings" ${sz.listsOpen ? "open" : ""} ontoggle="szListsToggle(this.open)">
+    <summary>Eigene Wortlisten <span class="small muted">– liegen nur auf diesem Server, gelten für alle Profile</span></summary>
+    ${!L ? '<div class="small muted" style="padding:8px 0">Wird geladen …</div>' : `
+    <div class="settings-grid">${SZ_LISTS.map(([k, l, t]) => `<div class="field"><label title="${esc(t)}">${esc(l)} <span class="muted small">(${fmtNum((L[k] || []).length)})</span></label>
+      <textarea id="szl-${k}" rows="5" style="width:100%" placeholder="ein Eintrag pro Zeile" onchange="szListSet('${k}',this.value)">${esc((L[k] || []).join("\n"))}</textarea>
+      <div class="small muted">${esc(t)}</div></div>`).join("")}</div>
+    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px">
+      <button class="btn" onclick="szListsImport()">Importieren …</button>
+      <button class="btn" onclick="szListsExport()">Exportieren</button>
+      <button class="btn primary" onclick="szListsSave()">Speichern</button></div>`}
+  </details></div>`;
+}
+window.szListSet = (k, v) => { sz.lists[k] = v.split("\n").map((x) => x.trim()).filter(Boolean); };
+window.szListsToggle = async (open) => {
+  sz.listsOpen = open;
+  if (open && !sz.lists) { try { sz.lists = await api("sorter/lists"); } catch (e) { toast("Fehler: " + e.message); } window.renderSorter(); }
+};
+function szListsRead() {
+  const d = {};
+  SZ_LISTS.forEach(([k]) => { const el = $("#szl-" + k); d[k] = el ? el.value.split("\n").map((x) => x.trim()).filter(Boolean) : (sz.lists[k] || []); });
+  return d;
+}
+window.szListsSave = async () => {
+  try { sz.lists = await api("sorter/lists", { data: szListsRead() }); sz.listsDirty = false; toast("Listen gespeichert – gelten ab der nächsten Vorschau"); window.renderSorter(); }
+  catch (e) { toast("Fehler: " + e.message); }
+};
+window.szListsExport = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(sz.lists ? szListsRead() : {}, null, 1)], { type: "application/json" }));
+  a.download = "Sortier-Listen.json"; document.body.appendChild(a); a.click(); a.remove();
+};
+window.szListsImport = () => {
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = ".json,application/json";
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    if (!confirm("Die eigenen Listen durch den Inhalt dieser Datei ersetzen?")) return;
+    try { sz.lists = await api("sorter/lists", { data: await f.text() }); sz.listsOpen = true; toast("Listen übernommen"); window.renderSorter(); }
+    catch (e) { toast("Fehler: " + e.message); }
+  };
+  inp.click();
 };
 
 // ------------------------------------------------------------------ Auftrag und Läufe

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.56.35 – Sortieren: Serien zuverlässiger, eigene Listen in der Oberfläche
+- **Eigene Wortlisten** lassen sich im Reiter „Sortieren“ ansehen, bearbeiten, importieren und exportieren (Karte
+  „Eigene Wortlisten“, auch über die KI-Schnittstelle). Sie liegen weiterhin nur auf dem Server.
+- Ordner, die gerade sortiert werden, gelten nicht mehr als vorhandene Serie oder bekannter Name – „Serien/Zu
+  entscheiden“ lässt sich damit selbst als Quelle nachsortieren.
+- Neu erkannte Namen führen nicht mehr zu „mehrere Namen“; nur vorhandene Ordner zählen dafür.
+- Serien besser erkannt: „Titel (1)“/„Titel (2)“ nebeneinander, „Titel #4“, Seitennamen aus bis zu drei Wörtern vor
+  einem Datum. Ordner einer Folge werden – wie Releases – direkt in den Folgen-Ordner geleert.
+
 ## Windows-App 0.11.46
 - „Update installieren“ prüft immer frisch, welche Version es gibt – eine früher gemerkte, inzwischen nicht mehr
   vorhandene Version führt nicht mehr ins Leere.

@@ -181,6 +181,8 @@ The **Sorting** tab tidies folders by rules – as a preview first; nothing is m
   (CSV download), suggestions for similar folder names and frequent name parts. Items can be
   deselected or redirected.
 - **Move:** within the pool, never overwrites, low priority, every run logged and undoable.
+- **Own word lists:** release markers, sites/studios ("Name|abbr"), common and filler words – edit, import and export
+  them in the tab; they are stored only on the server.
 - **Export / import:** save a profile as a JSON file (backup or for another RAIDPool) and load it again –
   as a new profile; if the file's pool does not exist, the current pool is used.
 - **AI interface:** the `sorter_*` tools (profiles, preview, items, adjust, export/import) let an assistant

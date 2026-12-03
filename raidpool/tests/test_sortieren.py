@@ -466,6 +466,37 @@ for _ in range(200):
 pj = s.status()["preview_job"]
 check(not pj["running"] and pj["phase"] == "fertig" and not pj["error"] and s.plan["profile"] == p6["id"], "Vorschau fertig, Plan da")
 
+print("Serien: Teile in Klammern, #-Nummer, Seite aus zwei Wörtern, Quelle in Serien")
+check(S.find_part("Gartenfest #4 (1)") == ("Gartenfest", 4), "#-Nummer als Folge")
+check(S.find_release("Seite Zwei 16 05 07 Max Muster Titel") == ("Seite Zwei", None, "2016-05-07 Max Muster Titel"), "Seite aus zwei Wörtern mit Datum")
+N8 = f"{B}/Serien/Zu entscheiden"
+mk(f"{N8}/Sommerkurs (1)/a.mp4")
+mk(f"{N8}/Sommerkurs (2)/b.mp4")
+mk(f"{N8}/Einzelstueck (1)/c.mp4")
+mk(f"{N8}/Titel.Eins.Marke.DVDRip.XviD-Grp/d.avi")
+reindex()
+p9 = s.save_profile({"name": "Serien nach", "pool": "p1", "source": N8, "target": B, "fallback": "",
+                     "rules": [{"type": "parts", "folder": "Serien", "new": "Serien/Zu entscheiden", "sub": "Folge {n}"}]})
+s.preview(p9["id"])
+got = {i["src"][len(N8) + 1:]: i["dst_dir"] for i in s.plan["items"]}
+for k2, v in got.items():
+    print("     ", k2, "→", v)
+check(got.get("Sommerkurs (1)/a.mp4") == f"{N8}/Sommerkurs/Folge 01" and got.get("Sommerkurs (2)/b.mp4") == f"{N8}/Sommerkurs/Folge 02",
+      "(1)/(2) nebeneinander → Folgen derselben Serie")
+check("Einzelstueck (1)" not in got and "Einzelstueck (1)/c.mp4" not in got, "einzelnes (1) ist kein Teil")
+check(got.get("Titel.Eins.Marke.DVDRip.XviD-Grp/d.avi") == f"{N8}/Titel Eins/Folge 01", "Release in „Serien/Zu entscheiden“ wird nachsortiert")
+print("Eigene Listen speichern")
+old = S.read_lists()
+r = S.save_lists({"release_marks": "marke\nkennung", "sites": ["Seite-A", "SeiteB|sb", "SeiteC|sc"]})
+check("kennung" in S.REL_MARK and r["release_marks"] == ["marke", "kennung"], "Liste gespeichert und sofort aktiv")
+S.save_lists(dict(old, release_marks=["marke"]))
+check("kennung" not in S.REL_MARK, "entferntes Wort fällt wirklich weg")
+try:
+    S.save_lists({"foo": 1})
+    check(False, "falsche Datei abgelehnt")
+except ValueError:
+    check(True, "falsche Datei abgelehnt")
+
 print()
 print("FEHLER: " + str(len(FAILS)) if FAILS else "Alle Tests bestanden")
 sys.exit(1 if FAILS else 0)

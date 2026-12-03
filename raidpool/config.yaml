@@ -1,5 +1,5 @@
 name: RAIDPool
-version: "0.56.34"
+version: "0.56.35"
 slug: raidpool
 description: >-
   NAS for Home Assistant: disk pool with per-folder duplication (DrivePool
