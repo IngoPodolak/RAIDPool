@@ -52,6 +52,13 @@ def defaults(p):
         p["new_min"] = 2
     p["rename_series"] = p.get("rename_series", True) is not False
     p["legacy"] = [x.strip("/") for x in (p.get("legacy") or []) if (x or "").strip("/")]
+    learned, seen = [], set()
+    for e in p.get("learned") or []:
+        cls, key, name = (e.get("cls") or ""), (e.get("key") or "").strip(), (e.get("name") or "").strip()
+        if cls in ("series", "film") and key and name and S.compact(key, False) not in seen:
+            seen.add(S.compact(key, False))
+            learned.append({"cls": cls, "key": key, "name": name})
+    p["learned"] = learned
     p["rules"] = []
     p["tidy"] = []
     return p
@@ -200,6 +207,9 @@ def build(sz, db, prof):
         series_dirs[S.compact(name, False)] = path
         sites.add(name, name)
     film_dirs = {S.compact(n, drop): p for n, p in sz._children(db, pool, FILM).items() if not in_source(p)}
+    learned = S.Matcher(False)                      # von Hand gemerkt: Kennwort → Serie/Film (geht allem vor)
+    for e in prof.get("learned") or []:
+        learned.add(e["key"], (e["cls"], e["name"]), override=True)
 
     def series_dir(name):
         main = site_alias.get(S.compact(name, False), name)
@@ -330,6 +340,17 @@ def build(sz, db, prof):
         via = "" if nm == own else f" · über Ordnername „{nm}“"
         clean = S._clean(nm)
 
+        # 0) von Hand gemerkt
+        lh = learned.find(nm)
+        if lh:
+            cls, lname = lh[0][2]
+            rel = S.find_release(nm)
+            if cls == "series":
+                title = rel[2] if rel and rel[2] else (S.site_rest(nm, S.words_of_prefix(nm, lh[0][1])) if lh[0][0] == 0 else None)
+                place_series(src_dir, u, lname, title or None, "gemerkt" + via)
+            else:
+                place_film(src_dir, u, lname, "gemerkt" + via)
+            return True
         # 1) Releases: mit Datum = Folge einer Seite, sonst Film
         rel = S.find_release(nm)
         if rel:

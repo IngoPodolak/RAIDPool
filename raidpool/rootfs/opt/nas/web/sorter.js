@@ -202,6 +202,10 @@ function szCollectionEditor() {
             <td><input type="text" value="${esc(a.main)}" onchange="szAlias(${i},'main',this.value)"></td>
             <td><button class="btn danger" onclick="szAliasDel(${i})">✕</button></td></tr>`).join("")}</table></div>` : ""}
         <div><button class="btn" onclick="szAliasAdd()">+ Zusatzname</button></div></div>
+      <div class="field"><label>Gemerkt <span class="muted small">(Kennwort → Serie/Film, aus „Merken als …“ in der Vorschau)</span></label>
+        ${(d.learned || []).length ? `<div class="table-wrap"><table class="small"><tr><th>Kennwort</th><th>Art</th><th>Name</th><th></th></tr>
+          ${d.learned.map((e, i) => `<tr><td>${esc(e.key)}</td><td>${e.cls === "series" ? "Serie" : "Film"}</td><td>${esc(e.name)}</td>
+            <td><button class="btn danger" onclick="szLearnDel(${i})">✕</button></td></tr>`).join("")}</table></div>` : '<div class="muted small">Noch nichts gemerkt.</div>'}</div>
       <div class="field"><label>Typ-Ordner bei Darstellern</label>
         <div class="settings-grid">${SZ_TYPES.map(([k, l]) => `<label class="row small">${l}: <input type="text" style="flex:1" value="${esc(d.types[k] || "")}" onchange="szType('${k}',this.value)"></label>`).join("")}</div></div>
       <div class="settings-grid">
@@ -279,6 +283,7 @@ window.szRuleDel = (i) => { sz.draft.rules.splice(i, 1); szTouch(); };
 window.szRuleMove = (i, d) => { const r = sz.draft.rules; [r[i], r[i + d]] = [r[i + d], r[i]]; szTouch(); };
 window.szRuleFolderDel = (i, j) => { sz.draft.rules[i].folders.splice(j, 1); szTouch(); };
 window.szTidyDel = (i) => { sz.draft.tidy.splice(i, 1); szTouch(); };
+window.szLearnDel = (i) => { sz.draft.learned.splice(i, 1); szTouch(); };
 window.szAliasAdd = () => { sz.draft.aliases.push({ alias: "", main: "" }); szTouch(); };
 window.szAliasDel = (i) => { sz.draft.aliases.splice(i, 1); szTouch(); };
 window.szAlias = (i, k, v) => { sz.draft.aliases[i][k] = v.trim(); szTouch(); };
@@ -452,7 +457,9 @@ function szPlanCard() {
         <td class="mono">${x.dir ? "📁" : fileIcon(x.name)} ${esc(x.src)}${x.note ? `<div class="muted">${esc(x.note)}</div>` : ""}</td>
         <td class="mono">${esc(x.dst_dir)}${x.rename ? `<div>→ ${esc(x.rename)}</div>` : ""}<div class="muted">${esc(szRuleName(x.rule))}</div></td>
         <td class="num">${fmtNum(x.files)}</td><td class="num">${fmtBytes(x.bytes)}</td>
-        <td><button class="btn" title="Ziel ändern" onclick="szEditDst(${x.i}, ${js(x.dst_dir)})">✎</button></td></tr>`).join("")}
+        <td class="row" style="gap:4px"><button class="btn" title="Ziel ändern" onclick="szEditDst(${x.i}, ${js(x.dst_dir)})">✎</button>
+          ${sz.plan && sz.plan.kind === "collection" ? `<select title="Korrektur merken – gilt künftig für alle Einträge mit diesem Kennwort" onchange="szLearn(this.value, ${js(x.src)}); this.value=''">
+            <option value="">Merken als …</option><option value="performer">Darsteller</option><option value="series">Serie</option><option value="film">Film</option></select>` : ""}</td></tr>`).join("")}
     </table></div>
     ${it.total > 100 ? `<div class="row spread small" style="margin-top:8px"><span class="muted">${fmtNum(sz.offset + 1)}–${fmtNum(Math.min(it.total, sz.offset + 100))} von ${fmtNum(it.total)}</span>
       <div class="row"><button class="btn" onclick="szPage(-1)" ${sz.offset ? "" : "disabled"}>‹ Zurück</button><button class="btn" onclick="szPage(1)" ${sz.offset + 100 < it.total ? "" : "disabled"}>Weiter ›</button></div></div>` : ""}
@@ -509,6 +516,32 @@ window.szEditDst = (i, cur) => {
   const v = prompt("Neuer Zielordner (Pfad im Pool):", cur);
   if (v && v.trim() !== cur) window.szItem(i, { dst_dir: v.trim() });
 };
+// Korrektur merken: Kennwort aus dem Namen vorschlagen, Ziel-Namen abfragen, Vorschau neu erstellen
+function szGuessKey(src) {
+  let n = src.split("/").pop().replace(/\.[A-Za-z0-9]{2,4}$/, "");
+  n = n.split(/\s+-\s+/)[0];
+  const w = n.split(/[\s._]+/).filter(Boolean);
+  const d = w.findIndex((x, i) => /^\d\d$/.test(x) && /^\d\d$/.test(w[i + 1] || "") && /^\d\d$/.test(w[i + 2] || ""));
+  if (d > 0) return w.slice(0, d).join(" ");
+  return w.slice(0, Math.min(2, w.length)).join(" ");
+}
+window.szLearn = async (cls, src) => {
+  if (!cls) return;
+  const what = { performer: "Darsteller", series: "Serie", film: "Film" }[cls];
+  const key = prompt(`Woran erkenne ich das? Kennwort im Namen (z. B. Name, Seite oder Titel):\n\n${src}`, szGuessKey(src));
+  if (!key || !key.trim()) return;
+  const name = prompt(`Name ${cls === "performer" ? "des Darstellers (vorhandener oder neuer Ordner)" : cls === "series" ? "der Serie" : "des Films"}:`, key.trim());
+  if (!name || !name.trim()) return;
+  try {
+    if (sz.dirty && sz.profId === sz.plan.profile && !confirm("Das Profil hat ungespeicherte Änderungen – verwerfen und merken?")) return;
+    const p = await api("sorter/learn", { profile: sz.plan.profile, cls, key: key.trim(), name: name.trim() });
+    toast(`Gemerkt: „${key.trim()}“ → ${what} „${name.trim()}“ – Vorschau wird neu erstellt`);
+    const mode = sz.plan.mode || "all";
+    sz.profId = p.id; sz.draft = JSON.parse(JSON.stringify(p)); sz.dirty = false;
+    await window.szPreview(mode);
+  } catch (e) { toast("Fehler: " + e.message); }
+};
+
 window.szExport = async () => {
   try {
     const r = await api("sorter/export?plan=" + sz.plan.id);

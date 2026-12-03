@@ -30,7 +30,7 @@ from .fulltext import ext_of, extract
 
 log = logging.getLogger("nas")
 
-WRITE_TOOLS = {"create_share_link", "start_task", "set_duplication", "set_content_search", "sorter_save_profile",
+WRITE_TOOLS = {"create_share_link", "start_task", "set_duplication", "set_content_search", "sorter_save_profile", "sorter_learn",
                "sorter_set_lists",
                "sorter_import_profile", "sorter_preview", "sorter_adjust", "sorter_apply", "sorter_cancel", "sorter_undo"}
 DEFAULTS = {"enabled": False, "port": 5010, "actions": False, "token": "", "public_url": "", "app": True, "app_on": False}
@@ -588,6 +588,11 @@ class Mcp:
                 ("sorter_set_lists", "Eigene Wortlisten speichern (ersetzt sie vollständig; vorher sorter_lists lesen und ergänzen). "
                  "Schlüssel: release_marks, release_words, sites ('Name|Kürzel'), generic, common, stop – je eine Liste.",
                  {"lists": {"type": "object"}}, ["lists"]),
+                ("sorter_learn", "Bei „Sammlung sortieren“ eine Korrektur merken: Einträge mit diesem Kennwort im Namen sind "
+                 "künftig ein Darsteller (cls=performer, als Zusatzname), eine Serie (series) oder ein Film (film) mit diesem Namen. "
+                 "Danach die Vorschau neu erstellen.",
+                 {"profile": {"type": "string"}, "cls": {"type": "string", "enum": ["performer", "series", "film"]},
+                  "key": {"type": "string"}, "name": {"type": "string"}}, ["profile", "cls", "key", "name"]),
                 ("sorter_import_profile", "Sortier-Profil aus Export-Daten übernehmen (als neues Profil oder ein vorhandenes ersetzen).",
                  {"data": {"type": ["object", "string"], "description": "Inhalt der Export-Datei"},
                   "pool": {"type": "string", "description": "Pool erzwingen (Name oder ID); sonst Pool aus den Daten"},
@@ -627,6 +632,10 @@ class Mcp:
                            "target": self._sz_show(p)["target"], "rules": len(p.get("rules") or [])} for p in st["profiles"]]
         st.pop("defaults", None)
         return st
+
+    def t_sorter_learn(self, a):
+        sz = self.app.sorter
+        return sz.learn(sz.find_profile(a["profile"])["id"], a.get("cls"), a.get("key"), a.get("name"))
 
     def t_sorter_lists(self, a):
         from .sorter import read_lists  # noqa: PLC0415

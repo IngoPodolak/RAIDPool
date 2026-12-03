@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.56.41 – Sortieren: Korrekturen merken
+- In der Vorschau einer Sammlung hat jeder Eintrag **„Merken als …“ Darsteller / Serie / Film**: Kennwort aus dem Namen
+  (vorgeschlagen, änderbar) und Ziel-Name angeben – die Korrektur gilt ab sofort für alle Einträge mit diesem Kennwort,
+  die Vorschau wird gleich neu erstellt. Darsteller werden als Zusatzname gespeichert, Serien und Filme unter
+  „Gemerkt“ im Profil (dort auch löschbar). Gemerktes geht allen anderen Hinweisen vor.
+- Auch über die KI-Schnittstelle (`sorter_learn`).
+
 ## 0.56.40 – Sortieren: neue Profilart „Sammlung sortieren“
 - Neben den Regel-Profilen gibt es **„+ Sammlung sortieren“**: feste Einteilung in **Darsteller** (Videos/Bilder),
   **Serien** (Folgen direkt im Serienordner, ohne Unterordner), **Filme** (alle Teile eines Films in einem Ordner) und

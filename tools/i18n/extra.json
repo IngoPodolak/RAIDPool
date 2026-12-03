@@ -1337,5 +1337,11 @@
  "Frühere Ordner mit nachsortieren": "Also re-sort earlier folders",
  "(relativ zur Sammlung, Komma)": "(relative to the collection, comma)",
  "Nur „Zu entscheiden“ nochmal durchgehen": "Go through “To decide” again only",
- "Pseudonym → Darsteller-Ordner": "Alias → performer folder"
+ "Pseudonym → Darsteller-Ordner": "Alias → performer folder",
+ "Merken als …": "Remember as …",
+ "Gemerkt": "Remembered",
+ "Noch nichts gemerkt.": "Nothing remembered yet.",
+ "Kennwort": "Keyword",
+ "Korrektur merken – gilt künftig für alle Einträge mit diesem Kennwort": "Remember correction – applies to all entries with this keyword from now on",
+ "(Kennwort → Serie/Film, aus „Merken als …“ in der Vorschau)": "(keyword → series/film, from “Remember as …” in the preview)"
 }

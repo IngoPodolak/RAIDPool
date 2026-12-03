@@ -299,6 +299,8 @@ Reiter **Sortieren** räumt Ordner nach Regeln auf – zuerst als Vorschau, vers
   Unterordner, wahlweise einheitlich benannt), Filme (alle Teile in einem Ordner) und Zu entscheiden mit Grund. Jeder
   Eintrag wird anhand aller Merkmale eingeordnet (Namen, Seiten, Datum, Release, Teile, Folgennummern, Länge); die
   vorhandenen Ordner gelten als bekannt.
+- **Korrekturen merken** (Sammlung): „Merken als … Darsteller / Serie / Film“ in der Vorschau – gilt künftig für alle
+  Einträge mit dem Kennwort.
 - **Eigene Wortlisten:** Kennwörter für Releases, Seiten/Studios (mit Kürzeln „Name|kurz“), Allerwelts- und Füllwörter –
   im Reiter bearbeiten, importieren und exportieren; sie liegen nur auf dem Server.
 - **Exportieren / Importieren:** Profil als JSON-Datei sichern (oder für einen anderen RAIDPool) und wieder

@@ -675,6 +675,24 @@ class Sorter:
             p["name"] = name
         return self.save_profile(p)
 
+    def learn(self, pid, cls, key, name):
+        """Korrektur aus der Vorschau merken: Kennwort → Darsteller (Zusatzname), Serie oder Film."""
+        p = json.loads(json.dumps(self.find_profile(pid)))
+        if p.get("kind") != "collection":
+            raise ValueError("Merken gibt es nur bei „Sammlung sortieren“")
+        key, name = (key or "").strip(), (name or "").strip()
+        if len(compact(key, False)) < 3 or not name:
+            raise ValueError("Bitte ein Kennwort (mind. 3 Zeichen) und einen Namen angeben")
+        if cls == "performer":
+            p["aliases"] = [a for a in p["aliases"] if compact(a["alias"], False) != compact(key, False)]
+            p["aliases"].append({"alias": key, "main": name})
+        elif cls in ("series", "film"):
+            p["learned"] = [e for e in p.get("learned") or [] if compact(e["key"], False) != compact(key, False)]
+            p["learned"].append({"cls": cls, "key": key, "name": name})
+        else:
+            raise ValueError("Unbekannte Art")
+        return self.save_profile(p)
+
     def delete_profile(self, pid):
         with self.settings.lock:
             self.settings.data["sorter_profiles"] = [p for p in self.profiles() if p["id"] != pid]

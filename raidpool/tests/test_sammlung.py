@@ -182,6 +182,34 @@ check(os.path.isfile(os.path.join(POOL, N, "sa.15.03.27.lena.der.gaertner.mp4"))
 meta = s.preview(prof["id"], "recheck")
 check(meta["mode"] == "recheck" and all(not i["src"].startswith(N + "/") for i in s.plan["items"]), "nur nicht Erkanntes nochmal prüfen")
 
+print("Korrekturen merken")
+mk(f"{N}/kanalx folge am meer.mp4")
+mk(f"{N}/kanalx noch eine.mp4")
+mk(f"{N}/Nachtzug Teil eins.mp4")
+mk(f"{N}/Mira77 am Strand.jpg")
+reindex()
+s.learn(prof["id"], "series", "kanalx", "Kanal X")
+s.learn(prof["id"], "film", "Nachtzug", "Der Nachtzug")
+p2 = s.learn(prof["id"], "performer", "Mira77", "Bernd-Beispiel")
+check(len(p2["learned"]) == 2 and any(a["alias"] == "Mira77" for a in p2["aliases"]), "im Profil gespeichert")
+try:
+    s.learn(prof["id"], "series", "ab", "X")
+    check(False, "zu kurzes Kennwort abgelehnt")
+except ValueError:
+    check(True, "zu kurzes Kennwort abgelehnt")
+s.preview(prof["id"])
+got = {i["src"]: i for i in s.plan["items"]}
+check(dst(f"{N}/kanalx folge am meer.mp4") == (f"{A}/Serien/Kanal X", "folge am meer.mp4")
+      and dst(f"{N}/kanalx noch eine.mp4")[0] == f"{A}/Serien/Kanal X", "gemerkte Serie (alle mit dem Kennwort)")
+check(dst(f"{N}/Nachtzug Teil eins.mp4") == (f"{A}/Filme/Der Nachtzug", None), "gemerkter Film")
+check(dst(f"{N}/Mira77 am Strand.jpg") == (f"{P}/Bernd-Beispiel/Bilder", None), "gemerkter Darsteller (Zusatzname)")
+s.save_profile(dict(s.profile(prof["id"]), kind="rules", rules=[]))
+try:
+    s.learn(prof["id"], "film", "Nachtzug", "X")
+    check(False, "Merken nur bei Sammlung")
+except ValueError:
+    check(True, "Merken nur bei Sammlung")
+
 print()
 print("FEHLER: " + str(len(FAILS)) if FAILS else "Alle Tests bestanden")
 sys.exit(1 if FAILS else 0)

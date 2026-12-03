@@ -188,6 +188,8 @@ The **Sorting** tab tidies folders by rules – as a preview first; nothing is m
 - **Sort collection** (own profile type): fixed split into performers (videos/pictures), series (episodes without
   subfolders, optionally renamed uniformly), films (all parts in one folder) and "to decide" with a reason, based on all
   clues together (names, sites, date, release, parts, episode numbers, length); existing folders count as known.
+- **Remember corrections** (collection): "Remember as … performer / series / film" in the preview – applies to all
+  entries with that keyword from then on.
 - **Own word lists:** release markers, sites/studios ("Name|abbr"), common and filler words – edit, import and export
   them in the tab; they are stored only on the server.
 - **Export / import:** save a profile as a JSON file (backup or for another RAIDPool) and load it again –
