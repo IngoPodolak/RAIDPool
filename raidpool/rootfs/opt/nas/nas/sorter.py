@@ -321,7 +321,8 @@ def find_release(name):
                 and all(re.search(r"[A-Za-z]", w) for w in words[:i]) and 1 <= int(d3[1]) <= 12 and 1 <= int(d3[2]) <= 31:
             dated = i
             break
-    if not dated and (not REL_MARK.intersection(low) or not any(w in REL_TECH for w in low)):
+    marks = REL_MARK.intersection(low)
+    if not dated and not (marks and (any(w in REL_TECH for w in low) or len(marks) >= 2)):
         return None
     # Seite mit Datum: Seite.JJ.MM.TT.Darsteller.Titel … (auch ohne Kennwort: „sa.14.03.27.max.muster.titel“)
     if dated:
@@ -348,6 +349,8 @@ def find_release(name):
         m = REL_NUM.match(w)
         if m and n is None:
             n = int(m.group(1))
+    while len(title) > 1 and re.fullmatch(r"\d{3,}", title[0]):
+        title.pop(0)                                           # laufende Nummer vorne („424 Titel …“)
     while title and title[-1].casefold() in ("a", "the", "an", "ein", "eine", "der", "die", "das"):
         title.pop()
     if title and title[-1].isdigit() and len(title) > 1 and len(title[-1]) <= 3:
@@ -567,8 +570,7 @@ class Sorter:
                 r["new"] = (r.get("new") or "").strip("/")
                 r["sub"] = (r.get("sub") or "Teil {n}").strip("/")
                 r["releases"] = r.get("releases", True) is not False
-                r["sites"] = [x.strip() for x in (r.get("sites") if r.get("sites") is not None else DEFAULT_SITES)
-                              if (x or "").strip()]
+                r["sites"] = [x.strip() for x in (r.get("sites") or []) if (x or "").strip()]   # leer = eigene Liste
             else:
                 r["mode"] = r.get("mode") if r.get("mode") in ("contains", "glob", "regex") else "contains"
                 r["pattern"] = (r.get("pattern") or "").strip()
@@ -956,7 +958,7 @@ class Sorter:
                     if name.casefold() not in skip_names and not in_source(path):
                         m.add(name, path)
                 alias = {}
-                for entry in r["sites"]:
+                for entry in (r["sites"] or DEFAULT_SITES):
                     parts = [x.strip() for x in entry.split("|") if x.strip()]
                     if not parts:
                         continue

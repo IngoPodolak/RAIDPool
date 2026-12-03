@@ -2509,6 +2509,7 @@ window.I18N_EN = {
 "komplette Adresse": "complete address",
 "konflikt": "conflict",
 "leer =": "empty =",
+"leer = Liste „Seiten/Studios“ aus den eigenen Wortlisten": "empty = “Sites/studios” list from your own word lists",
 "leer = jeder Name": "empty = any name",
 "lesen": "read",
 "lesen + schreiben": "read + write",

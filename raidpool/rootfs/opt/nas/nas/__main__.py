@@ -28,7 +28,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.35"
+VERSION = "0.56.36"
 
 log = logging.getLogger("nas")
 

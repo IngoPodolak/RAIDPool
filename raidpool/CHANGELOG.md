@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.56.36 – Sortieren: Seitenliste immer aktuell
+- Profile übernehmen die Liste „Seiten/Studios“ nicht mehr fest beim Speichern: Ist im Profil keine eigene Liste
+  eingetragen, gilt immer die aktuelle Liste aus den eigenen Wortlisten.
+- Releases werden auch ohne technische Angabe erkannt, wenn zwei Kennwörter vorkommen; eine laufende Nummer vorne im
+  Titel („424 Titel …“) gehört nicht zum Seriennamen.
+
 ## 0.56.35 – Sortieren: Serien zuverlässiger, eigene Listen in der Oberfläche
 - **Eigene Wortlisten** lassen sich im Reiter „Sortieren“ ansehen, bearbeiten, importieren und exportieren (Karte
   „Eigene Wortlisten“, auch über die KI-Schnittstelle). Sie liegen weiterhin nur auf dem Server.
