@@ -103,7 +103,7 @@ namespace RAIDPoolApp
             });
             upd = new ToolStripMenuItem("Nach Updates suchen", null, async (_, __) =>
             {
-                if (Updater.NewVersion != null || await Updater.Check()) await Updater.Install();
+                if (await Updater.Check()) await Updater.Install();   // immer frisch prüfen – eine gemerkte Version kann es nicht mehr geben
                 else Info("RAIDPool ist aktuell", $"Version {Updater.Current.ToString(3)} ist die neueste.");
             });
             autoUpd = new ToolStripMenuItem("Updates automatisch installieren", null, (_, __) => { AppMain.Settings.AutoUpdate = !AppMain.Settings.AutoUpdate; AppMain.Settings.Save(); SyncMenu(); });

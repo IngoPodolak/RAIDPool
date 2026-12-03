@@ -1,5 +1,9 @@
 # Changelog
 
+## Windows-App 0.11.46
+- „Update installieren“ prüft immer frisch, welche Version es gibt – eine früher gemerkte, inzwischen nicht mehr
+  vorhandene Version führt nicht mehr ins Leere.
+
 ## 0.56.34 – Sortieren: neutrale Grundeinstellung
 - Das Programm bringt nur noch neutrale Wortlisten mit; eigene Listen und Seiten liest das Sortieren aus
   `/data/sorter-lists.json` auf dem Server. Beispiele in Oberfläche, Doku und Tests neutral.

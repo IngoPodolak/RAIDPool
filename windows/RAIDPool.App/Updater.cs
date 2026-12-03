@@ -75,7 +75,7 @@ namespace RAIDPoolApp
                 AppMain.Tray?.Exit();
             }
             catch (OperationCanceledException) { }
-            catch (Exception e) { AppMain.Tray?.Info("Update fehlgeschlagen", e.Message, ToolTipIcon.Warning); }
+            catch (Exception e) { url = null; NewVersion = null; AppMain.Tray?.Info("Update fehlgeschlagen", e.Message, ToolTipIcon.Warning); }
             finally { busy = false; }
         }
 
