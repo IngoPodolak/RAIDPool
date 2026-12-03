@@ -78,7 +78,12 @@ def name_penalty(name):
         pen += 4
     if RANDOM_TAIL_RE.search(stem):
         pen += 2
-    if not meaningful(stem):
+        stem = RANDOM_TAIL_RE.sub("", stem)
+    # Kennungen herausnehmen: UUIDs, Hex-Ketten, Auflösungen („1920x1080“)
+    rest = re.sub(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", " ", stem)
+    rest = re.sub(r"(?<![A-Za-z])[0-9a-fA-F]{8,}(?![A-Za-z])", " ", rest)
+    rest = re.sub(r"\b\d{3,5}x\d{3,5}\b", " ", rest)
+    if not meaningful(rest):
         pen += 3
     return pen
 

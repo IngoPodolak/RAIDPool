@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.47 – Duplikate: bessere Namenswahl
+- Beim automatischen Auswählen zählen UUIDs, lange Hex-Ketten und Auflösungen („1920x1080“) nicht mehr als
+  aussagekräftiger Name; eine angehängte Zufallskennung wird erkannt und abgewertet.
+
 ## 0.56.46 – Duplikate automatisch auswählen
 - Neues KI-Werkzeug dupes_auto: wählt für einen Ordner je Gruppe die Datei zum Behalten – bevorzugt außerhalb von
   „Zu entscheiden“/Ablage-Ordnern, mit dem aussagekräftigsten Namen (ohne Kopie-Endung, ohne Zufallskennung).
