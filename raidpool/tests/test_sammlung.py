@@ -122,6 +122,8 @@ mk(f"{N}/Reise_Nord_2.mp4")
 mk(f"{N}/1.mp4")
 mk(f"{N}/Bildordner abend/0005115597.jpg")
 mk(f"{A}/Filme/1/1.mp4")
+mk(f"{A}/Filme/bil/0001.jpg")
+mk(f"{A}/Filme/bil/0002.jpg")
 mk(f"{N}/Mara Vorbild/x.jpg")                         # Ordner wie ein Name, sonst nichts
 mk(f"{A}/Zu entscheiden/Unklar/sa.16.01.01.alter.fund.mp4")   # früher nicht erkannt
 mk(f"{A}/Zu entscheiden/Unklar/wirklich unklar.mp4")
@@ -163,6 +165,7 @@ check(dst(f"{N}/IMG_0104.mov") == (f"{A}/Zu entscheiden/Langes Video ohne Titel"
 check(dst(f"{N}/Gartenfest am Abend.mp4") == (f"{A}/Filme/Gartenfest am Abend", None), "langes Video mit Titel → Film")
 check(dst(f"{N}/Reise_Nord_1.mp4") == (f"{A}/Filme/Reise Nord", None) and dst(f"{N}/Reise_Nord_2.mp4") == (f"{A}/Filme/Reise Nord", None), "„_1/_2“ → ein Film")
 check(dst(f"{A}/Filme/1/1.mp4") == (f"{A}/Zu entscheiden/Langes Video ohne Titel", None), "nichtssagender Filmordner aufgelöst")
+check(dst(f"{A}/Filme/bil") == (f"{A}/Zu entscheiden/Unklar", None), "Filmordner voller Bilder → Unklar")
 check(dst(f"{N}/Bildordner abend/0005115597.jpg") is None or dst(f"{N}/Bildordner abend/0005115597.jpg")[0] != f"{A}/Filme/1", "Bilder werden nie Film")
 check(dst(f"{N}/1.mp4") is None or dst(f"{N}/1.mp4")[0] != f"{A}/Filme/1", "„1.mp4“ passt nicht zum Filmordner „1“")
 check(dst(f"{N}/Sammelordner/Anna Muster Feier.jpg") == (f"{P}/Anna Muster/Bilder", None), "Ordner geöffnet, Datei erkannt")

@@ -8,6 +8,7 @@
   Videos – Bilder landen nie unter Filme.
 - Teile „Titel_1“, „Titel_2“ … gehören zu einem Film; Release-Gruppen am Ende des Namens gelten nicht als Darsteller.
 - Wörter, die überwiegend aus Ziffern bestehen, gelten nicht mehr als aussagekräftig.
+- Filmordner, in denen überwiegend Bilder liegen, kommen nach „Zu entscheiden/Unklar“.
 
 ## 0.56.41 – Sortieren: Korrekturen merken
 - In der Vorschau einer Sammlung hat jeder Eintrag **„Merken als …“ Darsteller / Serie / Film**: Kennwort aus dem Namen

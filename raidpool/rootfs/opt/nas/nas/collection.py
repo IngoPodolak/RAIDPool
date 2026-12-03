@@ -216,11 +216,16 @@ def build(sz, db, prof):
             continue                                # Kürzel-Ordner – wird beim Aufräumen zusammengeführt
         series_dirs[S.compact(name, False)] = path
         sites.add(name, name)
-    film_dirs, bad_films = {}, []
-    for n, p in sz._children(db, pool, FILM).items():
+    film_dirs, bad_films, pic_films = {}, [], []
+    for fu in units_of(FILM):
+        if not fu["dir"]:
+            continue
+        n, p = fu["name"], S.join(FILM, fu["name"])
         if in_source(p):
             continue
-        if title_ok(n) and len(S.compact(n, False)) >= 5:
+        if fu["kind"] == "image":
+            pic_films.append(fu)                    # überwiegend Bilder – war nie ein Film
+        elif title_ok(n) and len(S.compact(n, False)) >= 5:
             film_dirs[S.compact(n, False)] = p
         else:
             bad_films.append(p)                     # früher aus einem nichtssagenden Namen angelegt
@@ -569,11 +574,13 @@ def build(sz, db, prof):
                     else:
                         rn = None
                     add(d, v, dst, "aufraeumen", "Folge ohne Unterordner", rename=rn, cleanup=sp)
+        for fu in pic_films:
+            add(FILM, fu, S.join(UND, REASON_NONE), "zu_entscheiden", "Bilder – kein Film")
         for path in bad_films:
             for d, v in files_in(path):
                 add(d, v, S.join(UND, REASON_LONG), "zu_entscheiden", "Filmordner ohne Titel aufgelöst", cleanup=path)
         for name, path in sorted(sz._children(db, pool, FILM).items()):
-            if in_source(path) or path in bad_films:
+            if in_source(path) or path in bad_films or any(path == S.join(FILM, f["name"]) for f in pic_films):
                 continue
             for u in units_of(path):
                 if u["dir"]:
