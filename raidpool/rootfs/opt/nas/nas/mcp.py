@@ -33,8 +33,8 @@ log = logging.getLogger("nas")
 WRITE_TOOLS = {"create_share_link", "start_task", "set_duplication", "set_content_search", "sorter_save_profile", "sorter_learn",
                "sorter_set_lists",
                "sorter_import_profile", "sorter_preview", "sorter_adjust", "sorter_apply", "sorter_cancel", "sorter_undo",
-               "dupes_scan", "dupes_delete"}
-DESTRUCTIVE = {"dupes_delete"}
+               "dupes_scan", "dupes_delete", "dupes_auto"}
+DESTRUCTIVE = {"dupes_delete", "dupes_auto"}
 DEFAULTS = {"enabled": False, "port": 5010, "actions": False, "token": "", "public_url": "", "app": True, "app_on": False}
 PAIR_TTL = 600
 DISCOVER_PORT = 5012          # Windows-App/Handy finden RAIDPool im Heimnetz per UDP-Rundruf
@@ -572,6 +572,16 @@ class Mcp:
                  "byteweise verglichen. Nur nach ausdrücklicher Freigabe durch den Nutzer.",
                  {"paths": {"type": "array", "items": {"type": "string"}},
                   "confirm": {"type": "boolean", "description": "muss true sein"}}, ["paths", "confirm"]),
+                ("dupes_auto", "Duplikate eines Ordners automatisch auswählen: je Gruppe bleibt eine Datei – bevorzugt außerhalb "
+                 "von „Zu entscheiden“/Ablage-Ordnern, mit dem aussagekräftigsten Namen. Gruppen, deren sortierte Kopien bei "
+                 "verschiedenen Besitzern liegen (owner_depth Ebenen unter dem Ordner, z. B. zwei Darsteller), bleiben unberührt "
+                 "und werden als Konflikt gemeldet. Ohne apply nur Vorschau (Anzahl, Größe, Beispiele); apply=true mit "
+                 "confirm=true verschiebt die Auswahl in den Papierkorb – nur nach ausdrücklicher Freigabe durch den Nutzer.",
+                 {"folder": {"type": "string", "description": "Ordner mit Poolnamen"},
+                  "owner_depth": {"type": "integer", "default": 2},
+                  "samples": {"type": "integer", "default": 15},
+                  "apply": {"type": "boolean", "default": False},
+                  "confirm": {"type": "boolean"}}, ["folder"]),
             ]
         return T
 
@@ -606,6 +616,21 @@ class Mcp:
             folders.append(f"{pool['id']}:{rel}")
         self.app.dupes.start("KI", folders=folders or None, within=bool(a.get("within")))
         return {"started": True, "scope": self.app.dupes.scope_text()}
+
+    def t_dupes_auto(self, a):
+        pool, rel = self._split(a.get("folder"))
+        r = self.app.dupes.select_smart({"pool": pool["id"], "path": rel, "sub": True},
+                                        max(1, min(int(a.get("owner_depth") or 2), 6)),
+                                        max(0, min(int(a.get("samples") if a.get("samples") is not None else 15), 100)))
+        out = {"groups": r["groups"], "delete_files": r["files"], "frees": _size(r["bytes"]), "conflicts": r["conflicts"],
+               "samples": [{"keep": self._show(pool, x["keep"]), "delete": [self._show(pool, d) for d in x["delete"]]}
+                           for x in r["samples"]],
+               "conflict_samples": [[self._show(pool, p) for p in c] for c in r["conflict_samples"]]}
+        if a.get("apply"):
+            if a.get("confirm") is not True:
+                raise ValueError("Bitte mit confirm=true bestätigen")
+            out["delete_job"] = self.app.dupes.delete_async([{"pool": i["pool"], "path": i["path"]} for i in r["items"]])
+        return out
 
     def t_dupes_delete(self, a):
         if a.get("confirm") is not True:

@@ -56,6 +56,33 @@ UNSORTED_HINTS = ("unsortiert", "unsorted", "sortieren", "import", "download", "
 COPY_RE = re.compile(r"(\s\(\d+\)|\s-\s(kopie|copy)(\s\(\d+\))?|\s(kopie|copy)(\s\d+)?)(\.[^.]+)?$", re.I)
 
 
+UNSORTED_DIRS = ("zu entscheiden", "noch sortieren")
+RANDOM_TAIL_RE = re.compile(r"[-_](?=[A-Za-z0-9]{6,10}$)(?=.*\d|.*[A-Z].*[a-z]|.*[a-z].*[A-Z])[A-Za-z0-9]+$")
+
+
+def _unsorted(path):
+    """Liegt die Datei in einem Ablage-/Unsortiert-Ordner?"""
+    for seg in path.lower().split("/")[:-1]:
+        if seg in UNSORTED_DIRS or any(re.search(r"(^|[\s_\-.(])" + re.escape(w) + r"($|[\s_\-.)0-9])", seg)
+                                       for w in UNSORTED_HINTS):
+            return True
+    return False
+
+
+def name_penalty(name):
+    """Wie schlecht taugt der Dateiname zum Behalten? 0 = guter Name."""
+    from .sorter import meaningful  # noqa: PLC0415 – erst hier, sonst Ringimport
+    stem = name.rsplit(".", 1)[0] if "." in name else name
+    pen = 0
+    if COPY_RE.search(name):
+        pen += 4
+    if RANDOM_TAIL_RE.search(stem):
+        pen += 2
+    if not meaningful(stem):
+        pen += 3
+    return pen
+
+
 def _parent(path):
     return path.rsplit("/", 1)[0] if "/" in path else ""
 
@@ -748,6 +775,42 @@ class DupeFinder:
             pick = inside if mode == "mark" else outside
             items += [{"hash": g["hash"], "size": g["size"], "count": len(g["files"]), "pool": f["pool"], "path": f["path"]} for f in pick]
         return {"items": items}
+
+    def select_smart(self, folder, owner_depth=2, samples=15):
+        """Automatische Auswahl für einen Ordner (nur Gruppen, deren Dateien alle darin liegen):
+        behalten wird je Gruppe eine Datei – bevorzugt außerhalb von Ablage-/„Zu entscheiden“-Ordnern, dann mit dem
+        aussagekräftigsten Namen (keine Kopie-Endung, keine Zufallskennung), dann flacher, kürzer, älter.
+        Liegen sortierte Kopien bei verschiedenen „Besitzern“ (z. B. zwei Darsteller-Ordnern, owner_depth Ebenen unter
+        dem Ordner), wird die Gruppe nicht angefasst, sondern als Konflikt gemeldet."""
+        base = folder["path"].strip("/")
+        cut = len(base.split("/")) if base else 0
+
+        def owner(f):
+            return "/".join(f["path"].split("/")[cut:-1][:owner_depth])
+
+        items, keep_s, conflicts, n_groups, n_conf, freed = [], [], [], 0, 0, 0
+        for g in self._all_groups(folder=folder):
+            if not all(_in_folder(f, folder) for f in g["files"]):
+                continue
+            n_groups += 1
+            sorted_f = [f for f in g["files"] if not _unsorted(f["path"])]
+            owners = {owner(f) for f in sorted_f}
+            if len(owners) > 1:
+                n_conf += 1
+                if len(conflicts) < samples:
+                    conflicts.append([f["path"] for f in g["files"]])
+                continue
+            pool_ = sorted_f or g["files"]
+            best = min(pool_, key=lambda f: (name_penalty(f["path"].rsplit("/", 1)[-1]), f["path"].count("/"),
+                                            len(f["path"].rsplit("/", 1)[-1]), f["mtime"] or 0, f["path"]))
+            dels = [f for f in g["files"] if f is not best]
+            items += [{"hash": g["hash"], "size": g["size"], "count": len(g["files"]), "pool": f["pool"], "path": f["path"]}
+                      for f in dels]
+            freed += g["size"] * len(dels)
+            if len(keep_s) < samples:
+                keep_s.append({"keep": best["path"], "delete": [f["path"] for f in dels]})
+        return {"groups": n_groups, "items": items, "files": len(items), "bytes": freed,
+                "conflicts": n_conf, "conflict_samples": conflicts, "samples": keep_s}
 
     def select_pattern(self, count_only=False):
         """Mustererkennung: Dateien wie „Foto (1).jpg“, „Foto - Kopie.jpg“, „Foto copy 2.jpg“ markieren,

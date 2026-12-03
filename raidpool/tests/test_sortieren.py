@@ -284,6 +284,30 @@ check(app.dupes.deleted == [{"pool": "p1", "path": f"{B}/b/DJI_0042.MP4"}], "Lö
 dl = [t for t in k.tools() if t["name"] == "dupes_delete"][0]
 check(dl["annotations"]["destructiveHint"] is True, "Löschen als zerstörend gekennzeichnet")
 
+print("Duplikate automatisch auswählen")
+from nas import dupes as D  # noqa: E402
+
+
+def grp(h, *paths):
+    return {"hash": h, "size": 100, "files": [{"pool": "p1", "path": x, "mtime": 0} for x in paths]}
+
+
+dd = D.DupeFinder.__new__(D.DupeFinder)
+G = [grp("a", f"{B}/Personen/anna/Videos/Urlaub am Meer.mp4", f"{B}/Personen/anna/Videos/Urlaub am Meer (2).mp4"),
+     grp("b", f"{B}/Personen/anna/Videos/0h1h8st1leu6clnnx.mp4", f"{B}/Zu entscheiden/Unklar/Strandtag.mp4"),
+     grp("c", f"{B}/Personen/anna/Videos/Grillabend.mp4", f"{B}/Personen/max/Videos/Grillabend.mp4"),
+     grp("d", f"{B}/Zu entscheiden/Unklar/DJI_0042.MP4", f"{B}/Zu entscheiden/Unklar/x/DJI_0042-Ab3dE9xQ.MP4"),
+     grp("e", f"{B}/Personen/anna/Videos/Wanderung.mp4", "anderswo/Wanderung.mp4")]
+dd._all_groups = lambda search="", show_ignored=False, folder=None: G
+r = dd.select_smart({"pool": "p1", "path": B, "sub": True})
+dels = {i["path"] for i in r["items"]}
+check(f"{B}/Personen/anna/Videos/Urlaub am Meer (2).mp4" in dels, "Kopie-Endung fliegt raus")
+check(f"{B}/Zu entscheiden/Unklar/Strandtag.mp4" in dels and f"{B}/Personen/anna/Videos/0h1h8st1leu6clnnx.mp4" not in dels,
+      "sortierte Datei bleibt, auch mit schlechterem Namen")
+check(r["conflicts"] == 1 and not any("Grillabend" in x for x in dels), "zwei Besitzer: Konflikt, nichts gelöscht")
+check(f"{B}/Zu entscheiden/Unklar/x/DJI_0042-Ab3dE9xQ.MP4" in dels, "nur unsortiert: Zufallskennung fliegt raus")
+check(not any("Wanderung" in x for x in dels) and r["groups"] == 4, "Gruppen mit Dateien außerhalb bleiben unberührt")
+
 print("Ordnernamen nutzen und neue Namen anlegen")
 check(S.meaningful("Gartenfest Abend") and not S.meaningful("0gmmqg19ima8norh2o4h2_source-Ad09HO83")
       and not S.meaningful("IMG_0104") and not S.meaningful("1424781309206-0"), "sinnvolle / nichtssagende Namen")

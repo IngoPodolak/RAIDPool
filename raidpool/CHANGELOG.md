@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.56.46 – Duplikate automatisch auswählen
+- Neues KI-Werkzeug dupes_auto: wählt für einen Ordner je Gruppe die Datei zum Behalten – bevorzugt außerhalb von
+  „Zu entscheiden“/Ablage-Ordnern, mit dem aussagekräftigsten Namen (ohne Kopie-Endung, ohne Zufallskennung).
+  Liegen sortierte Kopien bei verschiedenen Besitzern (z. B. zwei Personen-Ordnern), bleibt die Gruppe unberührt und
+  wird als Konflikt gemeldet. Ohne apply nur Vorschau; Löschen nur mit Bestätigung, in den Papierkorb.
+
 ## 0.56.45 – KI-Schnittstelle: Duplikate
 - Neue Werkzeuge: dupes_status und dupes_groups (Ergebnisse lesen, auch gefiltert nach Ordner); mit „Aktionen
   erlauben“ zusätzlich dupes_scan (gezielte Suche in Ordnern) und dupes_delete (in den Papierkorb, nur mit
