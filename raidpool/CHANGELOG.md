@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.56.38 – Sortieren: bekannte Seiten direkt als Serie
+- Folgen von Seiten aus der Liste „Seiten/Studios“ kommen direkt in den Serienordner (z. B. `Serien/SeiteA`) statt
+  unter „Zu entscheiden“; unbekannte Serien landen weiter dort.
+- Ordner bekannter Seiten, die noch unter „Zu entscheiden“ oder unter einem Kürzel liegen („sa“, „SeiteA“), werden in
+  den Serienordner zusammengeführt.
+
 ## 0.56.37 – Sortieren: nicht Erkanntes nochmal prüfen
 - Ein Profil prüft bei jeder Vorschau auch den Rest-Ordner und „Zu entscheiden“ der Serien nochmal mit den aktuellen
   Regeln und Listen; was jetzt passt, wird mit einsortiert, der Rest bleibt liegen. Fertige Serienordner (mit

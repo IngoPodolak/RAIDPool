@@ -982,6 +982,23 @@ class Sorter:
         series_new = {}
         sites = {}
         site_alias = {}
+        site_main = {}
+
+        def series_dir(r, base):
+            """Ordner der Serie: bekannte Seiten (eigene Liste) direkt unter dem Serienordner, sonst vorhandener
+            Ordner oder neu unter „Zu entscheiden“."""
+            main = site_main.get(r["id"], {}).get(compact(base, False))
+            if main:
+                top = join(target, r["folder"] or r["new"])
+                for name, path in self._children(db, pool, top).items():
+                    if compact(name, False) == compact(main, False) and not in_source(path):
+                        return path
+                return join(top, safe_name(main))
+            key = compact(base, drop)
+            sp = series_existing[r["id"]].get(key)
+            if sp is None:
+                sp = series_new.setdefault((r["id"], key), join(target, r["new"] or r["folder"], safe_name(base)))
+            return sp
         for r in prof["rules"]:
             if r["type"] == "parts" and r["on"]:
                 m = Matcher(False)
@@ -1001,6 +1018,7 @@ class Sorter:
                         alias.setdefault(compact(x, False), parts[0])
                 sites[r["id"]] = m
                 site_alias[r["id"]] = alias
+                site_main[r["id"]] = {compact(v, False): v for v in alias.values()}
 
         def add(src_dir, u, dst_dir, rule, note="", cleanup=None):
             src = join(src_dir, u["name"])
@@ -1064,9 +1082,7 @@ class Sorter:
                         rest = site_rest(nm, words_of_prefix(nm, site[1]))
                         if isinstance(tgt, tuple):
                             base = tgt[1]
-                            key = compact(base, drop)
-                            sp = series_existing[r["id"]].get(key) or series_new.setdefault(
-                                (r["id"], key), join(target, r["new"] or r["folder"], safe_name(base)))
+                            sp = series_dir(r, base)
                         else:
                             sp = tgt
                         if u["dir"]:
@@ -1078,10 +1094,7 @@ class Sorter:
                             continue
                         base, n = fp
                         ftitle, note = None, ""
-                    key = compact(base, drop)
-                    sp = series_existing[r["id"]].get(key)
-                    if sp is None:
-                        sp = series_new.setdefault((r["id"], key), join(target, r["new"] or r["folder"], safe_name(base)))
+                    sp = series_dir(r, base)
                     sub = safe_name(ftitle) if ftitle else \
                         r["sub"].replace("{n}", f"{(n or 1):02d}").replace("{name}", safe_name(base))
                     if rel:                       # Release-Ordner: Inhalt direkt in die Folge(n)
@@ -1249,6 +1262,21 @@ class Sorter:
                 d = rest_dest(u)
                 if d is not None:
                     add(source, u, d, "rest", "")
+
+        # --- Serienordner bekannter Seiten zusammenführen: „Zu entscheiden/sa“, „Zu entscheiden/SeiteA“ → „Serien/SeiteA“
+        for r in prof["rules"]:
+            if r["type"] != "parts" or not r["on"] or not site_alias.get(r["id"]):
+                continue
+            for base in dict.fromkeys(x for x in (join(target, r["folder"]), join(target, r["new"])) if x):
+                for name, path in sorted(self._children(db, pool, base).items()):
+                    main = site_alias[r["id"]].get(compact(name, False))
+                    if not main:
+                        continue
+                    dest = series_dir(r, main)
+                    if dest == path:
+                        continue
+                    for v in units_of(path):
+                        add(path, v, dest, r["id"], f"zusammengeführt mit „{main}“", cleanup=path)
 
         # --- 2) Aufräumen: Typ-Unterordner herstellen, Alias-Ordner zusammenführen
         for t in (prof["tidy"] if mode != "recheck" else []):

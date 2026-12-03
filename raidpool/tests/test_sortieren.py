@@ -395,7 +395,7 @@ s.preview(p6["id"])
 got = {i["src"][len(N5) + 1:]: i["dst_dir"] for i in s.plan["items"]}
 for k2, v in got.items():
     print("     ", k2, "→", v)
-XA = f"{B}/Serien/Zu entscheiden/Seite-A"
+XA = f"{B}/Serien/Seite-A"                    # bekannte Seite: direkt unter „Serien“
 check(got["seite-a blaue stunde-lrg/1.jpg"] == f"{XA}/blaue stunde", "seite-a Ordner → Serie Seite-A, Folge = Titel, Inhalt flach")
 check(got["seite-a roter faden zwei-lrg/v.mp4"] == f"{XA}/roter faden zwei", "zweite Folge")
 check(got["Seite-A.Gruene.Wiese.1080p.mp4"] == f"{XA}/Gruene Wiese", "andere Schreibweise, Datei")
@@ -441,12 +441,22 @@ s.preview(p8["id"])
 got = {i["name"]: i["dst_dir"] for i in s.plan["items"]}
 for k2, v in got.items():
     print("     ", k2, "→", v)
-check(got["sb.14.03.27.max.muster.der.gaertner.mp4"] == f"{SZ}/SeiteB/2014-03-27 max muster der gaertner", "Kürzel sb → SeiteB, Datum ohne Kennwort")
-check(got["SeiteB.15.01.06.Lena.Ein.Neuer.Tag.Marke.1080p.MP4-Grp.mp4"] == f"{SZ}/SeiteB/2015-01-06 Lena Ein Neuer Tag", "volle Schreibweise gleiche Serie")
-check(got["sc.13.11.12.lena.am.see.mp4"].startswith(f"{SZ}/SeiteC/"), "sc → SeiteC")
+check(got["sb.14.03.27.max.muster.der.gaertner.mp4"] == f"{B}/Serien/SeiteB/2014-03-27 max muster der gaertner", "Kürzel sb → SeiteB, Datum ohne Kennwort")
+check(got["SeiteB.15.01.06.Lena.Ein.Neuer.Tag.Marke.1080p.MP4-Grp.mp4"] == f"{B}/Serien/SeiteB/2015-01-06 Lena Ein Neuer Tag", "volle Schreibweise gleiche Serie")
+check(got["sc.13.11.12.lena.am.see.mp4"].startswith(f"{B}/Serien/SeiteC/"), "sc → SeiteC")
 p8 = s.save_profile(dict(p8, rules=[dict(p8["rules"][0], sites=["SeiteB|sb|SeiteC|sc"])]))
 s.preview(p8["id"])
-check({i["dst_dir"].split("/")[3] for i in s.plan["items"]} == {"SeiteB"}, "eigene Liste: alles eine Serie")
+check({i["dst_dir"].split("/")[2] for i in s.plan["items"]} == {"SeiteB"}, "eigene Liste: alles eine Serie")
+
+print("Kürzel-Ordner bekannter Seiten zusammenführen")
+mk(f"{B}/Serien/Zu entscheiden/sb/2014-01-02 alt eins/a.mp4")
+mk(f"{B}/Serien/Zu entscheiden/SeiteB/2014-01-03 alt zwei/b.mp4")
+reindex()
+s.preview(p8["id"])
+got = {i["src"]: i["dst_dir"] for i in s.plan["items"]}
+check(got.get(f"{B}/Serien/Zu entscheiden/sb/2014-01-02 alt eins") == f"{B}/Serien/SeiteB"
+      and got.get(f"{B}/Serien/Zu entscheiden/SeiteB/2014-01-03 alt zwei") == f"{B}/Serien/SeiteB",
+      "„Zu entscheiden/sb“ und „Zu entscheiden/SeiteB“ → „Serien/SeiteB“")
 
 print("Vorschau im Hintergrund")
 r = s.preview_start(p6["id"])
