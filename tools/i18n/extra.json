@@ -1306,5 +1306,11 @@
  "Die eigenen Listen durch den Inhalt dieser Datei ersetzen?": "Replace your own lists with the content of this file?",
  "ein Eintrag pro Zeile": "one entry per line",
  "Wird geladen …": "Loading …",
- "leer = Liste „Seiten/Studios“ aus den eigenen Wortlisten": "empty = “Sites/studios” list from your own word lists"
+ "leer = Liste „Seiten/Studios“ aus den eigenen Wortlisten": "empty = “Sites/studios” list from your own word lists",
+ "Nicht Erkannte nochmal prüfen": "Recheck unrecognised",
+ "Nicht Erkannte nochmal geprüft": "Unrecognised rechecked",
+ "Nicht Erkanntes bei jeder Vorschau nochmal prüfen": "Recheck unrecognised items with every preview",
+ "Nicht Erkanntes nochmal prüfen: „{}“": "Rechecking unrecognised: “{}”",
+ "Nur den Rest-Ordner und „Zu entscheiden“ der Serien mit den aktuellen Regeln und Listen nochmal durchgehen": "Go through only the rest folder and the series' “Zu entscheiden” again with the current rules and lists",
+ "Rest-Ordner und „Zu entscheiden“ der Serien werden bei jeder Vorschau mit den aktuellen Regeln und Listen nochmal geprüft; was dann passt, wird mit einsortiert, der Rest bleibt liegen": "The rest folder and the series' “Zu entscheiden” are rechecked with every preview using the current rules and lists; what fits is sorted in, the rest stays"
 }

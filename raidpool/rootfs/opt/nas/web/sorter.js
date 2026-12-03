@@ -124,6 +124,7 @@ function szEditor() {
     </div>
     <div class="field"><label>Was keine Regel trifft, kommt nach … <span class="muted small">(leer = liegen lassen · {name} = eigener Ordner je Eintrag)</span></label>
       <input type="text" value="${esc(d.fallback)}" placeholder="liegen lassen" onchange="szSet('fallback',this.value)"></div>
+    <label class="row small" style="margin-top:6px" title="Rest-Ordner und „Zu entscheiden“ der Serien werden bei jeder Vorschau mit den aktuellen Regeln und Listen nochmal geprüft; was dann passt, wird mit einsortiert, der Rest bleibt liegen"><input type="checkbox" ${d.recheck !== false ? "checked" : ""} onchange="szSet('recheck',this.checked)"> Nicht Erkanntes bei jeder Vorschau nochmal prüfen</label>
 
     <details style="margin-top:12px"><summary class="small" style="cursor:pointer"><b>Aufräumen, Zusatznamen und weitere Einstellungen</b></summary>
       <div class="field"><label>Aufräumen in … <span class="muted small">(in jedem Unterordner lose Dateien und Unterordner in die Typ-Ordner legen, Zusatznamen-Ordner zusammenführen)</span></label>
@@ -155,6 +156,7 @@ function szEditor() {
     <div class="row spread" style="margin-top:14px;flex-wrap:wrap">
       <span class="small muted">${st0()}</span>
       <div class="row"><button class="btn" onclick="szSave()" ${sz.dirty ? "" : "disabled"}>Speichern</button>
+      <button class="btn" onclick="szPreview('recheck')" ${window.sorterRunning() ? "disabled" : ""} title="Nur den Rest-Ordner und „Zu entscheiden“ der Serien mit den aktuellen Regeln und Listen nochmal durchgehen">Nicht Erkannte nochmal prüfen</button>
       <button class="btn primary" onclick="szPreview()" ${window.sorterRunning() ? "disabled" : ""}>${szPreviewBusy() ? "Vorschau wird erstellt …" : "Vorschau erstellen"}</button></div>
     </div>
   </details></div>`;
@@ -338,10 +340,10 @@ function szWatchPreview() {
     }
   }, 1000);
 }
-window.szPreview = async () => {
+window.szPreview = async (mode) => {
   try {
     if (sz.dirty || !sz.draft.id) await szSaveNow();
-    await api("sorter/preview", { id: sz.profId });
+    await api("sorter/preview", { id: sz.profId, mode: mode || "all" });
     await window.renderSorter();
     const c = $("#sz-busy"); if (c) c.scrollIntoView({ behavior: "smooth", block: "center" });
     szWatchPreview();
@@ -357,7 +359,7 @@ function szPlanCard() {
   const sg = p.suggest || { aliases: [], tokens: [] };
   const old = p.profile !== sz.profId;
   return `<div class="card" id="sz-plan">
-    <div class="row spread" style="flex-wrap:wrap"><h3 style="margin:0">Vorschau „${esc(p.profile_name)}“</h3>
+    <div class="row spread" style="flex-wrap:wrap"><h3 style="margin:0">${p.mode === "recheck" ? "Nicht Erkannte nochmal geprüft" : "Vorschau"} „${esc(p.profile_name)}“</h3>
       <span class="small muted">erstellt ${fmtTime(p.created)} in ${p.took} s · Index-Stand ${fmtTime(p.index_time)}</span></div>
     ${old ? '<div class="banner warn">Diese Vorschau gehört zu einem anderen Profil.</div>' : ""}
     <div class="stats">

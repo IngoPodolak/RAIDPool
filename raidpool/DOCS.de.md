@@ -291,6 +291,8 @@ Reiter **Sortieren** räumt Ordner nach Regeln auf – zuerst als Vorschau, vers
 - **Verschieben:** im selben Pool, ohne Überschreiben (Dateien bekommen „(2)“, Ordner werden
   zusammengeführt), mit niedriger Priorität. Jeder Lauf wird protokolliert und lässt sich unter
   „Letzte Läufe“ rückgängig machen – auch nach einem Neustart.
+- **Nicht Erkanntes nochmal prüfen:** Rest-Ordner und „Zu entscheiden“ der Serien werden bei jeder Vorschau mit
+  geprüft (abschaltbar); der Knopf „Nicht Erkannte nochmal prüfen“ prüft nur diese Ordner.
 - **Eigene Wortlisten:** Kennwörter für Releases, Seiten/Studios (mit Kürzeln „Name|kurz“), Allerwelts- und Füllwörter –
   im Reiter bearbeiten, importieren und exportieren; sie liegen nur auf dem Server.
 - **Exportieren / Importieren:** Profil als JSON-Datei sichern (oder für einen anderen RAIDPool) und wieder

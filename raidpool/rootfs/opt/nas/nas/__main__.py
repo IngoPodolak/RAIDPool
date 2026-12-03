@@ -28,7 +28,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.36"
+VERSION = "0.56.37"
 
 log = logging.getLogger("nas")
 
@@ -1050,7 +1050,7 @@ class App:
                 return self.sorter.import_profile(body.get("data"), body.get("pool") or None,
                                                   body.get("fallback_pool") or None, body.get("replace") or None)
             if a == "preview":
-                return self.sorter.preview_start(body["id"])
+                return self.sorter.preview_start(body["id"], body.get("mode") or "all")
             if a == "item":
                 return self.sorter.set_item(body["plan"], body.get("i"), body.get("skip"), body.get("dst_dir"),
                                             body.get("all_rule"))

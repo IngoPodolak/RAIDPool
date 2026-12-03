@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.56.37 – Sortieren: nicht Erkanntes nochmal prüfen
+- Ein Profil prüft bei jeder Vorschau auch den Rest-Ordner und „Zu entscheiden“ der Serien nochmal mit den aktuellen
+  Regeln und Listen; was jetzt passt, wird mit einsortiert, der Rest bleibt liegen. Fertige Serienordner (mit
+  Folgen-Ordnern) bleiben unberührt. Abschaltbar je Profil – ein zweites Profil zum Nachsortieren ist nicht mehr nötig.
+- Neuer Knopf **„Nicht Erkannte nochmal prüfen“**: Vorschau nur für diese Ordner, z. B. nach dem Ergänzen der Listen.
+
 ## 0.56.36 – Sortieren: Seitenliste immer aktuell
 - Profile übernehmen die Liste „Seiten/Studios“ nicht mehr fest beim Speichern: Ist im Profil keine eigene Liste
   eingetragen, gilt immer die aktuelle Liste aus den eigenen Wortlisten.

@@ -542,6 +542,7 @@ class Sorter:
         p["fallback"] = (p.get("fallback") if p.get("fallback") is not None else UNDECIDED + "/Unklar").strip("/")
         p["drop_digits"] = bool(p.get("drop_digits", True))
         p["folder_names"] = p.get("folder_names", True) is not False
+        p["recheck"] = p.get("recheck", True) is not False          # nicht Erkanntes jedes Mal nochmal prüfen
         p["flatten"] = p.get("flatten", True) is not False          # Aufräumen: Unterordner auflösen
         p["image_sets"] = p.get("image_sets", True) is not False    # reine Bildordner als Bilderserie behalten
         try:
@@ -746,7 +747,7 @@ class Sorter:
     def preview_running(self):
         return bool(self.pjob and self.pjob.get("running"))
 
-    def preview_start(self, pid):
+    def preview_start(self, pid, mode="all"):
         """Vorschau im Hintergrund erstellen – die Oberfläche zeigt solange den Fortschritt (sorter/status → preview_job)."""
         prof = self.profile(pid)
         if not self.settings.pool(prof["pool"]):
@@ -758,7 +759,7 @@ class Sorter:
 
         def run():
             try:
-                self.preview(pid)
+                self.preview(pid, mode)
             except Exception as err:  # noqa: BLE001
                 log.exception("Sortier-Vorschau")
                 if self.pjob:
@@ -768,8 +769,9 @@ class Sorter:
         threading.Thread(target=run, daemon=True, name="sorter-preview").start()
         return {"ok": True, "started": True}
 
-    def preview(self, pid):
-        prof = self.profile(pid)
+    def preview(self, pid, mode="all"):
+        """mode: all = Quelle + (wenn eingestellt) nicht Erkanntes; recheck = nur nicht Erkanntes nochmal prüfen."""
+        prof = dict(self.profile(pid), _mode=mode if mode in ("all", "recheck") else "all")
         pool = prof["pool"]
         if not self.settings.pool(pool):
             raise ValueError("Pool nicht gefunden")
@@ -793,6 +795,7 @@ class Sorter:
         except Exception:  # noqa: BLE001
             pass
         plan.update(id=uuidlib.uuid4().hex[:8], profile=pid, profile_name=prof["name"], pool=pool, ignore=prof["ignore"],
+                    mode=prof["_mode"], sources=plan.pop("sources", []),
                     created=time.time(), took=round(time.time() - t0, 2),
                     index_time=(scan or {}).get("finished"))
         self._summarize(plan)
@@ -826,9 +829,39 @@ class Sorter:
                 return k[1], k[2]
             return None
 
+        # --- Was wird sortiert: die Quelle und (wenn eingestellt) die Ordner mit nicht Erkanntem
+        mode = prof.get("_mode", "all")
+        main_on = mode != "recheck" and prof.get("source_on", True) is not False
+        rechk = []
+        if prof.get("recheck", True) or mode == "recheck":
+            cands = []
+            if prof["fallback"]:
+                cands.append(join(target, prof["fallback"].split("{")[0]))
+            for r in prof["rules"]:
+                if not r["on"]:
+                    continue
+                if r["type"] == "parts" and (r["new"] or r["folder"]):
+                    cands.append(join(target, r["new"] or r["folder"]))
+                if r["type"] == "known" and r["multi"]:
+                    cands.append(join(target, r["multi"].split("{")[0]))
+            for c in cands:
+                if c and c != target and c not in rechk and not (source and (is_under(c, source) or is_under(source, c))):
+                    rechk.append(c)
+        sources_all = ([source] if main_on else []) + rechk
+
         def in_source(path):
             """Ordner, die selbst sortiert werden, zählen nicht als bekannte Namen oder Serien."""
-            return bool(source) and is_under(path, source) and path != source
+            return any(is_under(path, x) and path != x for x in sources_all if x)
+
+        sub_res = [re.compile("^" + re.escape(r["sub"]).replace(re.escape("{n}"), r"\d+").replace(re.escape("{name}"), ".*") + "$", re.I)
+                   for r in prof["rules"] if r["type"] == "parts"]
+
+        def is_series_dir(path):
+            """Schon fertig angelegter Serienordner (enthält Folgen-Ordner) – beim Nachprüfen nicht anfassen."""
+            for name in self._children(db, pool, path):
+                if re.match(r"^\d{4}-\d\d-\d\d", name) or any(rx.match(name) for rx in sub_res):
+                    return True
+            return False
 
         # Ordner, die von Regeln/Aufräumen benutzt werden, sind keine zu sortierenden Einträge
         protected = set()
@@ -878,7 +911,7 @@ class Sorter:
         self._phase("Neue Namen suchen")
         # --- neue Namen: wiederkehrende „Name - Titel“, „name-2020-01-31 …“ und Ordner, die wie ein Name heißen
         new_paths = set()
-        if any(r["type"] == "known" and r["on"] and r["new"] for r in prof["rules"]) and prof.get("source_on", True) is not False:
+        if any(r["type"] == "known" and r["on"] and r["new"] for r in prof["rules"]) and sources_all:
             counts, shown = {}, {}
 
             def count(name, is_dir):
@@ -908,8 +941,9 @@ class Sorter:
                     if u["dir"] and depth < prof["descend"]:
                         collect(join(path, u["name"]), depth + 1)
 
-            walk(source, 0)
-            collect(source, 0)
+            for x in sources_all:
+                walk(x, 0)
+                collect(x, 0)
             min_new = min((r["new_min"] for r in prof["rules"] if r["type"] == "known" and r["on"] and r["new"]), default=2)
             for key, disp in frequent_names(names_seen, max(2, min_new)).items():
                 k2 = compact(disp, drop)
@@ -1192,26 +1226,32 @@ class Sorter:
                         return True
             return False
 
-        # --- 1) Quelle: jeder Eintrag direkt im Quellordner (Ordner ggf. geöffnet)
+        # --- 1) Quelle (und Ordner mit nicht Erkanntem): jeder Eintrag direkt darin (Ordner ggf. geöffnet)
         unmatched = []
-        if prof.get("source_on", True) is not False:
-            top = units_of(source)
+        for src_base in sources_all:
+            is_main = main_on and src_base == source
+            top = units_of(src_base)
+            if not is_main:
+                top = [u for u in top if not (u["dir"] and is_series_dir(join(src_base, u["name"])))]
             for u in top:                    # „Titel (1)“ und „Titel (2)“ nebeneinander = Teile
                 k = paren_key(stem(u["name"], u["dir"]))
                 if k:
                     paren_count[k[0]] = paren_count.get(k[0], 0) + 1
-            self._phase("Einträge zuordnen", 0, len(top))
+            self._phase("Einträge zuordnen" if is_main else f"Nicht Erkanntes nochmal prüfen: „{src_base.rsplit('/', 1)[-1]}“",
+                        0, len(top))
             for k, u in enumerate(top):
                 self._phase(done=k)
-                if place(source, u, [], 0):
+                if place(src_base, u, [], 0):
                     continue
+                if not is_main:
+                    continue                 # bleibt, wo es ist
                 unmatched.append(u)
                 d = rest_dest(u)
                 if d is not None:
                     add(source, u, d, "rest", "")
 
         # --- 2) Aufräumen: Typ-Unterordner herstellen, Alias-Ordner zusammenführen
-        for t in prof["tidy"]:
+        for t in (prof["tidy"] if mode != "recheck" else []):
             base = join(target, t)
             subs = self._children(db, pool, base)
             by_name = {n.casefold(): p for n, p in subs.items()}
@@ -1260,7 +1300,7 @@ class Sorter:
 
         # --- Vorschläge: ähnliche Ordnernamen (mögliche Aliase) und häufige Namensteile im Rest
         self._phase("Vorschläge sammeln")
-        return {"items": items, "suggest": {"aliases": self._alias_suggestions(db, prof, known_names),
+        return {"items": items, "sources": sources_all, "suggest": {"aliases": self._alias_suggestions(db, prof, known_names),
                                              "tokens": self._token_suggestions(unmatched, prof)}}
 
     def _alias_suggestions(self, db, prof, known_names):
@@ -1335,8 +1375,8 @@ class Sorter:
         p = self.plan
         if not p:
             return None
-        return {k: p[k] for k in ("id", "profile", "profile_name", "pool", "created", "took", "index_time",
-                                  "summary", "suggest")} | {"skipped": sum(1 for i in p["items"] if i["skip"])}
+        return {k: p.get(k) for k in ("id", "profile", "profile_name", "pool", "created", "took", "index_time",
+                                      "summary", "suggest", "mode", "sources")} | {"skipped": sum(1 for i in p["items"] if i["skip"])}
 
     def items(self, plan_id, offset=0, limit=100, q="", rule="", only=""):
         p = self.plan

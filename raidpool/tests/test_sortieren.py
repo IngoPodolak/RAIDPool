@@ -485,6 +485,38 @@ check(got.get("Sommerkurs (1)/a.mp4") == f"{N8}/Sommerkurs/Folge 01" and got.get
       "(1)/(2) nebeneinander → Folgen derselben Serie")
 check("Einzelstueck (1)" not in got and "Einzelstueck (1)/c.mp4" not in got, "einzelnes (1) ist kein Teil")
 check(got.get("Titel.Eins.Marke.DVDRip.XviD-Grp/d.avi") == f"{N8}/Titel Eins/Folge 01", "Release in „Serien/Zu entscheiden“ wird nachsortiert")
+print("Nicht Erkanntes nochmal prüfen")
+NA = f"{B}/NeuA"
+U = f"{B}/Zu entscheiden/Unklar"
+mk(f"{NA}/CarlaTest Strand.jpg")
+mk(f"{U}/carla_test nachtrag.jpg")
+mk(f"{U}/voellig unklar.mp4")
+mk(f"{B}/Serien/Zu entscheiden/Fertige Serie/Folge 01/x.mp4")
+mk(f"{B}/Serien/Zu entscheiden/Titel.Zwei.Marke.DVDRip.XviD-Grp/e.avi")
+reindex()
+pa = s.save_profile({"name": "Eins", "pool": "p1", "source": NA, "target": B, "fallback": "Zu entscheiden/Unklar",
+                     "rules": [{"type": "parts", "folder": "Serien", "new": "Serien/Zu entscheiden", "sub": "Folge {n}"},
+                               {"type": "known", "folders": ["Personen"]}]})
+check(pa["recheck"] is True, "nochmal prüfen ist Standard")
+meta = s.preview(pa["id"])
+got = {i["src"]: i["dst_dir"] for i in s.plan["items"]}
+for k2, v in got.items():
+    print("     ", k2, "→", v)
+check(got.get(f"{NA}/CarlaTest Strand.jpg") == f"{P}/CarlaTest/Bilder", "Quelle wie gewohnt")
+check(got.get(f"{U}/carla_test nachtrag.jpg") == f"{P}/CarlaTest/Bilder", "aus „Unklar“ jetzt erkannt")
+check(f"{U}/voellig unklar.mp4" not in got, "weiter Unklares bleibt liegen")
+check(got.get(f"{B}/Serien/Zu entscheiden/Titel.Zwei.Marke.DVDRip.XviD-Grp/e.avi") == f"{B}/Serien/Zu entscheiden/Titel Zwei/Folge 01",
+      "„Zu entscheiden“ der Serien nachsortiert")
+check(not any("Fertige Serie" in k2 for k2 in got), "fertiger Serienordner bleibt unberührt")
+check(set(meta["sources"]) >= {NA, U, f"{B}/Serien/Zu entscheiden"}, "Vorschau nennt alle geprüften Ordner")
+meta = s.preview(pa["id"], "recheck")
+got = {i["src"]: i["dst_dir"] for i in s.plan["items"]}
+check(f"{NA}/CarlaTest Strand.jpg" not in got and f"{U}/carla_test nachtrag.jpg" in got and meta["mode"] == "recheck",
+      "„Nicht Erkannte nochmal prüfen“: nur die Ordner mit nicht Erkanntem")
+s.save_profile(dict(pa, recheck=False))
+s.preview(pa["id"])
+check(not any(k2.startswith(U) for k2 in (i["src"] for i in s.plan["items"])), "abgeschaltet: nur die Quelle")
+
 print("Eigene Listen speichern")
 old = S.read_lists()
 r = S.save_lists({"release_marks": "marke\nkennung", "sites": ["Seite-A", "SeiteB|sb", "SeiteC|sc"]})

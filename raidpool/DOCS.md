@@ -181,6 +181,8 @@ The **Sorting** tab tidies folders by rules – as a preview first; nothing is m
   (CSV download), suggestions for similar folder names and frequent name parts. Items can be
   deselected or redirected.
 - **Move:** within the pool, never overwrites, low priority, every run logged and undoable.
+- **Recheck unrecognised:** the rest folder and the series' "Zu entscheiden" are rechecked with every preview
+  (optional); the button "Recheck unrecognised" checks only these folders.
 - **Own word lists:** release markers, sites/studios ("Name|abbr"), common and filler words – edit, import and export
   them in the tab; they are stored only on the server.
 - **Export / import:** save a profile as a JSON file (backup or for another RAIDPool) and load it again –

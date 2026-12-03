@@ -592,8 +592,9 @@ class Mcp:
                   "pool": {"type": "string", "description": "Pool erzwingen (Name oder ID); sonst Pool aus den Daten"},
                   "replace": {"type": "string", "description": "vorhandenes Profil (ID oder Name), das ersetzt wird"}}, ["data"]),
                 ("sorter_preview", "Vorschau für ein Profil erstellen – liest nur den Datei-Index, verschiebt nichts. "
+                 "recheck_only=true: nur nicht Erkanntes (Rest-Ordner, „Zu entscheiden“ der Serien) nochmal prüfen. "
                  "Liefert Zusammenfassung je Regel, die häufigsten Zielordner und Vorschläge (ähnliche Ordnernamen, häufige Namensteile).",
-                 {"profile": prof}, ["profile"]),
+                 {"profile": prof, "recheck_only": {"type": "boolean", "default": False}}, ["profile"]),
                 ("sorter_adjust", "Einträge der Vorschau abwählen/wieder wählen oder auf einen anderen Zielordner (Pfad im Pool, ohne Poolnamen) umleiten. "
                  "Entweder 'changes' für einzelne Einträge oder 'all_rule' für alle Einträge einer Regel.",
                  {"plan": plan,
@@ -684,7 +685,7 @@ class Mcp:
         sz = self.app.sorter
         if sz.preview_running():
             raise ValueError("Eine Vorschau wird gerade erstellt – bitte kurz warten und sorter_status prüfen")
-        meta = sz.preview(sz.find_profile(a.get("profile"))["id"])
+        meta = sz.preview(sz.find_profile(a.get("profile"))["id"], "recheck" if a.get("recheck_only") else "all")
         plan = sz.plan or {}
         dests = collections.Counter(it["dst_dir"] for it in plan.get("items", []))
         meta["top_destinations"] = [{"folder": d, "entries": n} for d, n in dests.most_common(60)]
