@@ -664,6 +664,11 @@ class App:
                                      g("ignored") == "1", g("sort", "wasted"), folder)
         if path == "dupes/folders":
             return self.dupes.folders()
+        if path == "dupes/smart":
+            r = self.dupes.select_smart({"pool": g("fpool"), "path": g("fpath", ""), "sub": True},
+                                        int(g("depth", 2)), int(g("samples", 15)))
+            r.pop("items")
+            return r
         if path == "dupes/ignored":
             return self.dupes.ignored_list()
         if path == "browse":
@@ -1076,6 +1081,10 @@ class App:
             return {"ok": True}
         if path == "dupes/delete":
             return self.dupes.delete_async(body["items"])
+        if path == "dupes/smart_delete":
+            r = self.dupes.select_smart({"pool": body["pool"], "path": body.get("path", ""), "sub": True},
+                                        int(body.get("depth", 2)), 0)
+            return self.dupes.delete_async([{"pool": i["pool"], "path": i["path"]} for i in r["items"]])
         if path == "dupes/select":
             if body.get("kind") == "pattern":
                 return self.dupes.select_pattern()

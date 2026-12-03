@@ -5,6 +5,7 @@
   „Zu entscheiden“/Ablage-Ordnern, mit dem aussagekräftigsten Namen (ohne Kopie-Endung, ohne Zufallskennung).
   Liegen sortierte Kopien bei verschiedenen Besitzern (z. B. zwei Personen-Ordnern), bleibt die Gruppe unberührt und
   wird als Konflikt gemeldet. Ohne apply nur Vorschau; Löschen nur mit Bestätigung, in den Papierkorb.
+- Dieselbe Auswahl auch über die Programmschnittstelle (dupes/smart, dupes/smart_delete).
 
 ## 0.56.45 – KI-Schnittstelle: Duplikate
 - Neue Werkzeuge: dupes_status und dupes_groups (Ergebnisse lesen, auch gefiltert nach Ordner); mit „Aktionen
