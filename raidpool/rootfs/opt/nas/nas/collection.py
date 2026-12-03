@@ -66,9 +66,28 @@ def defaults(p):
     return p
 
 
+TECH = {"mp4", "avi", "wmv", "mkv", "mov", "flv", "mpg", "mpeg", "source", "video", "videos", "clip", "clips",
+        "movie", "sample", "part", "scene", "full", "high", "low", "web", "img", "dsc", "dscn", "image", "images",
+        "pic", "pics", "bild", "bilder", "foto", "fotos", "photo", "photos", "file", "datei", "new", "neu", "copy",
+        "kopie", "download", "temp", "test", "unbenannt", "untitled"}
+
+
+def _word_ok(w):
+    lw = w.casefold()
+    letters = len(re.findall(r"[^\W\d_]", w))
+    if letters < 4 or letters * 2 < len(w) or lw in TECH:
+        return False
+    if len(re.findall(r"(?<=\d)(?=\D)|(?<=\D)(?=\d)", w)) >= 3:
+        return False
+    return bool(re.search(r"[aeiouyäöü]", lw))
+
+
 def title_ok(s):
-    """Taugt der Name als Titel? Nein bei Nummern, Auflösungs-/Bitraten-Kennungen und Zufallszeichen."""
+    """Taugt der Name als Titel? Nein bei Nummern, Auflösungs-/Bitraten-Kennungen und Zufallszeichen.
+    Allerweltswörter aus den Wortlisten zählen hier mit – ein Filmtitel darf aus ihnen bestehen."""
     if S.meaningful(s):
+        return True
+    if any(_word_ok(w) for w in re.split(r"[^\w]+", s) if w):
         return True
     other = sum(1 for ch in s if ch.isalpha() and not ("a" <= ch.lower() <= "z" or ch in "äöüßéèáàíóúñç"))
     return other >= 6                                         # andere Schrift (z. B. kyrillisch)
@@ -223,7 +242,8 @@ def build(sz, db, prof):
         n, p = fu["name"], S.join(FILM, fu["name"])
         if in_source(p):
             continue
-        if fu["kind"] == "image":
+        fk = [v["kind"] for _, v in files_in(p)]
+        if fk.count("image") > max(fk.count("video"), 0) * 3 or (fk and "video" not in fk):
             pic_films.append(fu)                    # überwiegend Bilder – war nie ein Film
         elif title_ok(n) and len(S.compact(n, False)) >= 5:
             film_dirs[S.compact(n, False)] = p

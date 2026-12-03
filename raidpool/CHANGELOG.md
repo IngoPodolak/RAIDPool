@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.44 – Sammlung sortieren: Bilderordner und Filmtitel
+- Ein Filmordner zählt als Bilderordner, wenn er mehr als dreimal so viele Bilder wie Videos enthält (vorher nach
+  Größe) – er kommt dann als Ganzes nach „Zu entscheiden/Unklar“ statt Datei für Datei aufgelöst zu werden.
+- Filmtitel dürfen aus Allerweltswörtern der eigenen Wortlisten bestehen; nur technische Kennungen zählen nicht.
+
 ## 0.56.43 – Sammlung sortieren: Filme nur mit echtem Titel
 - Ein Film wird nur noch angelegt, wenn der Name als Titel taugt – nicht aus Nummern, Auflösungs-/Bitraten-Kennungen
   oder Zufallszeichen. Lange Videos ohne brauchbaren Namen kommen nach „Zu entscheiden/Langes Video ohne Titel“;
