@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.48 – Sammlung sortieren: gemeinsamer Ordner für Zusatznamen
+- Sind mehrere Namen als Zusatznamen eines Hauptnamens eingetragen, werden ihre Ordner beim Aufräumen in einen
+  gemeinsamen Ordner mit dem Hauptnamen zusammengeführt – auch wenn es den noch nicht gibt.
+- Ordner, die überwiegend Bilder enthalten, werden nie als Film einsortiert.
+
 ## 0.56.47 – Duplikate: bessere Namenswahl
 - Beim automatischen Auswählen zählen UUIDs, lange Hex-Ketten und Auflösungen („1920x1080“) nicht mehr als
   aussagekräftiger Name; eine angehängte Zufallskennung wird erkannt und abgewertet.

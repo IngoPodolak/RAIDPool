@@ -395,6 +395,10 @@ def build(sz, db, prof):
     def place_film(src_dir, u, fname, note):
         dst = film_dir(fname)
         if u["dir"]:
+            fk = [v["kind"] for _, v in files_in(S.join(src_dir, u["name"]))]
+            if fk.count("image") > fk.count("video") * 3:      # überwiegend Bilder – kein Film
+                undecided(src_dir, u, REASON_NONE, "Bilder – kein Film")
+                return
             spill(S.join(src_dir, u["name"]), dst, "film", note)
         else:
             add(src_dir, u, dst, "film", note)
@@ -566,7 +570,10 @@ def build(sz, db, prof):
             if name.casefold() == prof["undecided"].casefold() or in_source(path):
                 continue
             main = alias_main.get(S.compact(name, drop))
-            into = perf_dirs.get(S.compact(main, drop)) if main else None
+            into = None
+            if main and S.compact(main, drop) != S.compact(name, drop):
+                # Zusatzname: in den Ordner des Hauptnamens – gibt es ihn noch nicht, wird er angelegt
+                into = perf_dirs.get(S.compact(main, drop)) or S.join(PERF, S.safe_name(main))
             into = into if into and into != path else path
             note = f"zusammengeführt mit „{into.rsplit('/', 1)[-1]}“" if into != path else "aufgeräumt"
             cl = path if into != path else None

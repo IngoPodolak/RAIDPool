@@ -217,6 +217,19 @@ check(dst(f"{N}/kanalx folge am meer.mp4") == (f"{A}/Serien/Kanal X", "folge am 
       and dst(f"{N}/kanalx noch eine.mp4")[0] == f"{A}/Serien/Kanal X", "gemerkte Serie (alle mit dem Kennwort)")
 check(dst(f"{N}/Nachtzug Teil eins.mp4") == (f"{A}/Filme/Der Nachtzug", None), "gemerkter Film")
 check(dst(f"{N}/Mira77 am Strand.jpg") == (f"{P}/Bernd-Beispiel/Bilder", None), "gemerkter Darsteller (Zusatzname)")
+print("Zusatznamen teilen sich einen Ordner")
+mk(f"{P}/Kim Muster/Videos/Ausflug.mp4")
+mk(f"{P}/kimmy99/Bilder/Bild 1.jpg")
+reindex()
+pp = s.profile(prof["id"])
+pp["aliases"] = pp["aliases"] + [{"alias": "Kim Muster", "main": "Kim Muster kimmy99"},
+                                  {"alias": "kimmy99", "main": "Kim Muster kimmy99"}]
+s.save_profile(pp)
+s.preview(prof["id"])
+got = {i["src"]: i for i in s.plan["items"]}
+check(dst(f"{P}/Kim Muster/Videos/Ausflug.mp4")[0] == f"{P}/Kim Muster kimmy99/Videos"
+      and dst(f"{P}/kimmy99/Bilder/Bild 1.jpg")[0] == f"{P}/Kim Muster kimmy99/Bilder",
+      "beide Ordner in den neuen gemeinsamen Ordner")
 s.save_profile(dict(s.profile(prof["id"]), kind="rules", rules=[]))
 try:
     s.learn(prof["id"], "film", "Nachtzug", "X")
