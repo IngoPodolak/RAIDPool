@@ -251,6 +251,9 @@ Kopien, die der Pool selbst zur Duplizierung anlegt, werden nicht mitgezählt.
   niedrigster CPU- und I/O-Priorität, ist in der Geschwindigkeit begrenzt und verdrängt keine
   anderen Daten aus dem Cache. Im Automatik-Modus pausiert sie, sobald der Rechner beschäftigt ist.
 - Löschen ist erst möglich, wenn `read_only` ausgeschaltet ist.
+- **KI-Schnittstelle:** `dupes_status` und `dupes_groups` lesen die Ergebnisse (auch für einen Ordner); mit „Aktionen
+  erlauben“ startet `dupes_scan` eine gezielte Suche und `dupes_delete` verschiebt gewählte Kopien nach ausdrücklicher
+  Bestätigung in den Papierkorb – je Gruppe bleibt immer eine Datei.
 
 ## Sortieren
 

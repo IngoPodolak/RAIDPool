@@ -32,7 +32,9 @@ log = logging.getLogger("nas")
 
 WRITE_TOOLS = {"create_share_link", "start_task", "set_duplication", "set_content_search", "sorter_save_profile", "sorter_learn",
                "sorter_set_lists",
-               "sorter_import_profile", "sorter_preview", "sorter_adjust", "sorter_apply", "sorter_cancel", "sorter_undo"}
+               "sorter_import_profile", "sorter_preview", "sorter_adjust", "sorter_apply", "sorter_cancel", "sorter_undo",
+               "dupes_scan", "dupes_delete"}
+DESTRUCTIVE = {"dupes_delete"}
 DEFAULTS = {"enabled": False, "port": 5010, "actions": False, "token": "", "public_url": "", "app": True, "app_on": False}
 PAIR_TTL = 600
 DISCOVER_PORT = 5012          # Windows-App/Handy finden RAIDPool im Heimnetz per UDP-Rundruf
@@ -542,10 +544,79 @@ class Mcp:
                  {"path": {"type": "string"}, "value": {"type": ["boolean", "null"]}}, ["path"]),
             ]
         T += self._sorter_tools(act)
+        T += self._dupes_tools(act)
         ro = {"readOnlyHint": True, "openWorldHint": False}
         return [{"name": n, "description": d, "inputSchema": {"type": "object", "properties": p, "required": r},
                  "annotations": ro if n not in WRITE_TOOLS
-                 else {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False}} for n, d, p, r in T]
+                 else {"readOnlyHint": False, "destructiveHint": n in DESTRUCTIVE, "openWorldHint": False}} for n, d, p, r in T]
+
+    # ---------------------------------------------------------------- Duplikate
+    @staticmethod
+    def _dupes_tools(act):
+        T = [
+            ("dupes_status", "Duplikatsuche: Fortschritt, letzter Lauf, Zusammenfassung (Gruppen, Dateien, verschwendeter Platz) "
+             "und laufender Löschauftrag.", {}, []),
+            ("dupes_groups", "Gefundene Duplikat-Gruppen seitenweise (gleicher Inhalt). Jede Gruppe: Größe, Anzahl, Pfade.",
+             {"folder": {"type": "string", "description": "nur Gruppen mit einer Datei in diesem Ordner (mit Poolnamen, inkl. Unterordner)"},
+              "search": {"type": "string"}, "offset": {"type": "integer", "default": 0},
+              "limit": {"type": "integer", "default": 50},
+              "sort": {"type": "string", "description": "wasted (Standard), size, count, name, folder, newest, oldest"}}, []),
+        ]
+        if act:
+            T += [
+                ("dupes_scan", "Duplikatsuche starten (aktualisiert vorher den Datei-Index). Mit 'folders' gezielt in diesen "
+                 "Ordnern (Pfade mit Poolnamen); within=true: nur Duplikate innerhalb dieser Ordner.",
+                 {"folders": {"type": "array", "items": {"type": "string"}}, "within": {"type": "boolean", "default": False}}, []),
+                ("dupes_delete", "Duplikate löschen: die angegebenen Dateien (Pfade mit Poolnamen) kommen in den Papierkorb, sofern "
+                 "dieser eingeschaltet ist. Je Gruppe bleibt immer mindestens eine Datei; vor dem Löschen wird der Inhalt "
+                 "byteweise verglichen. Nur nach ausdrücklicher Freigabe durch den Nutzer.",
+                 {"paths": {"type": "array", "items": {"type": "string"}},
+                  "confirm": {"type": "boolean", "description": "muss true sein"}}, ["paths", "confirm"]),
+            ]
+        return T
+
+    def _dup_file(self, f):
+        pool = self.settings.pool(f["pool"])
+        return {"path": self._show(pool, f["path"]) if pool else f"{f.get('pool_name') or f['pool']}/{f['path']}",
+                "modified": _ts(f.get("mtime"))}
+
+    def t_dupes_status(self, a):
+        st = self.app.dupes.status()
+        sm = st.get("summary") or {}
+        return {"progress": st.get("progress"), "last": st.get("last"),
+                "summary": dict(sm, wasted_text=_size(sm.get("wasted") or 0)),
+                "delete_job": st.get("delete_job"), "use_trash": (st.get("config") or {}).get("use_trash")}
+
+    def t_dupes_groups(self, a):
+        folder = None
+        if a.get("folder"):
+            pool, rel = self._split(a["folder"])
+            folder = {"pool": pool["id"], "path": rel, "sub": True}
+        limit = max(1, min(int(a.get("limit") or 50), 200))
+        r = self.app.dupes.groups(int(a.get("offset") or 0), limit, str(a.get("search") or ""), False,
+                                  str(a.get("sort") or "wasted"), folder)
+        return {"total": r["total"], "groups": [
+            {"size": _size(g["size"]), "bytes": g["size"], "count": g["count"], "wasted": _size(g["wasted"]),
+             "same_name": g["same_name"], "files": [self._dup_file(f) for f in g["files"]]} for g in r["groups"]]}
+
+    def t_dupes_scan(self, a):
+        folders = []
+        for x in a.get("folders") or []:
+            pool, rel = self._split(x)
+            folders.append(f"{pool['id']}:{rel}")
+        self.app.dupes.start("KI", folders=folders or None, within=bool(a.get("within")))
+        return {"started": True, "scope": self.app.dupes.scope_text()}
+
+    def t_dupes_delete(self, a):
+        if a.get("confirm") is not True:
+            raise ValueError("Bitte mit confirm=true bestätigen")
+        items = []
+        for x in a.get("paths") or []:
+            pool, rel = self._split(x)
+            items.append({"pool": pool["id"], "path": rel})
+        if not items:
+            raise ValueError("Keine Pfade angegeben")
+        return self.app.dupes.delete_async(items)
 
     # ---------------------------------------------------------------- Sortieren
     @staticmethod

@@ -135,6 +135,9 @@ Tab **Duplikate** finds files with identical content (name does not matter). Poo
 not counted. Size → sample comparison → full comparison; before deleting, every file is compared byte by
 byte with a remaining copy, and at least one file per group always stays. Deleted files go to a trash
 folder first. Runs with lowest CPU and I/O priority.
+- **AI interface:** `dupes_status` and `dupes_groups` read the results (optionally for one folder); with "Allow actions"
+  `dupes_scan` starts a targeted search and `dupes_delete` moves chosen copies to the trash after an explicit
+  confirmation – one file of each group always stays.
 
 ## Share links (external access)
 

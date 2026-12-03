@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.45 – KI-Schnittstelle: Duplikate
+- Neue Werkzeuge: dupes_status und dupes_groups (Ergebnisse lesen, auch gefiltert nach Ordner); mit „Aktionen
+  erlauben“ zusätzlich dupes_scan (gezielte Suche in Ordnern) und dupes_delete (in den Papierkorb, nur mit
+  Bestätigung; je Gruppe bleibt immer eine Datei, Inhalt wird vorher byteweise verglichen).
+
 ## 0.56.44 – Sammlung sortieren: Bilderordner und Filmtitel
 - Ein Filmordner zählt als Bilderordner, wenn er mehr als dreimal so viele Bilder wie Videos enthält (vorher nach
   Größe) – er kommt dann als Ganzes nach „Zu entscheiden/Unklar“ statt Datei für Datei aufgelöst zu werden.

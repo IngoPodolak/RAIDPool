@@ -239,6 +239,51 @@ r = k.rpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
 check(not r["result"].get("isError") and S.EXPORT_KIND in r["result"]["content"][0]["text"], "Export über JSON-RPC")
 check(k.calls[0]["tool"] == "sorter_export_profile", "Aufruf protokolliert")
 
+print("Duplikate über die KI-Schnittstelle")
+
+
+class FakeDupes:
+    def __init__(self):
+        self.started, self.deleted = None, None
+
+    def status(self):
+        return {"progress": {"running": False}, "last": None, "summary": {"groups": 1, "files": 2, "wasted": 2048},
+                "delete_job": {}, "config": {"use_trash": True}}
+
+    def groups(self, offset, limit, search, show_ignored, sort, folder):
+        self.folder = folder
+        return {"total": 1, "groups": [{"size": 2048, "count": 2, "wasted": 2048, "same_name": True, "files": [
+            {"pool": "p1", "path": f"{B}/a/DJI_0042.MP4", "mtime": 0}, {"pool": "p1", "path": f"{B}/b/DJI_0042.MP4", "mtime": 0}]}]}
+
+    def start(self, trigger, folders=None, within=False):
+        self.started = (folders, within)
+
+    def scope_text(self, sc=None):
+        return "test"
+
+    def delete_async(self, items):
+        self.deleted = items
+        return {"ok": True, "total": len(items)}
+
+
+app.dupes = FakeDupes()
+names = {t["name"] for t in k.tools()}
+check({"dupes_status", "dupes_groups", "dupes_scan", "dupes_delete"} <= names, "Duplikat-Werkzeuge da")
+g = k.call("dupes_groups", {"folder": f"Pool/{B}"})
+check(g["total"] == 1 and g["groups"][0]["files"][0]["path"] == f"Pool/{B}/a/DJI_0042.MP4"
+      and app.dupes.folder == {"pool": "p1", "path": B, "sub": True}, "Gruppen mit Poolpfaden, Ordnerfilter")
+k.call("dupes_scan", {"folders": [f"Pool/{B}"], "within": True})
+check(app.dupes.started == ([f"p1:{B}"], True), "gezielte Suche gestartet")
+try:
+    k.call("dupes_delete", {"paths": [f"Pool/{B}/b/DJI_0042.MP4"]})
+    check(False, "Löschen nur mit confirm=true")
+except ValueError:
+    check(True, "Löschen nur mit confirm=true")
+k.call("dupes_delete", {"paths": [f"Pool/{B}/b/DJI_0042.MP4"], "confirm": True})
+check(app.dupes.deleted == [{"pool": "p1", "path": f"{B}/b/DJI_0042.MP4"}], "Löschauftrag übergeben")
+dl = [t for t in k.tools() if t["name"] == "dupes_delete"][0]
+check(dl["annotations"]["destructiveHint"] is True, "Löschen als zerstörend gekennzeichnet")
+
 print("Ordnernamen nutzen und neue Namen anlegen")
 check(S.meaningful("Gartenfest Abend") and not S.meaningful("0gmmqg19ima8norh2o4h2_source-Ad09HO83")
       and not S.meaningful("IMG_0104") and not S.meaningful("1424781309206-0"), "sinnvolle / nichtssagende Namen")
