@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.56.42 – Sammlung sortieren: Filme nur mit echtem Titel
+## 0.56.43 – Sammlung sortieren: Filme nur mit echtem Titel
 - Ein Film wird nur noch angelegt, wenn der Name als Titel taugt – nicht aus Nummern, Auflösungs-/Bitraten-Kennungen
   oder Zufallszeichen. Lange Videos ohne brauchbaren Namen kommen nach „Zu entscheiden/Langes Video ohne Titel“;
   früher so angelegte Filmordner werden dorthin aufgelöst.
