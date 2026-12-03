@@ -116,6 +116,12 @@ mk(f"{N}/IMG_0104.mov")                                    # ohne Hinweis
 mk(f"{N}/Sammelordner/0gmmqg19ima8norh2o4h2_source.mp4")
 mk(f"{N}/Sammelordner/Anna Muster Feier.jpg")
 mk(f"{N}/Thumbs.db")
+mk(f"{N}/Gartenfest am Abend.mp4")
+mk(f"{N}/Reise_Nord_1.mp4")
+mk(f"{N}/Reise_Nord_2.mp4")
+mk(f"{N}/1.mp4")
+mk(f"{N}/Bildordner abend/0005115597.jpg")
+mk(f"{A}/Filme/1/1.mp4")
 mk(f"{N}/Mara Vorbild/x.jpg")                         # Ordner wie ein Name, sonst nichts
 mk(f"{A}/Zu entscheiden/Unklar/sa.16.01.01.alter.fund.mp4")   # früher nicht erkannt
 mk(f"{A}/Zu entscheiden/Unklar/wirklich unklar.mp4")
@@ -125,7 +131,7 @@ prof = s.save_profile({"name": "Sammlung", "kind": "collection", "pool": "p1", "
                        "performers": "Personen", "remove_empty": True})
 check(prof["kind"] == "collection" and prof["films"] == "Filme" and prof["film_minutes"] == 40, "Profil mit Grundeinstellungen")
 
-C.video_minutes = lambda full, cache: 55 if full.endswith("IMG_0104.mov") else None   # ohne ffprobe
+C.video_minutes = lambda full, cache: 55 if full.endswith(("IMG_0104.mov", "Gartenfest am Abend.mp4")) else None   # ohne ffprobe
 meta = s.preview(prof["id"])
 got = {i["src"]: i for i in s.plan["items"]}
 for k, v in got.items():
@@ -153,7 +159,12 @@ check(dst(f"{N}/Sommerkurs (1)/a.mp4") == (f"{A}/Filme/Sommerkurs", None) and ds
 check(dst(f"{N}/Kochschule E01.mp4") == (f"{A}/Serien/Kochschule", None), "Folgennummern → Serie")
 check(dst(f"{N}/Langer Abend Szene 2.mp4") == (f"{A}/Filme/Langer Abend", None), "vorhandener Film")
 check(dst(f"{N}/LenaBeispiel - erster Tag.mp4") == (f"{A}/Zu entscheiden/Neue Darsteller/LenaBeispiel/Videos", None), "neuer Name → Zu entscheiden/Neue Darsteller")
-check(dst(f"{N}/IMG_0104.mov") == (f"{A}/Filme/IMG 0104", None), "langes Video ohne Hinweis → Film")
+check(dst(f"{N}/IMG_0104.mov") == (f"{A}/Zu entscheiden/Langes Video ohne Titel", None), "langes Video, Name sagt nichts → Zu entscheiden")
+check(dst(f"{N}/Gartenfest am Abend.mp4") == (f"{A}/Filme/Gartenfest am Abend", None), "langes Video mit Titel → Film")
+check(dst(f"{N}/Reise_Nord_1.mp4") == (f"{A}/Filme/Reise Nord", None) and dst(f"{N}/Reise_Nord_2.mp4") == (f"{A}/Filme/Reise Nord", None), "„_1/_2“ → ein Film")
+check(dst(f"{A}/Filme/1/1.mp4") == (f"{A}/Zu entscheiden/Langes Video ohne Titel", None), "nichtssagender Filmordner aufgelöst")
+check(dst(f"{N}/Bildordner abend/0005115597.jpg") is None or dst(f"{N}/Bildordner abend/0005115597.jpg")[0] != f"{A}/Filme/1", "Bilder werden nie Film")
+check(dst(f"{N}/1.mp4") is None or dst(f"{N}/1.mp4")[0] != f"{A}/Filme/1", "„1.mp4“ passt nicht zum Filmordner „1“")
 check(dst(f"{N}/Sammelordner/Anna Muster Feier.jpg") == (f"{P}/Anna Muster/Bilder", None), "Ordner geöffnet, Datei erkannt")
 check(dst(f"{N}/Sammelordner")[0] == f"{A}/Zu entscheiden/Unklar", "Rest des Ordners → Unklar")
 check(dst(f"{N}/Mara Vorbild") == (f"{A}/Zu entscheiden/Neue Darsteller", None), "Ordner wie ein Name → Neue Darsteller (ganzer Ordner)")

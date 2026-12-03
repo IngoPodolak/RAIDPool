@@ -26,12 +26,14 @@ REASON_NONE = "Unklar"
 REASON_MULTI = "Mehrere Darsteller"
 REASON_NEW = "Neue Darsteller"
 REASON_SERIES_FILM = "Serie oder Film"
+REASON_LONG = "Langes Video ohne Titel"
 JUNK = ["*.nfo", "*.sfv", "*.url", "*.md5", "*sample*", "*Sample*"]
 DUR_FILE = os.path.join(config.DATA_DIR, "sorter-durations.json")
 
 EPISODE_RE = re.compile(r"^(.*?\S)[\s._-]*(?:\b(?:e|ep|episode|folge)[\s._-]?(\d{1,3})|#\s?(\d{1,3})|"
                         r"\b(?:vol|volume)[\s._-]?(\d{1,3}))\b", re.I)
 FILMPART_RE = re.compile(r"^(.*?\S)[\s._-]*\b(?:cd|disc|disk|dvd|part|pt|teil|scene|szene)[\s._-]?(\d{1,2})\b", re.I)
+TRAIL_RE = re.compile(r"^(.*?[A-Za-zÀ-ÿ].*?)[\s_-]+(\d{1,2})$")
 DATE_DIR_RE = re.compile(r"^\d{4}-\d\d-\d\d\b")
 FOLGE_DIR_RE = re.compile(r"^(?:folge|teil|episode)\s*\d+$", re.I)
 VIDEO_EXT = (".mp4", ".m4v", ".mov")
@@ -62,6 +64,14 @@ def defaults(p):
     p["rules"] = []
     p["tidy"] = []
     return p
+
+
+def title_ok(s):
+    """Taugt der Name als Titel? Nein bei Nummern, Auflösungs-/Bitraten-Kennungen und Zufallszeichen."""
+    if S.meaningful(s):
+        return True
+    other = sum(1 for ch in s if ch.isalpha() and not ("a" <= ch.lower() <= "z" or ch in "äöüßéèáàíóúñç"))
+    return other >= 6                                         # andere Schrift (z. B. kyrillisch)
 
 
 def clean_title(s):
@@ -206,7 +216,14 @@ def build(sz, db, prof):
             continue                                # Kürzel-Ordner – wird beim Aufräumen zusammengeführt
         series_dirs[S.compact(name, False)] = path
         sites.add(name, name)
-    film_dirs = {S.compact(n, drop): p for n, p in sz._children(db, pool, FILM).items() if not in_source(p)}
+    film_dirs, bad_films = {}, []
+    for n, p in sz._children(db, pool, FILM).items():
+        if in_source(p):
+            continue
+        if title_ok(n) and len(S.compact(n, False)) >= 5:
+            film_dirs[S.compact(n, False)] = p
+        else:
+            bad_films.append(p)                     # früher aus einem nichtssagenden Namen angelegt
     learned = S.Matcher(False)                      # von Hand gemerkt: Kennwort → Serie/Film (geht allem vor)
     for e in prof.get("learned") or []:
         learned.add(e["key"], (e["cls"], e["name"]), override=True)
@@ -216,7 +233,7 @@ def build(sz, db, prof):
         return series_dirs.get(S.compact(main, False)) or S.join(SER, S.safe_name(main))
 
     def film_dir(name):
-        return film_dirs.get(S.compact(name, drop)) or S.join(FILM, S.safe_name(clean_title(name)))
+        return film_dirs.get(S.compact(name, False)) or S.join(FILM, S.safe_name(clean_title(name)))
 
     # ---- Bestand betrachten: alle Namen der Einheiten
     phase("Bestand betrachten")
@@ -238,7 +255,7 @@ def build(sz, db, prof):
         if m:
             n = m.group(2) or m.group(3) or m.group(4)
             ep_bases.setdefault(S.compact(m.group(1), drop), set()).add(n)
-        m = S.PAREN_RE.match(S._clean(nm))
+        m = S.PAREN_RE.match(S._clean(nm)) or TRAIL_RE.match(S._clean(nm))
         if m:
             paren.setdefault(S.compact(m.group(1), drop), set()).add(m.group(2))
     series_like = {k for k, v in ep_bases.items() if len(v) >= 2 and len(k) >= 3}
@@ -246,13 +263,15 @@ def build(sz, db, prof):
     # neue Namen: wiederkehrend, Benutzername vorne, Ordner wie ein Name – nur wenn weder Serie noch Film
     counts, shown = {}, {}
     for (path, u, depth), nm in zip(all_units, names):
+        if S.find_release(nm):
+            continue                                 # Release-Gruppe am Ende ist kein Darsteller
         c = S.name_candidate(nm)
         if c:
             key = S.compact(c[0], drop)
             counts[key] = counts.get(key, 0) + (99 if c[1] else 1)
             shown.setdefault(key, {}).setdefault(c[0], 0)
             shown[key][c[0]] += 1
-    for key, disp in S.frequent_names(names, max(2, prof["new_min"])).items():
+    for key, disp in S.frequent_names([n for n in names if not S.find_release(n)], max(2, prof["new_min"])).items():
         k2 = S.compact(disp, drop)
         counts[k2] = max(counts.get(k2, 0), 99)
         shown.setdefault(k2, {}).setdefault(disp, 0)
@@ -368,21 +387,25 @@ def build(sz, db, prof):
                 place_series(src_dir, u, h[2], rest or None, "Seite/Serie" + via)
                 return True
         # 3) vorhandener Film
-        k = S.compact(nm, drop)
+        videoish = u["kind"] == "video"
+        k = S.compact(nm, False)
         fm = FILMPART_RE.match(clean)
-        pm = S.PAREN_RE.match(clean)
+        pm = S.PAREN_RE.match(clean) or TRAIL_RE.match(clean)
         fbase = fm.group(1) if fm else (pm.group(1) if pm and len(paren.get(S.compact(pm.group(1), drop), ())) >= 2 else None)
-        for key in (k, S.compact(fbase, drop) if fbase else None):
-            if key and key in film_dirs:
-                place_film(src_dir, u, film_dirs[key].rsplit("/", 1)[-1], "vorhandener Film" + via)
-                return True
+        if fbase and not title_ok(fbase):
+            fbase = None
+        if videoish:
+            for key in (k if title_ok(nm) else None, S.compact(fbase, False) if fbase else None):
+                if key and len(key) >= 5 and key in film_dirs:
+                    place_film(src_dir, u, film_dirs[key].rsplit("/", 1)[-1], "vorhandener Film" + via)
+                    return True
         # 4) Folgen einer Serie (Titel mit wechselnden Nummern)
         em = EPISODE_RE.match(clean)
         if em and S.compact(em.group(1), drop) in series_like:
             place_series(src_dir, u, clean_title(em.group(1)), None, "Folgen" + via)
             return True
-        # 5) Teile eines Films (CD1/CD2, Szene, Teil, „(1)/(2)“)
-        if fbase:
+        # 5) Teile eines Films (CD1/CD2, Szene, Teil, „(1)/(2)“, „_1/_2“)
+        if fbase and videoish:
             place_film(src_dir, u, fbase, "Teile" + via)
             return True
         # 6) Namen
@@ -413,7 +436,11 @@ def build(sz, db, prof):
         if not u["dir"] and u["kind"] == "video":
             mins = minutes(S.join(src_dir, u["name"]))
             if mins and mins >= prof["film_minutes"]:
-                place_film(src_dir, u, clean_title(own) if S.meaningful(own) else clean_title(nm), f"{mins:.0f} min" + via)
+                title = own if title_ok(own) else (nm if title_ok(nm) else None)
+                if title:
+                    place_film(src_dir, u, clean_title(title), f"{mins:.0f} min" + via)
+                else:
+                    undecided(src_dir, u, REASON_LONG, f"{mins:.0f} min, Name sagt nichts")
                 return True
         return False
 
@@ -542,8 +569,11 @@ def build(sz, db, prof):
                     else:
                         rn = None
                     add(d, v, dst, "aufraeumen", "Folge ohne Unterordner", rename=rn, cleanup=sp)
+        for path in bad_films:
+            for d, v in files_in(path):
+                add(d, v, S.join(UND, REASON_LONG), "zu_entscheiden", "Filmordner ohne Titel aufgelöst", cleanup=path)
         for name, path in sorted(sz._children(db, pool, FILM).items()):
-            if in_source(path):
+            if in_source(path) or path in bad_films:
                 continue
             for u in units_of(path):
                 if u["dir"]:

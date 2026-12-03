@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.56.42 – Sammlung sortieren: Filme nur mit echtem Titel
+- Ein Film wird nur noch angelegt, wenn der Name als Titel taugt – nicht aus Nummern, Auflösungs-/Bitraten-Kennungen
+  oder Zufallszeichen. Lange Videos ohne brauchbaren Namen kommen nach „Zu entscheiden/Langes Video ohne Titel“;
+  früher so angelegte Filmordner werden dorthin aufgelöst.
+- Vorhandene Filme werden nur noch über den vollständigen Titel (mit Zahlen, mind. 5 Zeichen) erkannt und nur für
+  Videos – Bilder landen nie unter Filme.
+- Teile „Titel_1“, „Titel_2“ … gehören zu einem Film; Release-Gruppen am Ende des Namens gelten nicht als Darsteller.
+- Wörter, die überwiegend aus Ziffern bestehen, gelten nicht mehr als aussagekräftig.
+
 ## 0.56.41 – Sortieren: Korrekturen merken
 - In der Vorschau einer Sammlung hat jeder Eintrag **„Merken als …“ Darsteller / Serie / Film**: Kennwort aus dem Namen
   (vorgeschlagen, änderbar) und Ziel-Name angeben – die Korrektur gilt ab sofort für alle Einträge mit diesem Kennwort,

@@ -201,8 +201,9 @@ def meaningful(name):
     good = 0
     for w in words:
         lw = w.casefold()
-        if len(w) < 3 or lw in STOP or lw in GENERIC or len(re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿß]", w)) < 3:
-            continue
+        letters = len(re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿß]", w))
+        if len(w) < 3 or lw in STOP or lw in GENERIC or letters < 3 or letters * 2 < len(w):
+            continue          # zu kurz, Allerweltswort oder überwiegend Ziffern („bmf1081500k“)
         if len(re.findall(r"(?<=\d)(?=\D)|(?<=\D)(?=\d)", w)) >= 3:
             continue          # Zufallskennung wie 0gmmqg19ima8norh2o4h2
         if len(w) >= 6 and not re.search(r"[aeiouyäöü]", lw):
