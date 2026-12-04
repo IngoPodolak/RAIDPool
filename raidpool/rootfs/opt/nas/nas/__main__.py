@@ -29,7 +29,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.51"
+VERSION = "0.56.52"
 
 log = logging.getLogger("nas")
 
@@ -679,6 +679,9 @@ class App:
             return self.dupes.browse(g("pool"), g("path", ""))
         if path == "dupes/trash":
             return self.dupes.trash_list()
+        if path == "dupes/trash_kept":
+            return self.dupes.trash_kept(g("stamps", "").split(","), int(g("offset", 0)), int(g("limit", 100)),
+                                         g("search", ""))
         if path == "smart":
             return self.smart.get(g("device"))
         if path == "log":
@@ -1097,7 +1100,7 @@ class App:
             return self.dupes.select_folder(body["pool"], body.get("path", ""), body.get("mode", "mark"),
                                             body.get("sub", True))
         if path == "dupes/trash_action":
-            return self.dupes.trash_action(body["stamp"], body["action"], body.get("paths"))
+            return self.dupes.trash_action(body.get("stamp"), body["action"], body.get("paths"), body.get("stamps"))
         if path == "dupes/purge":
             if self.options["read_only"]:
                 raise ValueError("Schreibschutz aktiv")

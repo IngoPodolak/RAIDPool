@@ -62,8 +62,8 @@ async function loadDupes(force) {
         dz.showIgnored ? Promise.resolve(dz.folders) : api("dupes/folders").catch(() => dz.folders)])
         .then(([trash, ignored, folders]) => {
           dz.trash = trash; dz.ignored = ignored; dz.folders = folders; dz.extrasBusy = false;
-          if (state.tab === "dup") renderDupes();
-          if (trash && trash.updating) setTimeout(() => { dz.key = ""; if (state.tab === "dup") renderDupes(); }, 8000);
+          if (state.tab === "dupes") renderDupes();
+          if (trash && trash.updating) setTimeout(() => { dz.key = ""; if (state.tab === "dupes") renderDupes(); }, 8000);
         });
     }
   }
@@ -92,7 +92,8 @@ window.renderDupes = async function (force) {
       <div class="row spread">
         <div class="small muted">${last ? `Letzte Suche: ${fmtTime(last.finished || last.started)} · ${esc(last.trigger)} · ${esc(last.status)}${last.scope ? `<br>Nur in: ${esc(last.scope)}` : ""}` : "Noch nie gesucht"}<br>Modus: ${modeText}</div>
         ${running ? `<button class="btn danger" onclick="act(()=>api('dupes/stop',{}),'Wird abgebrochen …')">Abbrechen</button>`
-                  : `<div class="row"><button class="btn" onclick="scopeDialog()" title="Nur bestimmte Ordner durchsuchen">Ordner durchsuchen …</button>
+                  : `<div class="row">${dz.trash && dz.trash.files ? `<button class="btn" onclick="openTrash()" title="Gelöschte Duplikate ansehen, vergleichen, zurückholen">🗑 Papierkorb · ${fmtBytes(dz.trash.bytes)}</button>` : ""}
+                     <button class="btn" onclick="scopeDialog()" title="Nur bestimmte Ordner durchsuchen">Ordner durchsuchen …</button>
                      <button class="btn primary" onclick="act(()=>api('dupes/start',{}),'Duplikatsuche gestartet')">Jetzt suchen</button></div>`}
       </div>
     </div>
@@ -320,21 +321,80 @@ function deleteJobCard(st) {
 
 function trashCard(st) {
   const t = dz.trash; if (!t || !t.files) return "";
+  const range = (b) => {
+    const a = b.time ? fmtTime(b.time) : esc(b.stamp);
+    return b.end && b.time && b.end - b.time > 60 ? `${a} – ${fmtTime(b.end)}` : a;
+  };
   return `<details class="card" id="dz-trash" ${dz.trashOpen ? "open" : ""}>
     <summary><b>🗑 Papierkorb</b> <span class="small muted">· ${fmtNum(t.files)} Dateien · ${fmtBytes(t.bytes)} · wird nach ${st.config.trash_days} Tagen automatisch geleert</span></summary>
     <div class="row" style="justify-content:flex-end;margin:8px 0"><button class="btn danger" onclick="purgeTrash()">Alles endgültig löschen</button></div>
-    ${t.batches.map((b) => `<div class="sugg" style="align-items:flex-start">
-      <div class="grow"><b>Gelöscht ${b.time ? fmtTime(b.time) : esc(b.stamp)}</b> <span class="small muted">· ${fmtNum(b.files)} Dateien · ${fmtBytes(b.bytes)}</span>
+    ${t.batches.map((b, n) => `<div class="sugg" style="align-items:flex-start;flex-wrap:wrap">
+      <div class="grow"><b>Gelöscht ${range(b)}</b> <span class="small muted">· ${fmtNum(b.files)} Dateien · ${fmtBytes(b.bytes)}</span>
         <details><summary class="small">Dateien anzeigen</summary><div class="mono small" style="max-height:200px;overflow:auto">${b.sample.map(esc).join("<br>")}${b.files > b.sample.length ? "<br>…" : ""}</div></details></div>
-      <button class="btn" onclick='trashDo(${js(b.stamp)}, "restore")'>Wiederherstellen</button>
-      <button class="btn danger" onclick='trashDo(${js(b.stamp)}, "purge")'>Endgültig löschen</button></div>`).join("")}
+      <button class="btn" onclick="trashCompare(${n})" title="Gelöschte Datei neben der behaltenen">${dz.cmp && dz.cmp.n === n ? "Vergleich schließen" : "Vergleichen"}</button>
+      <button class="btn" onclick="trashDo(${n}, 'restore')">Wiederherstellen</button>
+      <button class="btn danger" onclick="trashDo(${n}, 'purge')">Endgültig löschen</button>
+      ${dz.cmp && dz.cmp.n === n ? `<div style="flex-basis:100%">${compareList(b)}</div>` : ""}</div>`).join("")}
   </details>`;
 }
-window.trashDo = (stamp, action) => {
-  if (action === "purge" && !confirm("Diese Dateien endgültig löschen? Das lässt sich nicht rückgängig machen.")) return;
+
+function compareList(b) {
+  const c = dz.cmp;
+  if (!c.data) return `<div class="phase small"><div class="spinner"></div>Lade Vergleich …</div>`;
+  const rows = c.data.items.map((r, i) => `<div style="padding:8px 0;border-top:1px solid var(--card2)">
+      <div class="row spread small"><span class="muted">${fmtBytes(r.size)}</span>
+        <button class="btn" style="padding:4px 10px" onclick="trashRestoreOne(${i})">Zurückholen</button></div>
+      <div class="mono small" style="color:var(--bad)">− ${esc(r.path)}</div>
+      ${(r.kept || []).length ? r.kept.map((k) => `<div class="mono small" style="color:var(--ok)">＝ ${esc(k)}</div>`).join("")
+        : `<div class="small muted">Keine Datei gleicher Größe mehr gefunden</div>`}
+      ${r.guess && (r.kept || []).length ? `<div class="small muted">Behaltene Datei ermittelt über Größe und Ordner (vor dieser Version nicht gespeichert)</div>` : ""}
+    </div>`).join("");
+  return `<div class="row" style="margin:8px 0"><input id="dz-cmp-q" placeholder="In gelöschten und behaltenen Pfaden suchen" value="${esc(c.search)}" style="flex:1">
+      <span class="small muted">${fmtNum(c.data.total)} Dateien · <span style="color:var(--bad)">− gelöscht</span> · <span style="color:var(--ok)">＝ behalten</span></span></div>
+    ${rows || `<div class="small muted">Nichts gefunden.</div>`}
+    <div class="row" style="justify-content:center;margin-top:8px">
+      ${c.offset > 0 ? `<button class="btn" onclick="trashPage(-1)">Zurück</button>` : ""}
+      <span class="small muted">${fmtNum(c.offset + 1)}–${fmtNum(Math.min(c.offset + c.limit, c.data.total))} von ${fmtNum(c.data.total)}</span>
+      ${c.offset + c.limit < c.data.total ? `<button class="btn" onclick="trashPage(1)">Weiter</button>` : ""}</div>`;
+}
+
+async function loadCompare() {
+  const c = dz.cmp; if (!c) return;
+  const b = dz.trash.batches[c.n];
+  c.data = null; renderDupes();
+  try {
+    c.data = await api(`dupes/trash_kept?stamps=${encodeURIComponent(b.stamps.join(","))}&offset=${c.offset}&limit=${c.limit}&search=${encodeURIComponent(c.search)}`);
+  } catch (e) { c.data = { total: 0, items: [] }; toast("Vergleich nicht möglich: " + e.message); }
+  if (dz.cmp === c) {
+    renderDupes();
+    const q = $("#dz-cmp-q");
+    if (q) q.onkeydown = (e) => { if (e.key === "Enter") { c.search = q.value; c.offset = 0; loadCompare(); } };
+  }
+}
+window.trashCompare = (n) => {
+  dz.cmp = dz.cmp && dz.cmp.n === n ? null : { n, offset: 0, limit: 50, search: "", data: null };
+  dz.trashOpen = true;
+  if (dz.cmp) loadCompare(); else renderDupes();
+};
+window.trashPage = (d) => { dz.cmp.offset = Math.max(0, dz.cmp.offset + d * dz.cmp.limit); loadCompare(); };
+window.trashRestoreOne = (i) => {
+  const r = dz.cmp.data.items[i];
   act(async () => {
-    const r = await api("dupes/trash_action", { stamp, action });
-    dz.key = "";
+    const res = await api("dupes/trash_action", { stamp: r.stamp, action: "restore", paths: [r.path] });
+    if (res.errors && res.errors.length) toast(res.errors[0]);
+    dz.key = ""; loadCompare();
+  }, "Zurückgeholt – erscheint nach dem nächsten Scan wieder im Pool");
+};
+window.openTrash = () => {
+  dz.trashOpen = true; renderDupes();
+  setTimeout(() => { const t = $("#dz-trash"); if (t) t.scrollIntoView({ behavior: "smooth" }); }, 50);
+};
+window.trashDo = (n, action) => {
+  const b = dz.trash.batches[n];
+  if (action === "purge" && !confirm(`${fmtNum(b.files)} Dateien (${fmtBytes(b.bytes)}) endgültig löschen? Das lässt sich nicht rückgängig machen.`)) return;
+  act(async () => {
+    const r = await api("dupes/trash_action", { stamps: b.stamps, action });
+    dz.key = ""; dz.cmp = null;
     if (r.errors && r.errors.length) toast(`${r.errors.length} Dateien nicht wiederhergestellt (existieren schon)`);
   }, action === "purge" ? "Endgültig gelöscht" : "Wiederhergestellt – erscheint nach dem nächsten Scan wieder im Pool");
 };

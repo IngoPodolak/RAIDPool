@@ -246,7 +246,8 @@ Kopien, die der Pool selbst zur Duplizierung anlegt, werden nicht mitgezählt.
 - **Ignorieren:** „einmal“ blendet bis zur nächsten Suche aus, „immer“ dauerhaft.
   Ganze Ordner lassen sich in den Einstellungen ausschließen.
 - **Papierkorb:** Gelöschte Dateien landen zuerst in `.nas-trash` auf der jeweiligen Platte und
-  werden nach der eingestellten Zeit endgültig gelöscht.
+  werden nach der eingestellten Zeit endgültig gelöscht. „Vergleichen“ zeigt je Löschvorgang die gelöschte neben der
+  behaltenen Datei; einzelne Dateien lassen sich zurückholen.
 - **Ausführung:** manuell, nach Zeitplan oder automatisch im Leerlauf. Die Suche läuft mit
   niedrigster CPU- und I/O-Priorität, ist in der Geschwindigkeit begrenzt und verdrängt keine
   anderen Daten aus dem Cache. Im Automatik-Modus pausiert sie, sobald der Rechner beschäftigt ist.

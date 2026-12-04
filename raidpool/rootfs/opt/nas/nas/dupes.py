@@ -965,6 +965,8 @@ class DupeFinder:
             by_hash.setdefault(r["hash"], []).append(r)
         results = {"deleted": 0, "freed": 0, "errors": []}
         touched = set()
+        stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")    # ein Löschvorgang = ein Eintrag im Papierkorb
+        kept_log = []
         for h, files in by_hash.items():
             dels = [f for f in files if (f["pool"], f["path"]) in want]
             keep = [f for f in files if (f["pool"], f["path"]) not in want]
@@ -993,7 +995,6 @@ class DupeFinder:
                     if os.path.getsize(phys[0][2]) != f["size"] or not self._same_bytes(phys[0][2], keep_phys):
                         results["errors"].append(f"Inhalt geändert, übersprungen: {f['path']}")
                         continue
-                    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
                     for uuid, pp, path in phys:   # alle Pool-Kopien dieser Datei
                         if cfg["use_trash"]:
                             dest = os.path.join(config.DISK_MNT, uuid, pp, ".nas-trash", stamp, f["path"])
@@ -1006,6 +1007,8 @@ class DupeFinder:
                     continue
                 results["deleted"] += 1
                 results["freed"] += f["size"] * len(phys)
+                kept_log.append({"pool": f["pool"], "path": f["path"], "size": f["size"],
+                                 "kept": [k["path"] for k in keep]})
                 if progress is not None:
                     progress["deleted"], progress["freed"] = results["deleted"], results["freed"]
                 touched.add(f["pool"])
@@ -1014,6 +1017,8 @@ class DupeFinder:
                     self.db.execute("DELETE FROM files WHERE pool=? AND path=?", (f["pool"], f["path"]))
                     self.db.execute("DELETE FROM hashes WHERE pool=? AND path=?", (f["pool"], f["path"]))
                     self.db.commit()
+        if kept_log and cfg["use_trash"]:
+            self._write_kept(stamp, kept_log)
         # Gruppen mit nur noch einer Datei entfernen
         with self.lock:
             self.db.execute("DELETE FROM dup_results WHERE hash IN "
@@ -1029,6 +1034,99 @@ class DupeFinder:
         return results
 
     # ------------------------------------------------------------ Papierkorb
+    KEPT_DIR = os.path.join(config.DATA_DIR, "trash-kept")
+    RUN_GAP = 300          # Sekunden: Einträge mit kleinerem Abstand gehören zu einem Löschvorgang
+
+    def _write_kept(self, stamp, entries):
+        """Merkt sich je gelöschter Datei, welche Datei(en) mit gleichem Inhalt geblieben sind."""
+        try:
+            os.makedirs(self.KEPT_DIR, exist_ok=True)
+            fn = os.path.join(self.KEPT_DIR, stamp + ".json")
+            old = []
+            if os.path.exists(fn):
+                with open(fn, encoding="utf-8") as fh:
+                    old = json.load(fh)
+            with open(fn, "w", encoding="utf-8") as fh:
+                json.dump(old + entries, fh, ensure_ascii=False)
+        except (OSError, ValueError):
+            log.warning("Liste der behaltenen Dateien nicht gespeichert", exc_info=True)
+
+    def _read_kept(self, stamp):
+        try:
+            with open(os.path.join(self.KEPT_DIR, stamp + ".json"), encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            return None
+
+    def _branch_pools(self):
+        """Wurzelverzeichnis → Pool-ID."""
+        res = {}
+        for pool in self.settings.data["pools"]:
+            for _, b, ok in self.pools.branches(pool):
+                if ok:
+                    res[b] = pool["id"]
+        for s_ in self.sources():
+            if s_["mounted"]:
+                res[s_["root"]] = s_["id"]
+        return res
+
+    def trash_kept(self, stamps, offset=0, limit=100, search=""):
+        """Gelöschte Dateien eines Löschvorgangs mit der Datei, die stattdessen geblieben ist.
+        Für ältere Löschvorgänge ohne gespeicherte Liste wird die behaltene Datei über Größe und Ordner
+        ermittelt (guess=True)."""
+        stamps = [x for x in stamps if re.fullmatch(r"\d{8}-\d{6}", x or "")]
+        bp = self._branch_pools()
+        rows, seen = [], set()
+        for stamp in stamps:
+            logged = {(e["pool"], e["path"]): e for e in (self._read_kept(stamp) or [])}
+            for branch in self.roots():
+                base = os.path.join(branch, ".nas-trash", stamp)
+                if not os.path.isdir(base):
+                    continue
+                for root, _, names in os.walk(base):
+                    for n in names:
+                        full = os.path.join(root, n)
+                        rel = os.path.relpath(full, base).replace(os.sep, "/")
+                        pool = bp.get(branch, "")
+                        if (pool, rel) in seen:
+                            continue
+                        seen.add((pool, rel))
+                        try:
+                            size = os.path.getsize(full)
+                        except OSError:
+                            continue
+                        e = logged.get((pool, rel))
+                        rows.append({"stamp": stamp, "pool": pool, "path": rel, "size": size,
+                                     "kept": e["kept"] if e else None, "guess": not e})
+        if search:
+            q = search.casefold()
+            rows = [r for r in rows if q in r["path"].casefold() or any(q in k.casefold() for k in r["kept"] or [])]
+        rows.sort(key=lambda r: r["path"].casefold())
+        total = len(rows)
+        page = rows[offset:offset + limit]
+        need = [r for r in page if r["kept"] is None]
+        if need:
+            sizes = sorted({r["size"] for r in need})
+            cand = {}
+            with self.lock:
+                for i in range(0, len(sizes), 500):
+                    chunk = sizes[i:i + 500]
+                    for f in self.db.execute("SELECT pool, path, size FROM files WHERE size IN (%s)"
+                                             % ",".join("?" * len(chunk)), chunk):
+                        cand.setdefault((f["pool"], f["size"]), []).append(f["path"])
+            for r in need:
+                par = r["path"].rsplit("/", 1)[0] if "/" in r["path"] else ""
+                top = "/".join(par.split("/")[:4])
+                ext = r["path"].rsplit(".", 1)[-1].casefold()
+                c = [p_ for p_ in cand.get((r["pool"], r["size"]), []) if p_ != r["path"]]
+                c.sort(key=lambda p_: (not p_.startswith(par + "/"), not p_.startswith(top + "/"),
+                                       p_.rsplit(".", 1)[-1].casefold() != ext, p_))
+                r["kept"] = c[:3]
+        for r in page:
+            pool = self.settings.pool(r["pool"])
+            r["pool_name"] = pool["name"] if pool else r["pool"]
+        return {"total": total, "items": page}
+
     def trash_info(self):
         total, count = 0, 0
         for branch in self.roots():
@@ -1084,22 +1182,48 @@ class DupeFinder:
                         rel = os.path.relpath(p, base)
                         if len(b["sample"]) < 300 and rel not in b["sample"]:
                             b["sample"].append(rel)
-        out = []
-        for b in sorted(batches.values(), key=lambda x: x["stamp"], reverse=True):
+        for b in batches.values():
             try:
                 b["time"] = int(dt.datetime.strptime(b["stamp"], "%Y%m%d-%H%M%S").timestamp())
             except ValueError:
                 b["time"] = None
-            out.append(b)
+        # dicht aufeinanderfolgende Einträge (frühere Versionen legten je Datei einen an) zu einem Löschvorgang
+        runs = []
+        for b in sorted(batches.values(), key=lambda x: x["stamp"]):
+            r = runs[-1] if runs else None
+            if r and b["time"] and r["end"] and b["time"] - r["end"] <= self.RUN_GAP:
+                r["stamps"].append(b["stamp"])
+                r["files"] += b["files"]
+                r["bytes"] += b["bytes"]
+                r["end"] = b["time"]
+                r["sample"] += b["sample"][:max(0, 300 - len(r["sample"]))]
+                r["kept_log"] = r["kept_log"] or os.path.exists(os.path.join(self.KEPT_DIR, b["stamp"] + ".json"))
+            else:
+                runs.append(dict(b, stamps=[b["stamp"]], end=b["time"],
+                                 kept_log=os.path.exists(os.path.join(self.KEPT_DIR, b["stamp"] + ".json"))))
+        out = sorted(runs, key=lambda x: x["stamp"], reverse=True)
         return {"batches": out, "files": sum(b["files"] for b in out), "bytes": sum(b["bytes"] for b in out)}
 
-    def trash_action(self, stamp, action, paths=None):
+    def trash_action(self, stamp, action, paths=None, stamps=None):
         """action=purge: endgültig löschen; action=restore: an den alten Platz zurück.
-        paths: nur diese Dateien (relativ), sonst den ganzen Löschvorgang."""
+        paths: nur diese Dateien (relativ), sonst den ganzen Löschvorgang. stamps: mehrere Einträge
+        (ein Löschvorgang aus mehreren Zeitstempeln)."""
+        if stamps:
+            done, errors = 0, []
+            for st_ in stamps:
+                r = self.trash_action(st_, action, paths)
+                done += r["done"]
+                errors += r["errors"]
+            return {"done": done, "errors": errors}
         if self.options["read_only"]:
             raise ValueError("Schreibschutz aktiv")
         if not re.fullmatch(r"\d{8}-\d{6}", stamp or ""):
             raise ValueError("Ungültiger Eintrag")
+        if action == "purge" and not paths:
+            try:
+                os.remove(os.path.join(self.KEPT_DIR, stamp + ".json"))
+            except OSError:
+                pass
         done, errors = 0, []
         for branch in self.roots():
             base = os.path.join(branch, ".nas-trash", stamp)
@@ -1157,6 +1281,10 @@ class DupeFinder:
                     continue
                 if when <= limit:
                     shutil.rmtree(os.path.join(t, name), ignore_errors=True)
+                    try:
+                        os.remove(os.path.join(self.KEPT_DIR, name + ".json"))
+                    except OSError:
+                        pass
         self.trash_gen += 1
 
     # ------------------------------------------------------------ Planer

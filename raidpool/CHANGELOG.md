@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.56.52 – Duplikate: Papierkorb mit Vergleich
+- Der Papierkorb der Duplikatsuche wurde nach dem Laden nicht angezeigt (falscher Reiter beim Nachzeichnen) – behoben.
+  Zusätzlich gibt es oben einen Knopf „🗑 Papierkorb“, der direkt dorthin springt.
+- **Vergleichen:** je Löschvorgang lässt sich anzeigen, welche Datei gelöscht wurde und welche mit gleichem Inhalt
+  geblieben ist (durchsuchbar, seitenweise); einzelne Dateien lassen sich direkt zurückholen. Ab dieser Version wird
+  die behaltene Datei beim Löschen gespeichert, für ältere Löschvorgänge über Größe und Ordner ermittelt.
+- Ein Löschauftrag ergibt einen Eintrag im Papierkorb statt einen je Datei; frühere, dicht aufeinanderfolgende
+  Einträge werden zu einem Löschvorgang zusammengefasst.
+
 ## 0.56.51 – Player-Protokoll abrufbar
 - Diagnose-Protokoll des Players zusätzlich für Administratoren über die Schnittstelle abrufbar.
 

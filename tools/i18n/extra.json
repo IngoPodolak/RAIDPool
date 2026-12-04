@@ -1343,5 +1343,18 @@
  "Noch nichts gemerkt.": "Nothing remembered yet.",
  "Kennwort": "Keyword",
  "Korrektur merken – gilt künftig für alle Einträge mit diesem Kennwort": "Remember correction – applies to all entries with this keyword from now on",
- "(Kennwort → Serie/Film, aus „Merken als …“ in der Vorschau)": "(keyword → series/film, from “Remember as …” in the preview)"
+ "(Kennwort → Serie/Film, aus „Merken als …“ in der Vorschau)": "(keyword → series/film, from “Remember as …” in the preview)",
+ "Vergleichen": "Compare",
+ "Vergleich schließen": "Close comparison",
+ "Gelöschte Datei neben der behaltenen": "Deleted file next to the one kept",
+ "Lade Vergleich …": "Loading comparison …",
+ "Zurückholen": "Restore",
+ "Keine Datei gleicher Größe mehr gefunden": "No file of the same size found any more",
+ "Behaltene Datei ermittelt über Größe und Ordner (vor dieser Version nicht gespeichert)": "Kept file determined by size and folder (not recorded before this version)",
+ "In gelöschten und behaltenen Pfaden suchen": "Search deleted and kept paths",
+ "− gelöscht": "− deleted",
+ "＝ behalten": "＝ kept",
+ "Weiter": "Next",
+ "Gelöschte Duplikate ansehen, vergleichen, zurückholen": "View, compare and restore deleted duplicates",
+ "Zurückgeholt – erscheint nach dem nächsten Scan wieder im Pool": "Restored – shows up in the pool again after the next scan"
 }
