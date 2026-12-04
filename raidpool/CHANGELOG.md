@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.50 – Windows: Videos vom Server wie im Browser
+- **Windows-App 0.11.48** („Automatisch“): Videos vom Server spielt die App wieder genau wie der Browser (der Server
+  verpackt/wandelt bei Bedarf um). VLC spielt nur noch Dateien auf dem PC und offline verfügbare Kopien – und alles,
+  wenn der Server nicht erreichbar ist.
+
 ## 0.56.49 – Player-Diagnose, Windows-App hängt nicht mehr
 - **Diagnose-Protokoll des Players**: Browser, Windows- und Android-App melden Öffnen, gewählte Technik, Puffern,
   Fehler und Hänger an den eigenen Server (bleibt dort, `/data/diag`). Abrufbar über die KI-Schnittstelle

@@ -2298,16 +2298,27 @@
   const curMedia = (vw) => V.vlc || $(".fm-vstage video, .fm-vstage audio", vw || root()) || $(".fm-viewer video, .fm-viewer audio", root());
   // Welcher Unterbau? Windows „Automatisch“: Browser, solange er es (ggf. nur umverpackt) kann – VLC, wenn der Server
   // umrechnen müsste oder nicht erreichbar ist. „ffmpeg“: immer Browser/Server, nur ohne Server VLC.
+  // Offline-Status einer Datei aus der geladenen Ordneransicht („auf diesem Gerät“)
+  function devOf(x) {
+    for (let i = 0; i < (fm.split || 1); i++) {
+      const t = tab(i); if (!t || t.root !== x.root) continue;
+      const it = (t.items || []).find((y) => y.rel === x.path); if (it) return it.dev || null;
+    }
+    return null;
+  }
   async function pickEngine(x) {
     const h = VLCHOST(); if (!h) return "html";
     if (h === "android") return "vlc";
     const mode = LS.get("vengine", "auto");
     if (mode === "vlc") return "vlc";
-    if (/\.(mp4|m4v|mov|webm)$/i.test(x.name)) return "html";   // läuft meist direkt – kein Umweg über die Analyse
-    if (x.root.startsWith("local:")) return "vlc";
-    if (!x.plan) { try { x.plan = await api("fm/probe?" + q({ root: x.root, path: x.path, caps: vcaps() || null, a: x.aidx })); } catch (e) { return "vlc"; } }
-    return mode === "auto" && x.plan.mode === "transcode" ? "vlc" : "html";
+    // Windows „Automatisch“: Dateien auf dem PC und offline verfügbare Kopien spielt VLC lokal,
+    // alles andere kommt wie im Browser vom Server (der bei Bedarf umwandelt)
+    if (x.root.startsWith("local:") || (mode === "auto" && devOf(x))) return "vlc";
+    if (/\.(mp4|m4v|mov|webm)$/i.test(x.name)) return "html";
+    if (!x.plan) { try { x.plan = await api("fm/probe?" + q({ root: x.root, path: x.path, caps: vcaps() || null })); } catch (e) { return "vlc"; } }   // Server nicht erreichbar
+    return "html";
   }
+
   // Android: unter der Weboberfläche liegt das VLC-Bild – alles rund um den Player wird durchsichtig gemacht
   function hole(on) {
     if (V._hole) { V._hole.forEach(([n, p, v]) => { n.style[p] = v; }); V._hole = null; }
@@ -2520,7 +2531,7 @@
     await modal(`<h3>Wiedergabe</h3>
       <div class="rpp-set"><b>Video-Unterbau</b><p class="muted">Die Bedienung sieht immer gleich aus. Hier wählst du nur, welche Technik das Bild darunter abspielt – alle Formate, auch offline.</p>
         <div class="rpp-seg">${seg(LS.get("vengine", "auto"))}</div>
-        <p class="muted small">Automatisch: Was der Browser kann, läuft wie bisher (halbtransparente Leiste); müsste der Server umrechnen oder ist er nicht erreichbar, spielt VLC (Leiste unter dem Bild).</p></div>
+        <p class="muted small">Automatisch: Dateien auf diesem PC und offline verfügbare Kopien spielt VLC direkt (Leiste unter dem Bild); alles andere kommt wie im Browser vom Server. Ist der Server nicht erreichbar, spielt VLC.</p></div>
       <div class="rpp-set row spread"><span><b>Nächstes Video automatisch abspielen</b><br><span class="muted small">im gleichen Ordner bzw. in der Wiedergabeliste</span></span><label class="fm-switch"><input type="checkbox" data-vn ${LS.get("vnext", false) ? "checked" : ""}><i></i></label></div>
       <div class="fm-mact"><button class="fm-btn primary" data-r="ok">Fertig</button></div>`, (box) => {
       box.addEventListener("click", (e) => {
