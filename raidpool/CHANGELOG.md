@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.56.51 – Player-Protokoll abrufbar
+- Diagnose-Protokoll des Players zusätzlich für Administratoren über die Schnittstelle abrufbar.
+
 ## 0.56.50 – Windows: Videos vom Server wie im Browser
 - **Windows-App 0.11.48** („Automatisch“): Videos vom Server spielt die App wieder genau wie der Browser (der Server
   verpackt/wandelt bei Bedarf um). VLC spielt nur noch Dateien auf dem PC und offline verfügbare Kopien – und alles,

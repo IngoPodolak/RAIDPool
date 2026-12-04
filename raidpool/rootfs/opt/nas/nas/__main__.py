@@ -29,7 +29,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.50"
+VERSION = "0.56.51"
 
 log = logging.getLogger("nas")
 
@@ -467,6 +467,9 @@ class App:
     # ------------------------------------------------------------ API
     def api_get(self, path, q):
         g = lambda k, d=None: (q.get(k) or [d])[0]  # noqa: E731
+        if path == "playerlog":   # Diagnose-Protokoll des Players (nur Administratoren)
+            from .playerlog import diag_read  # noqa: PLC0415
+            return diag_read(g("src"), int(g("lines", "200") or 200), g("search"))
         if path == "status":
             return {"version": VERSION, "options": self.options, "language": self.settings.data.get("language", "auto"), "dev": config.DEV, "mqtt": self.mqtt.status(),
                     "protected": getattr(self, "protected", False),
