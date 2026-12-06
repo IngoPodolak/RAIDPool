@@ -30,6 +30,10 @@ namespace RAIDPoolApp
 
         public static string Url(string apiPathAndQuery) => $"http://127.0.0.1:{Port}/{Key}{apiPathAndQuery}";
 
+        /// <summary>Basisadresse für die Oberfläche: Videos, Bilder und Vorschaubilder vom Server laufen über diesen
+        /// Zwischenserver statt über die WebView-Anfragebehandlung (die liest auf dem Fenster-Faden und ließ die App stocken).</summary>
+        public static string Base => $"http://127.0.0.1:{Port}/{Key}";
+
         static async Task Serve(TcpClient c)
         {
             using (c)
@@ -51,6 +55,7 @@ namespace RAIDPoolApp
                     var (code, headers, body) = await AppMain.Api.Stream(method == "HEAD" ? "HEAD" : "GET", path, null, null, range);
                     var head = new StringBuilder($"HTTP/1.1 {code} {(code < 400 ? "OK" : "Error")}\r\n");
                     foreach (var l in headers.Split("\r\n")) if (l.Length > 0) head.Append(l).Append("\r\n");
+                    head.Append("Access-Control-Allow-Origin: https://" + LocalFs.OfflineHost + "\r\n");   // nur die App-Oberfläche
                     head.Append("Connection: close\r\n\r\n");
                     await ns.WriteAsync(Encoding.ASCII.GetBytes(head.ToString()));
                     if (method != "HEAD") using (body) await body.CopyToAsync(ns, 1 << 16);

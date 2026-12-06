@@ -45,6 +45,18 @@ namespace RAIDPoolApp
 
         public bool IsFiles { get; }
         VlcHost vlcHost;
+
+        /// <summary>Medien vom Server über den Zwischenserver der App (eigener Faden) statt über die WebView-Anfragen.</summary>
+        async Task PushMediaBase()
+        {
+            try
+            {
+                var cw = web.CoreWebView2; if (cw == null) return;
+                bool on = AppMain.Api.Online && AppMain.Settings.Paired;
+                await cw.ExecuteScriptAsync("window.rpMediaBase=" + (on ? System.Text.Json.JsonSerializer.Serialize(StreamProxy.Base) : "null") + ";");
+            }
+            catch { }
+        }
         bool offlineUi;
 
         async Task Init()
@@ -101,7 +113,8 @@ namespace RAIDPoolApp
                 else Util.Shell(e.Uri);
             };
             cw.DocumentTitleChanged += (_, __) => { var t = cw.DocumentTitle; string app = IsFiles ? "Dateimanager" : "RAIDPool"; Text = string.IsNullOrEmpty(t) || t == "RAIDPool" ? app : t + " – " + app; };
-            cw.NavigationCompleted += async (_, __) => { await PushTheme(); await PushFrame(); vlcHost?.FlushLocal(); };
+            cw.NavigationCompleted += async (_, __) => { await PushTheme(); await PushFrame(); vlcHost?.FlushLocal(); await PushMediaBase(); };
+            AppMain.Api.OnlineChanged += _ => { try { BeginInvoke(new Action(async () => await PushMediaBase())); } catch { } };
             // Vollbild aus dem Video (Taste unten im Player): ganzer Bildschirm wie bei Windows-Playern
             cw.ContainsFullScreenElementChanged += (_, __) => SetFullScreen(cw.ContainsFullScreenElement);
             if (Frameless)

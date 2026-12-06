@@ -11,7 +11,7 @@
     <AssemblyName>RAIDPool</AssemblyName>
     <RootNamespace>RAIDPoolApp</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>0.11.49</Version>
+    <Version>0.11.50</Version>
     <Product>RAIDPool</Product>
     <Company>RAIDPool</Company>
     <Description>RAIDPool für Windows</Description>

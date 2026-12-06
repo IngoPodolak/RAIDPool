@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.54 – Windows-App: Server-Videos ohne Stocken
+- **Windows-App 0.11.50**: Videos, Bilder und Vorschaubilder vom Server laufen über den Zwischenserver der App
+  (eigener Hintergrund-Faden) statt über die Anfragebehandlung der Oberfläche. Diese las die Daten auf dem
+  Fenster-Faden – dadurch starteten Server-Videos langsam, stockten und die ganze App hing zeitweise.
+
 ## 0.56.53 – Windows-Symbole für Orte auf dem PC
 - **Windows-App 0.11.49**: Desktop, Downloads, Dokumente, Bilder, Musik, Videos und Laufwerke zeigen in der
   Seitenleiste, bei den Favoriten und unter „Dieser PC“ genau die Symbole, die auch der Windows-Explorer verwendet.

@@ -113,9 +113,11 @@
   const ext = (n) => (n.includes(".") ? n.slice(n.lastIndexOf(".") + 1).toLowerCase() : "");
   const q = (o) => Object.entries(o).filter(([, v]) => v != null).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&");
   // Windows-App: Dateien auf diesem PC direkt aus dem Ordner laden (Videos starten sofort, Spulen ohne Umweg)
+  // Windows-App: Medien vom Server über den Zwischenserver der App (läuft im Hintergrund – die Oberfläche stockt nicht)
+  const mbase = (root) => (window.rpMediaBase && location.host === "raidpool.offline" && !String(root || "").startsWith("local:") ? window.rpMediaBase + "/" : "");
   const rawUrl = (root, path, dl) => !dl && window.rpLocalHosts && window.rpLocalHosts[root] ? window.rpLocalHosts[root] + String(path || "").split("/").map(encodeURIComponent).join("/")
-    : "api/fm/raw?" + q({ root, path, dl: dl ? 1 : null });
-  const thumbUrl = (root, path, size = 320) => "api/fm/thumb?" + q({ root, path, size });
+    : (dl ? "" : mbase(root)) + "api/fm/raw?" + q({ root, path, dl: dl ? 1 : null });
+  const thumbUrl = (root, path, size = 320) => mbase(root) + "api/fm/thumb?" + q({ root, path, size });
   // Video-Vorschaubilder: Grenze in GB (0 = aus, -1 = alle), pro Browser
   // Treffer aus der Inhaltssuche: Textstelle mit markierten Suchwörtern
   const snip = (x) => x.snippet ? `<span class="fm-snip notr" title="${esc(x.snippet.replace(/\[\[|\]\]/g, ""))}"><b>Inhalt:</b> ${esc(x.snippet.replace(/\s+/g, " ")).replace(/\[\[/g, "<mark>").replace(/\]\]/g, "</mark>")}</span>` : "";
@@ -2130,7 +2132,7 @@
     if (x.kind === "video" && !x.asImage && x.engine === "vlc") setupVlc(el, x, at);
     const m = $("video,audio", el);
     if (m) mediaPrefs(m, el);
-    if (m && x.kind === "video") { diagMedia(m, x); diag(x.stream ? "browser: über den Server" : "browser: direkt"); rpBar(el, x, m); m.addEventListener("playing", () => { const p2 = $(".rpp-poster", el); if (p2) p2.hidden = true; }); }
+    if (m && x.kind === "video") { diagMedia(m, x); diag((x.stream ? "browser: über den Server" : "browser: direkt") + (mbase(x.root) ? " (Zwischenserver der App)" : "")); rpBar(el, x, m); m.addEventListener("playing", () => { const p2 = $(".rpp-poster", el); if (p2) p2.hidden = true; }); }
     if (m && x.stream) setupStream(el, m, x, at || 0);
     else if (m) {
       if (x.kind === "video") m.addEventListener("loadedmetadata", () => {
@@ -2444,7 +2446,7 @@
             if (im.naturalWidth) { img.style.backgroundImage = `url("${im.src}")`; img.style.visibility = ""; } else { img.style.visibility = "hidden"; tipT = -1; }
           };
           img.style.visibility = "hidden";
-          im.src = "api/fm/vframe?" + q({ root: x.root, path: x.path, t: tt });
+          im.src = mbase(x.root) + "api/fm/vframe?" + q({ root: x.root, path: x.path, t: tt });
         }, 180);
       }
       img.hidden = solid || x.root.startsWith("local:");
@@ -2493,7 +2495,7 @@
       if (k === "s") {
         const i = +v; x.sidx = i < 0 ? null : i;
         [...(vid ? vid.querySelectorAll("track") : [])].forEach((tr) => tr.remove());
-        if (vid && i >= 0) { const tr = document.createElement("track"); tr.kind = "subtitles"; tr.default = true; tr.src = "api/fm/subs?" + q({ root: x.root, path: x.path, i }); vid.appendChild(tr); tr.addEventListener("load", () => { tr.track.mode = "showing"; }); tr.track.mode = "showing"; }
+        if (vid && i >= 0) { const tr = document.createElement("track"); tr.kind = "subtitles"; tr.default = true; tr.src = mbase(x.root) + "api/fm/subs?" + q({ root: x.root, path: x.path, i }); if (mbase(x.root)) vid.crossOrigin = "anonymous"; vid.appendChild(tr); tr.addEventListener("load", () => { tr.track.mode = "showing"; }); tr.track.mode = "showing"; }
         refreshMenu();
       }
     };
@@ -2614,7 +2616,7 @@
       x.stream = false; x.direct = true; showItem(at); return;
     }
     const dur = x.plan.duration || 0;
-    const url = (t) => "api/fm/stream?" + q({ root: x.root, path: x.path, caps: vcaps() || null, a: x.aidx, t: t ? t.toFixed(1) : null });
+    const url = (t) => mbase(x.root) + "api/fm/stream?" + q({ root: x.root, path: x.path, caps: vcaps() || null, a: x.aidx, t: t ? t.toFixed(1) : null });
     const waitTxt = () => (x.plan.mode === "transcode" ? (x.plan.hw ? "Video wird umgewandelt (Grafikeinheit) …" : "Video wird umgewandelt …") : "Video wird vorbereitet …");
     m.addEventListener("playing", () => { wait.hidden = true; });
     m.addEventListener("waiting", () => { wait.hidden = false; wait.textContent = waitTxt(); });
@@ -2658,7 +2660,7 @@
         if (my !== gen) return;
         if (ms.readyState === "open") sb.abort();
         sb.timestampOffset = t;
-        const res = await fetch(url(t), { signal: ctrl.signal, credentials: "same-origin" });
+        const res = await fetch(url(t), { signal: ctrl.signal, credentials: mbase(x.root) ? "omit" : "same-origin" });
         if (!res.ok) throw new Error((await res.text()).slice(0, 200) || "Fehler " + res.status);
         const rd = res.body.getReader(); let first = true;
         for (;;) {
