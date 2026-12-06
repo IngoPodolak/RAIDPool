@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.56 – Zwei Vollbild-Knöpfe
+- Knopf oben: **Vollbild im Fenster** (Taste F). Knopf in der Bedienleiste und Doppelklick ins Bild: **Vollbild auf dem
+  ganzen Bildschirm** (Esc beendet). Im Browser und in der Windows-App gleich (Windows-App 0.11.52).
+
 ## 0.56.55 – Player: schnelles Spulen, VLC ohne Hänger
 - Schnelles Springen/Spulen bei umgewandelten Videos: Es wird erst geladen, wenn kurz nicht weiter gesprungen wird;
   bei einem Stolperer setzt der Player zweimal neu an, statt „kann nicht abspielen“ zu zeigen.

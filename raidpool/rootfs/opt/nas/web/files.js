@@ -2114,7 +2114,7 @@
         <span class="fm-vzoom" hidden title="Doppelklick ins Bild: zurück zur Gesamtansicht"></span>
         ${queue || strip ? `<button class="fm-btn round ${qShown() ? "on" : ""}" data-a="v-q" title="${player ? "Warteschlange" : "Vorschauleiste"} ein-/ausblenden (Q)" aria-label="Liste ein-/ausblenden">${svg(player ? "stripr" : "stripb", 15)}</button>` : ""}
         <button class="fm-btn round ${V.win ? "on" : ""}" data-a="v-win" title="Browserfenster füllen (W) – der Rest des Bildschirms bleibt frei" aria-label="Browserfenster füllen">${svg("winfull", 15)}</button>
-        <button class="fm-btn round" data-a="v-full" title="Vollbild (F)" aria-label="Vollbild">${svg("full", 15)}</button>
+        <button class="fm-btn round" data-a="v-full" title="Vollbild im Fenster (F)" aria-label="Vollbild im Fenster">${svg("full", 15)}</button>
         <button class="fm-btn round" data-a="v-close" title="Schließen (Esc)" aria-label="Schließen">${svg("x", 15)}</button></div>
       ${x.raw && !player ? `<div class="fm-vraw">${svg("image", 13)} Dazu gibt es auch die RAW-Datei <b class="notr">${esc(x.raw.name)}</b>
         <button class="fm-btn xs" data-a="v-rawshow">${x.showRaw ? "Bild zeigen" : "RAW ansehen"}</button><a class="fm-btn xs" href="${rawUrl(x.root, x.raw.path, true)}" download>${svg("down", 11)} RAW herunterladen</a></div>` : ""}
@@ -2375,7 +2375,7 @@
           <button data-p="menu" class="cc" title="Ton, Untertitel und Tempo" aria-label="Ton, Untertitel und Tempo">${pic("cc")}</button>
           <span class="rpp-vol wide"><button data-p="mute" title="Stumm (M)" aria-label="Stumm">${pic("vol")}</button><input type="range" min="0" max="1" step="0.02" aria-label="Lautstärke"></span>
           ${!m.vlc && document.pictureInPictureEnabled ? `<button data-p="pip" class="wide" title="Bild im Bild" aria-label="Bild im Bild">${pic("pip")}</button>` : ""}
-          <button data-p="fs" title="Vollbild (F)" aria-label="Vollbild">${pic("fs")}</button>
+          <button data-p="fs" title="Vollbild auf dem ganzen Bildschirm (F)" aria-label="Vollbild auf dem ganzen Bildschirm">${pic("fs")}</button>
           <button data-p="menu" class="narrow" title="Mehr" aria-label="Mehr">${pic("more")}</button>
         </div>
       </div>`;
@@ -2423,7 +2423,8 @@
       $(".chip", box).textContent = String(m.playbackRate || 1).replace(".", ",") + "×";
       $("[data-p=fs]", box).innerHTML = pic(isFull() ? "fsx" : "fs");
     };
-    const isFull = () => !!document.fullscreenElement || !!$(".fm-viewer.immersive", root());
+    const isFull = () => !!document.fullscreenElement || (!!window.rpAndroid && !!$(".fm-viewer.immersive", root()));
+    document.addEventListener("fullscreenchange", () => { upd(); setTimeout(layout, 120); });
     ["timeupdate", "play", "pause", "volumechange", "ratechange", "durationchange", "progress", "loadedmetadata"].forEach((ev) => m.addEventListener(ev, upd));
     var tick = setInterval(() => { if (!box.isConnected) { clearInterval(tick); return; } layout(); if (m.vlc && !m.paused) upd(); }, 250);
     upd();
@@ -2469,7 +2470,7 @@
       else if (p === "next") step(1);
       else if (p === "mute") m.muted = !m.muted;
       else if (p === "pip") { try { if (document.pictureInPictureElement) await document.exitPictureInPicture(); else await vid.requestPictureInPicture(); } catch (err) { toast("Bild im Bild geht hier nicht"); } }
-      else if (p === "fs") playerFull();
+      else if (p === "fs") playerScreen();
       else if (p === "menu") openMenu();
       else if (b.dataset.pm) pickMenu(b.dataset.pm, b.dataset.v);
     });
@@ -2524,8 +2525,8 @@
       clearTimeout(tapT); tapT = setTimeout(() => { if (m.paused) m.play().catch(() => {}); else m.pause(); }, 230);
     });
     m.addEventListener("vclick", () => { wake(); if ($(".rpp-menu", el)) closeMenu(); else if (m.paused) m.play().catch(() => {}); else m.pause(); });
-    m.addEventListener("vdblclick", () => playerFull());
-    pic2.addEventListener("dblclick", (e) => { if (touch) return; clearTimeout(tapT); e.preventDefault(); playerFull(); });
+    m.addEventListener("vdblclick", () => playerScreen());
+    pic2.addEventListener("dblclick", (e) => { if (touch) return; clearTimeout(tapT); e.preventDefault(); playerScreen(); });
     layout();
     return { layout, upd };
   }
@@ -2547,13 +2548,19 @@
       const c = box.querySelector("[data-vn]"); if (c) c.addEventListener("change", () => LS.set("vnext", c.checked));
     });
   }
+  // Knopf oben: Vollbild im Fenster (Bedienelemente der App/des Browsers bleiben, nur der Player füllt alles)
   function playerFull() {
     const v = $(".fm-viewer", root());
-    if (window.rpHost || (VLCHOST() === "android" && V.vlc)) {   // Apps: Vollbild im Fenster (Android: Systemleisten aus)
-      setImmersive(!v.classList.contains("immersive"));
-      return;
-    }
-    if (document.fullscreenElement) document.exitFullscreen(); else (v.requestFullscreen ? v.requestFullscreen() : Promise.reject()).catch(() => toast("Vollbild wird hier nicht unterstützt"));
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    setImmersive(!v.classList.contains("immersive"));
+  }
+  // Vollbild-Knopf der Bedienleiste (und Doppelklick ins Bild): ganzer Monitor – der Knopf oben ist „Vollbild im Fenster“
+  function playerScreen() {
+    if (window.rpAndroid) return playerFull();   // Handy/Tablet: Vollbild = Systemleisten aus
+    const v = $(".fm-viewer", root());
+    if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+    if (v.classList.contains("immersive")) setImmersive(false);
+    (v.requestFullscreen ? v.requestFullscreen() : Promise.reject()).catch(() => toast("Vollbild wird hier nicht unterstützt"));
   }
   // VLC: Video öffnen und mit der Leiste verbinden
   function setupVlc(el, x, at) {
