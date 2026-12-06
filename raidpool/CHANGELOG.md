@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.59 – Auswahlfelder nur beim Darüberfahren
+- Die Felder „Alle auswählen“ im Spaltenkopf und an den Gruppen erscheinen wie die Felder der Zeilen erst beim
+  Darüberfahren oder wenn schon etwas ausgewählt ist; auf Touch-Geräten bleiben sie sichtbar (Windows-App 0.11.56).
+
 ## 0.56.58 – Mehrere Bereiche in Windows-Optik
 - Tabs der Bereiche sehen jetzt aus wie bei einem Bereich (abgerundete Reiter, die in die Adresszeile übergehen).
 - Befehlsleiste eckig, ohne Linie an der Oberkante.

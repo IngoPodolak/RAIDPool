@@ -1151,3 +1151,10 @@ html[data-look="windows"] .fm-pane > .fm-nav { background: var(--L-card); paddin
 /* aktiver Bereich: Tab-Titel kräftig, im anderen Bereich gedämpft */
 html[data-look="windows"] .fm-pane:not(.active) > .fm-tabs .fm-tab.on { color: var(--L-mu); }
 html[data-look="windows"] .fm-pane:not(.active) > .fm-tabs .fm-tab.on .fm-ico { opacity: .6; }
+
+/* Auswahlfelder im Spaltenkopf und an den Gruppen: wie die Zeilen erst beim Darüberfahren sichtbar
+   (oder wenn schon etwas ausgewählt ist) */
+.fm-dh .fm-cball, .fm-gh .fm-cbg { opacity: 0; transition: opacity .1s; }
+.fm-dh:hover .fm-cball, .fm-gh:hover .fm-cbg, .fm-cball:is([aria-checked=true], [aria-checked=mixed]),
+.fm-pane:has(.sel):hover :is(.fm-dh .fm-cball, .fm-gh .fm-cbg), .fm-body:has(.sel):hover .fm-gh .fm-cbg { opacity: 1; }
+@media (hover: none) { .fm-dh .fm-cball, .fm-gh .fm-cbg { opacity: 1; } }
