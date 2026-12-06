@@ -2318,8 +2318,8 @@
     if (mode === "vlc") return "vlc";
     // Windows „Automatisch“: Dateien auf dem PC und offline verfügbare Kopien spielt VLC lokal,
     // alles andere kommt wie im Browser vom Server (der bei Bedarf umwandelt)
+    if (/\.(mp4|m4v|mov|webm)$/i.test(x.name)) return "html";   // kann der Browser fast immer – sofort, ohne VLC
     if (x.root.startsWith("local:") || (mode === "auto" && devOf(x))) return "vlc";
-    if (/\.(mp4|m4v|mov|webm)$/i.test(x.name)) return "html";
     if (!x.plan) { try { x.plan = await api("fm/probe?" + q({ root: x.root, path: x.path, caps: vcaps() || null })); } catch (e) { return "vlc"; } }   // Server nicht erreichbar
     return "html";
   }
@@ -2677,22 +2677,32 @@
             sb.remove(0, Math.max(0.1, m.currentTime - 10)); await settled(); sb.appendBuffer(value);
           }
           await settled();
-          if (first) { first = false; if (Math.abs(m.currentTime - t) > 0.5) m.currentTime = t; m.play().catch(() => { wait.hidden = true; }); }
+          if (first) { first = false; feed.retries = 0; if (Math.abs(m.currentTime - t) > 0.5) m.currentTime = t; m.play().catch(() => { wait.hidden = true; }); }
           // alten Puffer hinter der Wiedergabe freigeben
           if (m.buffered.length && m.currentTime - m.buffered.start(0) > 60) { sb.remove(0, m.currentTime - 30); await settled(); }
         }
         if (my === gen && ms.readyState === "open") { await settled(); const e2 = m.buffered.length ? m.buffered.end(m.buffered.length - 1) : 0; if (e2 >= dur - 2) ms.endOfStream(); }
       } catch (e) {
         if (e.name === "AbortError" || my !== gen || !el.isConnected) return;
+        // Stolperer (z. B. nach vielen Sprüngen): zweimal neu ansetzen, bevor eine Fehlermeldung kommt
+        if (V.list[V.i] === x && (feed.retries = (feed.retries || 0) + 1) <= 2) { diag("stream neu angesetzt", e.message); setTimeout(() => { if (my === gen) feed(m.currentTime || t); }, 600); return; }
         if (V.list[V.i] === x && x.plan && x.plan.video !== "h264" && dropCaps(x)) { showItem(m.currentTime || at || 0); return; }
-        if (V.list[V.i] === x) { cantPlay(el, x); const s2 = $(".fm-vfail .muted", el); if (s2) s2.textContent = e.message; }
+        if (V.list[V.i] === x) { diag("stream fehler", e.message); cantPlay(el, x); const s2 = $(".fm-vfail .muted", el); if (s2) s2.textContent = e.message; }
       }
     };
     ms.addEventListener("sourceopen", () => {
       if (sb) return;
       try { ms.duration = dur; sb = ms.addSourceBuffer(mime); sb.mode = "segments"; }
       catch (e) { if (x.plan.video !== "h264" && dropCaps(x)) { showItem(at); return; } cantPlay(el, x); return; }
-      m.addEventListener("seeking", () => { if (!buffered(m.currentTime)) feed(m.currentTime); });
+      // schnelles Springen: erst laden, wenn kurz nicht weiter gesprungen wird (sonst überholen sich die Ladevorgänge)
+      let seekT = null;
+      m.addEventListener("seeking", () => {
+        clearTimeout(seekT);
+        if (buffered(m.currentTime)) return;
+        gen++; if (ctrl) ctrl.abort();
+        wait.hidden = false; wait.textContent = waitTxt();
+        seekT = setTimeout(() => { if (!buffered(m.currentTime)) feed(m.currentTime); }, 280);
+      });
       feed(at || 0);
     }, { once: true });
   }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.56.55 – Player: schnelles Spulen, VLC ohne Hänger
+- Schnelles Springen/Spulen bei umgewandelten Videos: Es wird erst geladen, wenn kurz nicht weiter gesprungen wird;
+  bei einem Stolperer setzt der Player zweimal neu an, statt „kann nicht abspielen“ zu zeigen.
+- **Windows-App 0.11.51**: VLC wird kurz nach dem Start im Hintergrund vorbereitet und nie mehr auf dem
+  Fenster-Faden (das erste Laden dauerte bis zu 25 s und ließ die App hängen). MP4/MOV – auch vom PC – spielt immer
+  der Browser direkt; VLC nur für Formate, die er nicht kann.
+
 ## 0.56.54 – Windows-App: Server-Videos ohne Stocken
 - **Windows-App 0.11.50**: Videos, Bilder und Vorschaubilder vom Server laufen über den Zwischenserver der App
   (eigener Hintergrund-Faden) statt über die Anfragebehandlung der Oberfläche. Diese las die Daten auf dem

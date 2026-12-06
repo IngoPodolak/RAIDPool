@@ -41,6 +41,7 @@ namespace RAIDPoolApp
             f.FormClosing += (s, e) => { tick.Stop(); var p = mp; if (p != null) Task.Run(() => { try { p.Stop(); } catch { } }); };
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Local("Absturz: " + e.ExceptionObject);
             StartWatchdog();
+            _ = Task.Delay(8000).ContinueWith(_ => CoreAsync());   // VLC im Hintergrund vorbereiten
         }
 
         /// <summary>Ereignis ins Diagnose-Protokoll (landet über die Weboberfläche auf dem Server).</summary>
@@ -155,9 +156,27 @@ namespace RAIDPoolApp
             LibVLCSharp.Shared.Core.Initialize();
         }
 
+        // VLC einmalig starten – das liest beim ersten Mal alle Programmteile ein und kann lange dauern.
+        // Darum nie auf dem Fenster-Faden und schon kurz nach dem App-Start im Hintergrund vorbereiten.
+        static Task<LibVLC> coreTask;
+        static readonly object coreLock = new object();
+        Task<LibVLC> CoreAsync()
+        {
+            lock (coreLock)
+                return coreTask ??= Task.Run(() =>
+                {
+                    var sw = Stopwatch.StartNew();
+                    InitCore();
+                    var l = new LibVLC("--http-reconnect", "--network-caching=1500", "--file-caching=600", "--audio-time-stretch", "--sub-autodetect-file");
+                    Log($"VLC vorbereitet in {sw.ElapsedMilliseconds} ms ({l.Version})");
+                    return l;
+                });
+        }
+        LibVLC Core() => CoreAsync().GetAwaiter().GetResult();
+
         void Ensure()
         {
-            if (vlc == null) { var sw = Stopwatch.StartNew(); InitCore(); vlc = new LibVLC("--http-reconnect", "--network-caching=1500", "--file-caching=600", "--audio-time-stretch", "--sub-autodetect-file"); Log($"VLC gestartet in {sw.ElapsedMilliseconds} ms ({vlc.Version})"); }
+            if (vlc == null) vlc = Core();
             if (mp == null)
             {
                 mp = new MediaPlayer(vlc) { EnableMouseInput = false, EnableKeyInput = false };
@@ -187,6 +206,7 @@ namespace RAIDPoolApp
 
         async Task Open(string root, string path, double at, double vol, bool muted, float rate)
         {
+            if (vlc == null) { var w = Stopwatch.StartNew(); vlc = await CoreAsync(); if (w.ElapsedMilliseconds > 300) Log($"auf VLC gewartet: {w.ElapsedMilliseconds} ms"); }
             Ensure();
             int my = ++gen;
             openTick = Environment.TickCount64;
