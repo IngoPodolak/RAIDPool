@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.58 – Mehrere Bereiche in Windows-Optik
+- Tabs der Bereiche sehen jetzt aus wie bei einem Bereich (abgerundete Reiter, die in die Adresszeile übergehen).
+- Befehlsleiste eckig, ohne Linie an der Oberkante.
+- App-Fenster: eigene Titelzeile oben zum Festhalten und Verschieben, Doppelklick maximiert (Windows-App 0.11.55).
+
 ## 0.56.57 – Diagnose für Vollbild
 - Diagnose-Protokoll vermerkt, welcher Vollbild-Knopf gedrückt wurde und ob der ganze Bildschirm geklappt hat,
   dazu die Version der Windows-App (Windows-App 0.11.54).
