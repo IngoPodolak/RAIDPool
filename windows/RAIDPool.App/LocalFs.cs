@@ -226,8 +226,15 @@ namespace RAIDPoolApp
             if (p == "/api/fm/shellicon")
             {   // Windows-Optik: Datei- und Ordnersymbole direkt aus Windows (wie im Explorer)
                 var qq = Query(u);
-                qq.TryGetValue("ext", out var ext); qq.TryGetValue("size", out var sz);
-                var png = ShellIcons.Png(ext ?? "", int.TryParse(sz, out var n) ? n : 16);
+                qq.TryGetValue("ext", out var ext); qq.TryGetValue("size", out var sz); qq.TryGetValue("root", out var rid);
+                int n = int.TryParse(sz, out var nn) ? nn : 16;
+                byte[] png;
+                if (!string.IsNullOrEmpty(rid))
+                {   // Ort auf diesem PC (Desktop, Downloads, Laufwerke …): das Symbol, das Windows dafür zeigt
+                    var rt = Roots().FirstOrDefault(x => x.Id == rid);
+                    png = rt == null ? null : ShellIcons.PngForPath(rt.Path, n);
+                }
+                else png = ShellIcons.Png(ext ?? "", n);
                 e.Response = png == null ? Json(404, new JsonObject()) :
                     env.CreateWebResourceResponse(new MemoryStream(png), 200, "OK", "Content-Type: image/png\r\nCache-Control: max-age=86400");
                 return;

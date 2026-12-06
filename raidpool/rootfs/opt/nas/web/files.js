@@ -66,6 +66,9 @@
   // Dateiendungen ausblenden (wie im Explorer) – beim Umbenennen erscheint der volle Name
   const dname = (x) => !LS.get("showExt", true) && !x.dir && x.kind !== "folder" && x.name.lastIndexOf(".") > 0 ? x.name.slice(0, x.name.lastIndexOf(".")) : x.name;
   const fico = (x, size) => (x.kind === "folder" || x.dir) && x._root && ftGet(x._root, x.rel, x.name) ? folderIco(x._root, x.rel, size <= 24 ? (WINNATIVE() ? 16 : size) : size, x.name) : WINNATIVE() ? shellIco(x.kind === "folder" || x.dir ? "folder" : "." + ext(x.name || ""), size <= 24 ? 16 : size, x.kind) : ico(x.kind, size);
+  // Windows-App: Orte auf diesem PC (Desktop, Downloads, Laufwerke …) mit genau dem Symbol, das Windows dafür zeigt
+  const winRoot = (id) => !!window.rpHost && !window.rpAndroid && /^local:/.test(id || "") && !((rootOf(id) || {}).cloud);
+  const shellRootIco = (id, size, kind) => `<img class="fm-sico" style="width:${size}px;height:${size}px" src="api/fm/shellicon?${q({ root: id, size: Math.round(size * (window.devicePixelRatio || 1)) })}" alt="" draggable="false" onerror="window.fmIcoFb(this,'${kind || "folder"}',${size})">`;
   const svgPlainIco = (kind, size) => `<span class="fm-ico" style="--c:${TY[kind] || TY.file};width:${size}px;height:${size}px">${svgPlain(kind, Math.round(size * 0.54))}</span>`;
   const ico = (kind, size = 26) => WINNATIVE() && kind === "folder" ? shellIco("folder", size <= 24 ? 16 : size) : `<span class="fm-ico" style="--c:${TY[kind] || TY.file};width:${size}px;height:${size}px">${svg(kind, Math.round(size * 0.54))}</span>`;
   // ---------- Ordnertypen (wie „Ordner anpassen“ im Explorer): Symbol, und bei Bildern/Videos die passende Ansicht ----------
@@ -730,13 +733,13 @@
       const hasKids = !Array.isArray(fm.treeCache[k]) || fm.treeCache[k].length > 0;
       out.push(`<a class="fm-tn ${k === cur ? "on" : ""}" style="padding-left:${6 + depth * 14}px" data-a="tree-go" data-root="${esc(rootId)}" data-path="${esc(path)}" data-drop="tree" draggable="${path ? "true" : "false"}">
         <span class="fm-chev" data-a="tree-tog" data-k="${esc(k)}">${hasKids ? (open ? "▾" : "▸") : ""}</span>
-        ${kind === "folder" && path ? folderIco(rootId, path, 22, label) : ico(kind, 22)}<span class="fm-tl notr">${esc(label)}</span>${meta ? `<span class="fm-tm">${esc(meta)}</span>` : ""}</a>`);
+        ${kind === "folder" && path ? folderIco(rootId, path, 22, label) : !path && winRoot(rootId) ? shellRootIco(rootId, 20, kind) : ico(kind, 22)}<span class="fm-tl notr">${esc(label)}</span>${meta ? `<span class="fm-tm">${esc(meta)}</span>` : ""}</a>`);
       if (open && Array.isArray(kids)) for (const d of kids) node(rootId, d.path, d.name, "folder", depth + 1);
       if (open && kids === "loading") out.push(`<div class="fm-tn muted" style="padding-left:${26 + depth * 14}px">…</div>`);
     };
     out.push(`<div class="fm-favs" data-drop="fav"><div class="fm-sec">${svg("star", 11)} Favoriten</div>`);
     for (const f of fm.favs) out.push(`<a class="fm-tn ${f.root + "|" + f.path === cur ? "on" : ""}" style="padding-left:6px" data-a="tree-go" data-root="${esc(f.root)}" data-path="${esc(f.path)}" data-drop="tree" data-fav="${esc(f.root + "|" + f.path)}" draggable="true">
-        <span class="fm-chev"></span>${f.path ? folderIco(f.root, f.path, 22, f.name) : ico(rootIco(rootOf(f.root)), 22)}<span class="fm-tl notr">${esc(f.name)}</span><span class="fm-x" data-a="unfav" data-k="${esc(f.root + "|" + f.path)}" title="Von Favoriten lösen">✕</span></a>`);
+        <span class="fm-chev"></span>${f.path ? folderIco(f.root, f.path, 22, f.name) : winRoot(f.root) ? shellRootIco(f.root, 20, rootIco(rootOf(f.root))) : ico(rootIco(rootOf(f.root)), 22)}<span class="fm-tl notr">${esc(f.name)}</span><span class="fm-x" data-a="unfav" data-k="${esc(f.root + "|" + f.path)}" title="Von Favoriten lösen">✕</span></a>`);
     if (!fm.favs.length) out.push(`<div class="fm-favhint">Ordner hierher ziehen oder per Rechtsklick „An Favoriten anheften“</div>`);
     out.push(`</div>`);
     const secs = [[window.rpAndroid ? "Dieses Gerät" : "Dieser PC", (r) => r.local && !r.cloud], ["Cloud", (r) => (r.local && r.cloud) || (!r.local && r.kind === "cloud")], ["Meine Freigaben", (r) => !r.local && r.kind === "share"], ["Home Assistant", (r) => !r.local && r.kind === "ha"], ["Pools", (r) => !r.local && r.kind === "pool"], ["Weitere Platten", (r) => !r.local && (r.kind === "disk" || r.kind === "usb")], ["Netzwerk", (r) => !r.local && r.kind === "net"]];
@@ -784,7 +787,7 @@
     for (const [title, f, folders] of S) {
       const rs = fm.roots.filter(f); if (!rs.length) continue;
       out.push(`<div class="fm-pcsec">⌄ ${title}</div><div class="fm-pcgrid ${folders ? "fold" : ""}">${rs.map((r) => `<button class="fm-pct" data-a="tree-go" data-root="${esc(r.id)}" data-path="" data-drop="tree" title="${esc(r.name)}">
-        <span class="fm-pci">${folders ? ico("folder", 48) : !r.local && r.kind === "cloud" && window.rpLoc ? rpLoc.G(({ onedrive: "onedrive", drive: "drive" })[r.provider] || "onedrive", "full", 40) : ico(rootIco(r), 48)}</span>
+        <span class="fm-pci">${winRoot(r.id) ? shellRootIco(r.id, 48, rootIco(r)) : folders ? ico("folder", 48) : winRoot(r.id) ? shellRootIco(r.id, 48, rootIco(r)) : !r.local && r.kind === "cloud" && window.rpLoc ? rpLoc.G(({ onedrive: "onedrive", drive: "drive" })[r.provider] || "onedrive", "full", 40) : ico(rootIco(r), 48)}</span>
         <span class="fm-pcn"><b class="notr">${esc(r.name)}</b>${folders ? "" : bar(r)}</span></button>`).join("")}</div>`);
     }
     return `<div class="fm-pc">${out.join("") || `<div class="fm-empty">Keine Orte gefunden.</div>`}</div>`;

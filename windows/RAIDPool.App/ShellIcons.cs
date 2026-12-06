@@ -19,6 +19,41 @@ namespace RAIDPoolApp
         const uint SHGFI_SYSICONINDEX = 0x4000, SHGFI_USEFILEATTRIBUTES = 0x10, FILE_ATTRIBUTE_NORMAL = 0x80, FILE_ATTRIBUTE_DIRECTORY = 0x10;
         static readonly ConcurrentDictionary<string, byte[]> cache = new ConcurrentDictionary<string, byte[]>();
 
+        /// <summary>Symbol eines echten Ordners/Laufwerks (Desktop, Downloads, C:, Netzlaufwerk …) – genau wie im Explorer.</summary>
+        public static byte[] PngForPath(string path, int size)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            string key = "p:" + path.ToLowerInvariant() + "|" + size;
+            if (cache.TryGetValue(key, out var b)) return b;
+            try
+            {
+                var fi = new SHFILEINFO();
+                if (SHGetFileInfo(path, 0, ref fi, (uint)Marshal.SizeOf(fi), SHGFI_SYSICONINDEX) == IntPtr.Zero) return null;
+                b = FromIndex(fi.iIcon, size);
+                if (b != null) cache[key] = b;
+                return b;
+            }
+            catch { return null; }
+        }
+
+        static byte[] FromIndex(int index, int size)
+        {
+            int list = size <= 16 ? 1 : size <= 32 ? 0 : size <= 48 ? 2 : 4;
+            var iid = new Guid("46EB5926-582E-4017-9FDF-E8998DAA0950");   // IImageList
+            if (SHGetImageList(list, ref iid, out var himl) != 0 || himl == IntPtr.Zero) return null;
+            IntPtr h = ImageList_GetIcon(himl, index, 0x1 /* ILD_TRANSPARENT */);
+            if (h == IntPtr.Zero) return null;
+            try
+            {
+                using var ico = Icon.FromHandle(h);
+                using var bmp = ico.ToBitmap();
+                using var ms = new MemoryStream();
+                bmp.Save(ms, ImageFormat.Png);
+                return ms.ToArray();
+            }
+            finally { DestroyIcon(h); }
+        }
+
         public static byte[] Png(string ext, int size)
         {
             ext = (ext ?? "").ToLowerInvariant();

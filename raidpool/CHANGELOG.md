@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.53 – Windows-Symbole für Orte auf dem PC
+- **Windows-App 0.11.49**: Desktop, Downloads, Dokumente, Bilder, Musik, Videos und Laufwerke zeigen in der
+  Seitenleiste, bei den Favoriten und unter „Dieser PC“ genau die Symbole, die auch der Windows-Explorer verwendet.
+
 ## 0.56.52 – Duplikate: Papierkorb mit Vergleich
 - Der Papierkorb der Duplikatsuche wurde nach dem Laden nicht angezeigt (falscher Reiter beim Nachzeichnen) – behoben.
   Zusätzlich gibt es oben einen Knopf „🗑 Papierkorb“, der direkt dorthin springt.
