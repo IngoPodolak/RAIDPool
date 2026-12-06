@@ -53,7 +53,7 @@ namespace RAIDPoolApp
             {
                 var cw = web.CoreWebView2; if (cw == null) return;
                 bool on = AppMain.Api.Online && AppMain.Settings.Paired;
-                await cw.ExecuteScriptAsync("window.rpMediaBase=" + (on ? System.Text.Json.JsonSerializer.Serialize(StreamProxy.Base) : "null") + "; + "window.rpUiBuild='win " + Updater.Current + "';");
+                await cw.ExecuteScriptAsync("window.rpMediaBase=" + (on ? System.Text.Json.JsonSerializer.Serialize(StreamProxy.Base) : "null") + ";window.rpUiBuild='win " + Updater.Current + "';");
             }
             catch { }
         }

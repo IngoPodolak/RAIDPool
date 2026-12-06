@@ -2,7 +2,7 @@
 
 ## 0.56.57 – Diagnose für Vollbild
 - Diagnose-Protokoll vermerkt, welcher Vollbild-Knopf gedrückt wurde und ob der ganze Bildschirm geklappt hat,
-  dazu die Version der Windows-App (Windows-App 0.11.53).
+  dazu die Version der Windows-App (Windows-App 0.11.54).
 
 ## 0.56.56 – Zwei Vollbild-Knöpfe
 - Knopf oben: **Vollbild im Fenster** (Taste F). Knopf in der Bedienleiste und Doppelklick ins Bild: **Vollbild auf dem
