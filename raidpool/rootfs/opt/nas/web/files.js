@@ -2209,7 +2209,7 @@
     clearTimeout(diagT); diagT = null;
     if (!diagBuf.length) return;
     const lines = diagBuf.splice(0);
-    api("fm/diag", { src: DIAG_SRC, lines: [navigator.userAgent.slice(0, 160)].concat(lines) }).catch(() => {});
+    api("fm/diag", { src: DIAG_SRC, lines: [navigator.userAgent.slice(0, 160) + (window.rpUiBuild ? " ui " + window.rpUiBuild : "")].concat(lines) }).catch(() => {});
   }
   window.rpDiag = diag;
   window.addEventListener("pagehide", diagFlush);
@@ -2552,6 +2552,7 @@
   function playerFull() {
     const v = $(".fm-viewer", root());
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    diag("vollbild fenster");
     setImmersive(!v.classList.contains("immersive"));
   }
   // Vollbild-Knopf der Bedienleiste (und Doppelklick ins Bild): ganzer Monitor – der Knopf oben ist „Vollbild im Fenster“
@@ -2560,7 +2561,8 @@
     const v = $(".fm-viewer", root());
     if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
     if (v.classList.contains("immersive")) setImmersive(false);
-    (v.requestFullscreen ? v.requestFullscreen() : Promise.reject()).catch(() => toast("Vollbild wird hier nicht unterstützt"));
+    diag("vollbild monitor");
+    (v.requestFullscreen ? v.requestFullscreen() : Promise.reject(new Error("fehlt"))).catch((e) => { diag("vollbild monitor fehler", String(e && e.message || e)); toast("Vollbild wird hier nicht unterstützt"); });
   }
   // VLC: Video öffnen und mit der Leiste verbinden
   function setupVlc(el, x, at) {
