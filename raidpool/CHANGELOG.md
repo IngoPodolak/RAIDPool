@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.61 – Aktionsleiste verdeckt nichts mehr
+- Ist bei einer Auswahl die Aktionsleiste unten eingeblendet, lassen sich die letzten Einträge der Liste darüber
+  hochscrollen (Windows-App 0.11.58).
+
 ## 0.56.60 – Keine Bildlaufleiste in der Tab-Zeile
 - Neben den Fensterknöpfen erschien eine überflüssige Bildlaufleiste der Tab-Zeile; sie ist weg (Windows-App 0.11.57).
 

@@ -1162,3 +1162,6 @@ html[data-look="windows"] .fm-pane:not(.active) > .fm-tabs .fm-tab.on .fm-ico { 
 /* Tab-Zeile oben: nie eine Bildlaufleiste (passen die Tabs nicht, lassen sie sich mit dem Mausrad seitlich schieben) */
 .fm-tabs { overflow-y: hidden !important; scrollbar-width: none !important; }
 .fm-tabs::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* Aktionsleiste eingeblendet: unten so viel Platz lassen, dass die letzten Einträge darüber hochgescrollt werden können */
+.fm:has(> .fm-actbar:not([hidden])) .fm-body, html[data-look="windows"] .fm:has(> .fm-actbar:not([hidden])) .fm-body { padding-bottom: 76px; }
