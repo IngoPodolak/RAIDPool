@@ -1158,3 +1158,7 @@ html[data-look="windows"] .fm-pane:not(.active) > .fm-tabs .fm-tab.on .fm-ico { 
 .fm-dh:hover .fm-cball, .fm-gh:hover .fm-cbg, .fm-cball:is([aria-checked=true], [aria-checked=mixed]),
 .fm-pane:has(.sel):hover :is(.fm-dh .fm-cball, .fm-gh .fm-cbg), .fm-body:has(.sel):hover .fm-gh .fm-cbg { opacity: 1; }
 @media (hover: none) { .fm-dh .fm-cball, .fm-gh .fm-cbg { opacity: 1; } }
+
+/* Tab-Zeile oben: nie eine Bildlaufleiste (passen die Tabs nicht, lassen sie sich mit dem Mausrad seitlich schieben) */
+.fm-tabs { overflow-y: hidden !important; scrollbar-width: none !important; }
+.fm-tabs::-webkit-scrollbar { display: none; width: 0; height: 0; }

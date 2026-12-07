@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.56.60 – Keine Bildlaufleiste in der Tab-Zeile
+- Neben den Fensterknöpfen erschien eine überflüssige Bildlaufleiste der Tab-Zeile; sie ist weg (Windows-App 0.11.57).
+
 ## 0.56.59 – Auswahlfelder nur beim Darüberfahren
 - Die Felder „Alle auswählen“ im Spaltenkopf und an den Gruppen erscheinen wie die Felder der Zeilen erst beim
   Darüberfahren oder wenn schon etwas ausgewählt ist; auf Touch-Geräten bleiben sie sichtbar (Windows-App 0.11.56).
