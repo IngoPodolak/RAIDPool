@@ -1268,7 +1268,7 @@
       if (op === "move" && fm.clip && fm.clip.op === "move") fm.clip = null;
       toast(op === "copy" ? "Kopieren gestartet" : "Verschieben gestartet");
       pollJobs(true);
-    } catch (e) { toast("Fehler: " + e.message); }
+    } catch (e) { diag("übertragung fehler", { op, n: items.length, ziel: (dest.root || "").split(":")[0], von: [...new Set(items.map((x) => (x.root || "").split(":")[0]))].join(","), fehler: e.message }); toast("Fehler: " + e.message); }
   }
   async function dropTransfer(src, dest, ev) {
     let op = ev && (ev.ctrlKey || ev.altKey) ? "copy" : ev && ev.shiftKey ? "move" : fm.drop;

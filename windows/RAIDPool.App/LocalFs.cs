@@ -824,9 +824,16 @@ namespace RAIDPoolApp
             foreach (var it in items) srcWin.Add(await WinPath(it?["root"]?.ToString(), it?["path"]?.ToString()));
             if (dwin != null && srcWin.All(x => x != null))
             {
-                _ = ShellOp(op == "move" ? FO_MOVE : FO_COPY, srcWin, dwin, FOF_ALLOWUNDO).ContinueWith(_ => Refresh());
+                Diag($"übertragung {op} {items.Count} element(e) über die Windows-Freigabe");
+                _ = ShellOp(op == "move" ? FO_MOVE : FO_COPY, srcWin, dwin, FOF_ALLOWUNDO).ContinueWith(t =>
+                {
+                    if (t.IsFaulted) Diag("übertragung fehler " + t.Exception?.GetBaseException().Message);
+                    else if (t.Result != 0) Diag($"übertragung windows-fehlercode 0x{t.Result:X}");
+                    Refresh();
+                });
                 return new JsonObject { ["ok"] = true, ["skipped"] = true, ["native"] = true };
             }
+            Diag($"übertragung {op} {items.Count} element(e) über die Schnittstelle (freigabe {(dwin != null ? "ziel ok" : "ziel nicht erreichbar")})");
             // Unterwegs ohne Freigabe: über die Schnittstelle laden bzw. hochladen
             _ = Task.Run(async () =>
             {
@@ -844,7 +851,7 @@ namespace RAIDPoolApp
                     }
                     AppMain.Tray?.Info("Übertragung fertig", $"{n} Datei(en) übertragen.");
                 }
-                catch (Exception e) { AppMain.Tray?.Info("Übertragung fehlgeschlagen", e.Message); }
+                catch (Exception e) { Diag("übertragung fehler " + e.Message); AppMain.Tray?.Info("Übertragung fehlgeschlagen", e.Message); }
                 Refresh();
             });
             return new JsonObject { ["ok"] = true, ["skipped"] = true };
@@ -883,6 +890,12 @@ namespace RAIDPoolApp
 
         void Refresh() => js("window.fmReloadAll&&fmReloadAll()");
 
+        /// <summary>Ins Diagnose-Protokoll des Servers (Quelle windows-app) – ohne Datei- oder Ordnernamen.</summary>
+        static void Diag(string line)
+        {
+            _ = Task.Run(async () => { try { await AppMain.Api.Post("/api/fm/diag", new { src = "windows-app", lines = new[] { DateTime.Now.ToString("HH:mm:ss.fff") + " " + line } }); } catch { } });
+        }
+
         // ------------------------------------------------------------------ Windows-Dateioperationen
         const uint FO_MOVE = 1, FO_COPY = 2, FO_DELETE = 3;
         const ushort FOF_SILENT = 0x4, FOF_NOCONFIRMATION = 0x10, FOF_ALLOWUNDO = 0x40;
@@ -898,7 +911,7 @@ namespace RAIDPoolApp
         }
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHFileOperation(ref SHFILEOPSTRUCT op);
 
-        Task ShellOp(uint func, List<string> from, string to, ushort flags)
+        Task<int> ShellOp(uint func, List<string> from, string to, ushort flags)
         {
             IntPtr h = owner();
             return StaTask(() =>

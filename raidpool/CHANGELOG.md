@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.62 – Diagnose für Kopieren/Verschieben
+- Fehler beim Kopieren oder Verschieben zwischen diesem PC und dem Server landen im Diagnose-Protokoll
+  (Art des Ziels, Weg über Freigabe oder Schnittstelle, Fehlermeldung – ohne Datei- oder Ordnernamen) (Windows-App 0.11.59).
+
 ## 0.56.61 – Aktionsleiste verdeckt nichts mehr
 - Ist bei einer Auswahl die Aktionsleiste unten eingeblendet, lassen sich die letzten Einträge der Liste darüber
   hochscrollen (Windows-App 0.11.58).
