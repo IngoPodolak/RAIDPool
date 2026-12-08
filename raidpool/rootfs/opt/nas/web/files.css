@@ -1169,3 +1169,10 @@ html[data-look="windows"] .fm-pane:not(.active) > .fm-tabs .fm-tab.on .fm-ico { 
 /* Aktionsleiste (Auswahl) über der Statuszeile, nicht darauf */
 html[data-look="windows"] .fm .fm-actbar { bottom: 42px; }
 html[data-look="windows"] .fm:has(> .fm-actbar:not([hidden])) .fm-body { padding-bottom: 80px; }
+
+/* Übertragungen: wohin der Server gerade schreibt */
+.fm-ws { display: flex; gap: 6px; align-items: flex-start; font-size: 11.5px; line-height: 1.35; color: var(--sub); padding: 6px 2px 2px; }
+.fm-ws svg, .fm-ws .fm-wi { flex: none; margin-top: 2px; }
+.fm-ws.warn { color: var(--warn, #e8a33d); }
+html[data-look="windows"] .fm-ws { color: var(--L-mu); }
+html[data-look="windows"] .fm-ws.warn { color: #f0b44c; }

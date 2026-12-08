@@ -4,6 +4,7 @@ import logging
 import mimetypes
 import re
 import os
+import shutil
 import signal
 import sys
 import threading
@@ -29,7 +30,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.66"
+VERSION = "0.56.67"
 
 log = logging.getLogger("nas")
 
@@ -344,6 +345,29 @@ class App:
             states.append(st)
         return states
 
+    def write_state(self, root):
+        """Wohin geht gerade geschrieben wird (für die Übertragungs-Anzeige): Zwischenspeicher, Platten, Füllstand."""
+        kind, _, rid = (root or "").partition(":")
+        pool = None
+        if kind == "pool":
+            pool = self.settings.pool(rid)
+        elif kind == "share":
+            sh = next((x for x in self.smb.shares() if x.get("id") == rid), None)
+            pool = self.settings.pool(sh.get("pool")) if sh and sh.get("pool") else None
+        if not pool:
+            return {"pool": None}
+        out = {"pool": pool.get("name") or pool["id"]}
+        try:
+            u = shutil.disk_usage(self.pools.base_mountpoint(pool))
+            out.update(disk_free=u.free, disk_pct=round(100 * u.used / u.total) if u.total else 0)
+        except OSError:
+            pass
+        try:
+            out.update(self.cache.write_state(pool))
+        except Exception as err:  # noqa: BLE001
+            log.debug("Schreibzustand %s: %s", pool["id"], err)
+        return out
+
     def disk_states(self):
         member_of = {}
         for p in self.settings.data["pools"]:
@@ -484,6 +508,8 @@ class App:
             return self.cloud.status()
         if path == "app/search":
             return self.mcp.app_search(g("q", ""), int(g("limit", 40)))
+        if path == "fm/writestate":
+            return self.write_state(g("root"))
         if path == "fm/unc":
             return {"unc": self.mcp.unc_of(g("root"), g("path", ""))}
         if path == "app/shares":

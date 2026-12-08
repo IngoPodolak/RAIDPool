@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.56.67 – Übertragungen zeigen, wohin der Server schreibt
+- Solange etwas zum Server übertragen wird, zeigt die Übertragungsanzeige den SSD-Zwischenspeicher (Füllstand, noch freier
+  Platz), ob er gerade auf die Platten verschiebt und ob neue Dateien wegen vollem Zwischenspeicher direkt auf die
+  Platten gehen; dazu eine Warnung bei fast vollen Platten.
+- KI-Schnittstelle: `nas_status` enthält je Pool den Zustand des SSD-Zwischenspeichers (Windows-App 0.11.64).
+
 ## 0.56.66 – Schnelleres Hochladen aus der Windows-App
 - Windows-App: beim Übertragen vom PC auf den Server laufen bis zu drei Dateien gleichzeitig statt einer nach der
   anderen (Windows-App 0.11.63).

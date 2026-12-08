@@ -846,6 +846,37 @@ class CacheManager:
                 except Exception:  # noqa: BLE001
                     log.exception("Cache-Mover %s", pool["id"])
 
+    def write_state(self, pool):
+        """Kurzauskunft fürs Schreiben (Übertragungs-Anzeige): wohin gehen neue Dateien gerade?
+        SSD-Zwischenspeicher, oder – weil dort weniger als die Reserve frei ist – direkt auf die Platten."""
+        c = pool_cache_cfg(pool)
+        if not c["enabled"] or not self.active(pool):
+            return {"cache": False}
+        pid = pool["id"]
+        now = time.time()
+        memo = getattr(self, "_ws_memo", None)
+        if memo is None:
+            memo = self._ws_memo = {}
+        hit = memo.get(pid)
+        if hit and now - hit[0] < 15:
+            used = hit[1]
+        else:
+            used = self.used(pool)
+            memo[pid] = (now, used)
+        try:
+            st = os.statvfs(device_root(pool) if os.path.isdir(device_root(pool)) else config.DATA_DIR)
+            free = st.f_bavail * st.f_frsize     # frisch: ändert sich beim Schreiben schnell
+        except OSError:
+            free = used["device_free"]
+        reserve = c["min_free_gb"] * 1e9
+        room = max(0, free - reserve)                     # so viel passt noch auf die SSD
+        cap = min(c["max_gb"] * 1e9, used["bytes"] + room)
+        mv = self.state.get(pid, {})
+        return {"cache": True, "bytes": used["bytes"], "cap": int(cap), "room": int(room),
+                "pct": round(100 * used["bytes"] / cap) if cap else 100,
+                "direct": room < 2e9,                     # mergerfs: unter der Reserve geht alles direkt auf die Platten
+                "moving": bool(mv.get("running")), "moved_files": mv.get("done", 0), "moving_total": mv.get("total", 0)}
+
     def status(self, pool):
         c = pool_cache_cfg(pool)
         res = {"config": c, "active": self.active(pool), "dir": cache_dir(pool),

@@ -1204,7 +1204,7 @@ class FileManager:
                 self.jobs.pop(j["id"], None)
         return {"ok": True}
 
-    PUBLIC = ("id", "op", "src_label", "dest_label", "state", "bytes", "total", "files", "total_files", "current",
+    PUBLIC = ("id", "op", "src_label", "dest_label", "dest_root", "state", "bytes", "total", "files", "total_files", "current",
               "error", "errors", "created", "started", "finished", "names", "speed", "wait_reason", "undo")
 
     def jobs_status(self):

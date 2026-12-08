@@ -960,6 +960,14 @@ class Mcp:
                           "used_pct": round(100 * (1 - (sp.get("free") or 0) / sp["total"]), 1) if sp.get("total") else None,
                           "disks": [{"label": m.get("label"), "model": m.get("model"), "available": m.get("available"),
                                      "smart": m.get("smart_state")} for m in p.get("members", [])]})
+            try:
+                ws = self.app.write_state("pool:" + p["id"]) if p.get("id") else {}
+                if ws.get("cache"):
+                    pools[-1]["ssd_cache"] = {"belegt": _size(ws["bytes"]), "noch_platz": _size(ws["room"]), "fuellstand_pct": ws["pct"],
+                                              "neue_dateien_auf": "Platten (Zwischenspeicher voll)" if ws["direct"] else "SSD-Zwischenspeicher",
+                                              "verschiebt_gerade": ws["moving"]}
+            except Exception:  # noqa: BLE001
+                pass
         disks = []
         for d in self.app.disks.disks:
             s = d.get("smart") or {}

@@ -15,7 +15,7 @@ namespace RAIDPoolApp
         public class Job
         {
             public string Id = Guid.NewGuid().ToString("N").Substring(0, 10);
-            public string Name, From, Dest, State = "wartet", Error;
+            public string Name, From, Dest, State = "wartet", Error, Root;   // Root: Ziel auf dem Server (für die Speicheranzeige)
             public bool Up;
             public long Bytes, Total; public int Files, TotalFiles;
             public double Speed;
@@ -109,7 +109,7 @@ namespace RAIDPoolApp
             lock (jobs)
                 arr = new JsonArray(jobs.Select(j => (JsonNode)new JsonObject
                 {
-                    ["id"] = j.Id, ["name"] = j.Name, ["from"] = j.From, ["dest"] = j.Dest, ["up"] = j.Up, ["state"] = j.State,
+                    ["id"] = j.Id, ["name"] = j.Name, ["from"] = j.From, ["dest"] = j.Dest, ["root"] = j.Root, ["up"] = j.Up, ["state"] = j.State,
                     ["error"] = j.Error, ["bytes"] = j.Bytes, ["total"] = j.Total, ["files"] = j.Files, ["total_files"] = j.TotalFiles,
                     ["speed"] = (long)j.Speed
                 }).ToArray());

@@ -831,6 +831,7 @@ namespace RAIDPoolApp
             {
                 Name = names.Count == 1 ? names[0] : $"{names[0]} +{names.Count - 1}",
                 Up = !down,
+                Root = down ? null : droot,
                 From = down ? "Server" : "dieser PC",
                 Dest = (down ? "dieser PC" : "Server") + (string.IsNullOrEmpty(dpath) ? "" : " › " + dpath.TrimEnd('/').Split('/').Last())
             };

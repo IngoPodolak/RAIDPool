@@ -1454,7 +1454,7 @@
   async function upload(files, dest) {
     const CH = window.rpAndroid ? 2 << 20 : 8 << 20;
     for (const f of files) {
-      const u = { name: f.webkitRelativePath || f.relName || f.name, size: f.size, sent: 0, done: false, err: null, dest };
+      const u = { name: f.webkitRelativePath || f.relName || f.name, size: f.size, sent: 0, done: false, err: null, dest, root: dest && dest.root };
       fm.uploads.push(u);
     }
     renderTop();
@@ -1520,6 +1520,38 @@
       fm._jobT = setTimeout(pollJobs, now ? 1000 : 10000);
     } catch (e) { fm._jobT = setTimeout(pollJobs, 15000); }
   }
+  // Wohin schreibt der Server gerade? (SSD-Zwischenspeicher oder direkt auf die Platten) – nur solange etwas zum Server läuft
+  function writeRoot() {
+    const srv = (r) => r && /^(pool|share):/.test(r);
+    const dv = (fm.devJobs || []).find((j) => (j.state === "läuft" || j.state === "wartet") && j.up && srv(j.root));
+    if (dv) return dv.root;
+    const jb = fm.jobs.find((j) => ACTIVE.includes(j.state) && srv(j.dest_root));
+    if (jb) return jb.dest_root;
+    const up = fm.uploads.find((u) => !u.done && srv(u.root));
+    if (up) return up.root;
+    return null;
+  }
+  async function pollWrite() {
+    clearTimeout(fm._wsT); fm._wsT = null;
+    const r = writeRoot();
+    if (!r) { if (fm.ws) { fm.ws = null; renderXfer(); } return; }
+    try { fm.ws = await api("fm/writestate?" + q({ root: r })); renderXfer(); } catch (e) { /* egal */ }
+    fm._wsT = setTimeout(pollWrite, 5000);
+  }
+  function kickWrite() { if (!fm._wsT && writeRoot()) pollWrite(); else if (!writeRoot() && fm.ws) { fm.ws = null; } }
+  function wsHtml() {
+    const w = fm.ws; if (!w || !w.pool) return "";
+    const parts = [];
+    let warn = false;
+    if (w.cache) {
+      if (w.direct) { parts.push(`<b>Zwischenspeicher voll</b> – neue Dateien gehen direkt auf die Platten (langsamer)`); warn = true; }
+      else parts.push(`SSD-Zwischenspeicher ${w.pct} % belegt · noch ${fmtBytes(w.room)} Platz`);
+      if (w.moving) parts.push(`verschiebt gerade auf die Platten${w.moving_total ? ` (${fmtNum(w.moved_files || 0)} von ${fmtNum(w.moving_total)})` : ""}`);
+    }
+    if (w.disk_pct != null && w.disk_pct >= 90) { parts.push(`Platten zu ${w.disk_pct} % voll${w.disk_pct >= 95 ? " – Schreiben dort langsamer" : ""}`); if (w.disk_pct >= 95) warn = true; }
+    else if (!w.cache && w.disk_pct != null) parts.push(`schreibt direkt auf die Platten (${w.disk_pct} % belegt)`);
+    return parts.length ? `<div class="fm-ws ${warn ? "warn" : ""}" title="Wohin der Server neue Dateien gerade schreibt">${svg("info", 12)}<span>${parts.join(" · ")}</span></div>` : "";
+  }
   async function loadJobFiles(id) {
     try { fm.jobFiles[id] = await api("fm/job_files?" + q({ id, offset: -1, limit: 300 })); } catch (e) { delete fm.jobOpen[id]; }
   }
@@ -1545,7 +1577,7 @@
         <div class="fm-xs">${S.act ? `<b class="fm-xp">${S.pct} %</b> · ${S.paused ? "pausiert" : fmtEta(S.eta) || "wird berechnet …"}` : "alles erledigt"}</div>
         ${S.act ? `<div class="fm-xs">${fmtBytes(S.done)} von ${fmtBytes(S.total)}${S.speed ? " · " + fmtBytes(S.speed) + "/s" : ""}</div>` : ""}</div>
         ${full ? `<button class="fm-btn round xs" data-a="jobs-close" aria-label="Schließen">${svg("x", 12)}</button>` : `<span class="fm-chev2">${min ? "▴" : "▾"}</span>`}</div>
-      ${S.act ? `<div class="fm-bar big"><i style="width:${S.pct}%"></i></div>` : ""}`;
+      ${S.act ? `<div class="fm-bar big"><i style="width:${S.pct}%"></i></div>` : ""}${S.act ? wsHtml() : ""}`;
     if (min) return head;
     const jobs = fm.jobs.slice().sort((a, b) => (ACTIVE.indexOf(a.state) < 0) - (ACTIVE.indexOf(b.state) < 0) || (a.queue_pos || 0) - (b.queue_pos || 0) || a.created - b.created);
     const jobHtml = (j) => {
@@ -1593,6 +1625,7 @@
         ${window.SOLO ? "" : `<button class="fm-btn xs" data-a="xfer-page">${svg("full", 11)} Große Ansicht</button>`}</div>`;
   }
   function renderXfer() {
+    kickWrite();
     renderXferPage();
     const el = $(".fm-xfer", root()); if (!el) return;
     const has = fm.jobs.length || fm.uploads.length || (fm.devJobs || []).length;
