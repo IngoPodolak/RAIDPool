@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.66 – Schnelleres Hochladen aus der Windows-App
+- Windows-App: beim Übertragen vom PC auf den Server laufen bis zu drei Dateien gleichzeitig statt einer nach der
+  anderen (Windows-App 0.11.63).
+- Server: ein wiederholter Upload-Abschnitt wird sauber abgenommen und stört die Verbindung nicht mehr.
+
 ## 0.56.65 – Aktionsleiste über der Statuszeile, klare Symbole
 - Die Aktionsleiste bei einer Auswahl sitzt in der Windows-Optik über der Statuszeile und verdeckt sie nicht mehr.
 - Windows-App: Ausschneiden (Schere) und Einfügen (Klemmbrett) in der Befehlsleiste mit den Windows-Symbolen

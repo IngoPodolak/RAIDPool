@@ -20,9 +20,10 @@ namespace RAIDPoolApp
             public long Bytes, Total; public int Files, TotalFiles;
             public double Speed;
             public long DoneBefore;                     // Bytes der fertigen Dateien
-            public Transfer Cur;                        // gerade laufende Datei
+            public readonly List<Transfer> Running = new List<Transfer>();   // gerade laufende Dateien
             public readonly CancellationTokenSource Cts = new CancellationTokenSource();
             public CancellationToken Token => Cts.Token;
+            public readonly SemaphoreSlim Gate = new SemaphoreSlim(3);   // so viele Dateien gleichzeitig
             internal long lastBytes; internal DateTime lastT = DateTime.Now;
         }
 
@@ -58,7 +59,7 @@ namespace RAIDPoolApp
                 catch (OperationCanceledException) { j.State = "abgebrochen"; }
                 catch (Exception e) when (j.Cts.IsCancellationRequested) { _ = e; j.State = "abgebrochen"; }
                 catch (Exception e) { j.State = "fehler"; j.Error = e.Message; }
-                j.Cur = null; Push();
+                lock (j.Running) j.Running.Clear(); Push();
                 try { done?.Invoke(); } catch { }
             });
         }
@@ -67,7 +68,7 @@ namespace RAIDPoolApp
         {
             Job j; lock (jobs) j = jobs.FirstOrDefault(x => x.Id == id);
             if (j == null) return;
-            try { j.Cts.Cancel(); j.Cur?.Cts.Cancel(); } catch { }
+            try { j.Cts.Cancel(); Transfer[] r; lock (j.Running) r = j.Running.ToArray(); foreach (var t in r) t.Cts.Cancel(); } catch { }
             if (j.State == "wartet") j.State = "abgebrochen";
             Push();
         }
@@ -91,8 +92,8 @@ namespace RAIDPoolApp
             {
                 foreach (var j in jobs.Where(x => x.State == "läuft"))
                 {
-                    var c = j.Cur;
-                    j.Bytes = j.DoneBefore + (c?.Done ?? 0);
+                    long run; lock (j.Running) run = j.Running.Sum(t => t.Done);
+                    j.Bytes = Interlocked.Read(ref j.DoneBefore) + run;
                     var now = DateTime.Now; double dt = (now - j.lastT).TotalSeconds;
                     if (dt >= 1) { j.Speed = j.Speed * 0.5 + 0.5 * Math.Max(0, j.Bytes - j.lastBytes) / dt; j.lastBytes = j.Bytes; j.lastT = now; }
                 }

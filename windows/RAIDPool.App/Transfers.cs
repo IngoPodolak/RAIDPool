@@ -12,6 +12,7 @@ namespace RAIDPoolApp
     {
         public string Name; public bool Up; public long Total, Done;
         public bool Hidden;                     // gehört zu einem Auftrag der Warteschlange im Dateimanager
+        public LocalJobs.Job Job;
         public readonly CancellationTokenSource Cts = new CancellationTokenSource();
         public readonly DateTime Start = DateTime.Now;
         public CancellationToken Token => Cts.Token;
@@ -29,7 +30,7 @@ namespace RAIDPoolApp
         {
             var job = LocalJobs.Current;
             var t = new Transfer { Name = name, Up = up, Total = total, Hidden = job != null };
-            if (job != null) { job.Cur = t; job.Token.Register(() => { try { t.Cts.Cancel(); } catch { } }); }
+            if (job != null) { t.Job = job; lock (job.Running) job.Running.Add(t); job.Token.Register(() => { try { t.Cts.Cancel(); } catch { } }); }
             lock (list) list.Add(t);
             Ui(() =>
             {
@@ -46,6 +47,7 @@ namespace RAIDPoolApp
         public static void End(Transfer t)
         {
             lock (list) list.Remove(t);
+            if (t.Job != null) lock (t.Job.Running) t.Job.Running.Remove(t);
         }
 
         public static Transfer[] Active { get { lock (list) return list.ToArray(); } }

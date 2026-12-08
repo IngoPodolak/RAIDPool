@@ -1481,6 +1481,12 @@ class FileManager:
         part = os.path.join(full, f".nas-tmp-up-{hashlib.sha1((dst + str(total)).encode()).hexdigest()[:12]}")
         have = os.path.getsize(part) if os.path.exists(part) else 0
         if offset != have:
+            left = length   # Inhalt trotzdem abnehmen, sonst bleibt er in der Verbindung hängen und stört die nächste Anfrage
+            while left > 0:
+                buf = rfile.read(min(left, CHUNK))
+                if not buf:
+                    break
+                left -= len(buf)
             return {"offset": have}
         with open(part, "ab") as fh:
             left = length

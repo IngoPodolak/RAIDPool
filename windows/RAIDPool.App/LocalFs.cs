@@ -860,14 +860,26 @@ namespace RAIDPoolApp
                 }
                 catch { }
                 int n = 0;
+                if (!down)
+                {   // hochladen: alle Elemente zugleich anstoßen, gleichzeitig laufen höchstens 3 Dateien (j.Gate)
+                    var moved = new System.Collections.Concurrent.ConcurrentBag<string>();
+                    await Task.WhenAll(its.Select(async it =>
+                    {
+                        var full = Resolve(it.root, it.path).full;
+                        int k = await UploadTree(full, droot, dpath);
+                        Interlocked.Add(ref n, k);
+                        if (op == "move") moved.Add(full);
+                    }));
+                    j.Token.ThrowIfCancellationRequested();
+                    if (op == "move" && !moved.IsEmpty) await ShellOp(FO_DELETE, moved.ToList(), null, FOF_ALLOWUNDO | FOF_SILENT | FOF_NOCONFIRMATION);
+                    return n;
+                }
                 foreach (var (sr, sp) in its)
                 {
                     j.Token.ThrowIfCancellationRequested();
-                    if (down) n += await DownloadTree(sr, sp, Resolve(droot, dpath).full);
-                    else n += await UploadTree(Resolve(sr, sp).full, droot, dpath);
+                    n += await DownloadTree(sr, sp, Resolve(droot, dpath).full);
                     j.Token.ThrowIfCancellationRequested();
-                    if (op == "move" && IsLocal(sr)) await ShellOp(FO_DELETE, new List<string> { Resolve(sr, sp).full }, null, FOF_ALLOWUNDO | FOF_SILENT | FOF_NOCONFIRMATION);
-                    else if (op == "move") await AppMain.Api.Post("/api/fm/delete", new { root = sr, paths = new[] { sp } });
+                    if (op == "move") await AppMain.Api.Post("/api/fm/delete", new { root = sr, paths = new[] { sp } });
                 }
                 return n;
             }, () => { if (job.State == "fehler") Diag("übertragung fehler " + job.Error); Refresh(); });
@@ -878,7 +890,7 @@ namespace RAIDPoolApp
         static void FileDone(long size)
         {
             var j = LocalJobs.Current; if (j == null) return;
-            j.DoneBefore += size; j.Files++; j.Cur = null;
+            Interlocked.Add(ref j.DoneBefore, size); Interlocked.Increment(ref j.Files);
         }
 
         internal static async Task<int> DownloadTree(string root, string path, string destDir)
@@ -894,14 +906,35 @@ namespace RAIDPoolApp
             return n;
         }
 
+        /// <summary>Hochladen: erst alle Ordner anlegen, dann bis zu 3 Dateien gleichzeitig (eine einzelne Verbindung
+        /// schöpft das Netz bei Weitem nicht aus).</summary>
         async Task<int> UploadTree(string local, string root, string dir)
         {
-            if (File.Exists(local)) { await AppMain.Api.Upload(root, dir, Path.GetFileName(local), local); FileDone(new FileInfo(local).Length); return 1; }
+            var files = new List<(string local, string dir)>();
+            async Task Walk(string l, string d)
+            {
+                if (File.Exists(l)) { files.Add((l, d)); return; }
+                string name = Path.GetFileName(l.TrimEnd('\\'));
+                try { await AppMain.Api.Post("/api/fm/mkdir", new { root, path = d, name }); } catch { }
+                string sub = string.IsNullOrEmpty(d) ? name : d + "/" + name;
+                foreach (var f in Directory.EnumerateFileSystemEntries(l)) await Walk(f, sub);
+            }
+            await Walk(local, dir);
+            var job = LocalJobs.Current;
+            var gate = job?.Gate ?? new SemaphoreSlim(3);
             int n = 0;
-            string name = Path.GetFileName(local.TrimEnd('\\'));
-            try { await AppMain.Api.Post("/api/fm/mkdir", new { root, path = dir, name }); } catch { }
-            string sub = string.IsNullOrEmpty(dir) ? name : dir + "/" + name;
-            foreach (var f in Directory.EnumerateFileSystemEntries(local)) n += await UploadTree(f, root, sub);
+            var tasks = files.Select(async f =>
+            {
+                await gate.WaitAsync(job?.Token ?? CancellationToken.None);
+                try
+                {
+                    job?.Token.ThrowIfCancellationRequested();
+                    await AppMain.Api.Upload(root, f.dir, Path.GetFileName(f.local), f.local);
+                    FileDone(new FileInfo(f.local).Length); Interlocked.Increment(ref n);
+                }
+                finally { gate.Release(); }
+            }).ToList();
+            await Task.WhenAll(tasks);
             return n;
         }
 
