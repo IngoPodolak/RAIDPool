@@ -1165,3 +1165,7 @@ html[data-look="windows"] .fm-pane:not(.active) > .fm-tabs .fm-tab.on .fm-ico { 
 
 /* Aktionsleiste eingeblendet: unten so viel Platz lassen, dass die letzten Einträge darüber hochgescrollt werden können */
 .fm:has(> .fm-actbar:not([hidden])) .fm-body, html[data-look="windows"] .fm:has(> .fm-actbar:not([hidden])) .fm-body { padding-bottom: 76px; }
+
+/* Aktionsleiste (Auswahl) über der Statuszeile, nicht darauf */
+html[data-look="windows"] .fm .fm-actbar { bottom: 42px; }
+html[data-look="windows"] .fm:has(> .fm-actbar:not([hidden])) .fm-body { padding-bottom: 80px; }

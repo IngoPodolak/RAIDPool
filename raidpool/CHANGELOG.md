@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.65 – Aktionsleiste über der Statuszeile, klare Symbole
+- Die Aktionsleiste bei einer Auswahl sitzt in der Windows-Optik über der Statuszeile und verdeckt sie nicht mehr.
+- Windows-App: Ausschneiden (Schere) und Einfügen (Klemmbrett) in der Befehlsleiste mit den Windows-Symbolen
+  (Windows-App 0.11.62).
+
 ## 0.56.64 – Hochladen übersteht Verbindungsabbrüche
 - Windows-App: reißt beim Hochladen die Verbindung ab („Error while copying content to a stream“), wird der Abschnitt
   bis zu viermal neu gesendet und die Übertragung läuft weiter (Windows-App 0.11.61).

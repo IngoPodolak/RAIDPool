@@ -57,7 +57,7 @@
   const FLU = { plus: "E710", copy: "E8C8", move: "E8DE", trash: "E74D", ren: "E8AC", link: "E71B", down: "E896", up: "E898", upl: "E898", search: "E721",
     chevd: "E70D", chevr: "E76C", x: "E711", check: "E73E", undo: "E7A7", info: "E946", list: "E8FD", menu: "E700", star: "E734", external: "E8A7",
     play: "E768", pause: "E769", next: "E893", prev: "E892", shuffle: "E8B1", repeat: "E72C", full: "E740", sun: "E706", moon: "E708", edit: "E70F",
-    filep: "E8A5", term: "E756", clock: "E823", folder: "E8B7", archive: "F012", unzip: "F012", gear: "E713", winfull: "E8A7", cut: "E8C6", share: "E72D" };
+    filep: "E8A5", term: "E756", clock: "E823", folder: "E8B7", archive: "F012", unzip: "F012", gear: "E713", winfull: "E8A7", cut: "E8C6", paste: "E77F", share: "E72D" };
   const svgPlain = svg;
   svg = (k, s = 14, extra = "") => WINNATIVE() && FLU[k] ? `<i class="fm-wi" style="font-size:${s}px;width:${s}px;height:${s}px" aria-hidden="true">&#x${FLU[k]};</i>` : svgPlain(k, s, extra);
   // Windows-Symbol; klappt das nicht, das eigene Symbol nehmen (nie ein kaputtes Bild)
@@ -652,7 +652,7 @@
     const media = ["photos", "media"].includes(t.view);
     return `<div class="fm-cmd">
       ${b("newmenu", "plus", "Neu", !w, "Neu ▾")}${b("upload", "upl", "Hochladen", !w, "Hochladen")}<span class="fm-vsep"></span>
-      ${b("c-cut", "move", "Ausschneiden (Strg+X)", !(s.length && w))}${b("c-copy", "copy", "Kopieren (Strg+C)", !s.length)}${b("paste", "filep", fm.clip ? `Einfügen (${fm.clip.items.length})` : "Einfügen (Strg+V)", !(fm.clip && w), fm.clip ? `${fm.clip.items.length}` : "")}
+      ${b("c-cut", WINNATIVE() ? "cut" : "move", "Ausschneiden (Strg+X)", !(s.length && w))}${b("c-copy", "copy", "Kopieren (Strg+C)", !s.length)}${b("paste", WINNATIVE() ? "paste" : "filep", fm.clip ? `Einfügen (${fm.clip.items.length})` : "Einfügen (Strg+V)", !(fm.clip && w), fm.clip ? `${fm.clip.items.length}` : "")}
       ${b("c-rename", "ren", "Umbenennen (F2)", !(one && w))}${b("c-share", "link", "Link teilen", !(one && canShare(t.root)))}
       <span class="fm-vsep"></span>
       ${media ? "" : b("sortmenu", "list", "Sortieren und gruppieren", false, "Sortieren ▾")}${b("viewmenu", { list: "list", details: "list", tiles: "two", photos: "image", media: "play" }[t.view] || "list", "Anzeigen", false, "Anzeigen ▾")}
