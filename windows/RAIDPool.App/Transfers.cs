@@ -11,6 +11,7 @@ namespace RAIDPoolApp
     public class Transfer : IDisposable
     {
         public string Name; public bool Up; public long Total, Done;
+        public bool Hidden;                     // gehört zu einem Auftrag der Warteschlange im Dateimanager
         public readonly CancellationTokenSource Cts = new CancellationTokenSource();
         public readonly DateTime Start = DateTime.Now;
         public CancellationToken Token => Cts.Token;
@@ -26,7 +27,9 @@ namespace RAIDPoolApp
 
         public static Transfer Begin(string name, bool up, long total = 0)
         {
-            var t = new Transfer { Name = name, Up = up, Total = total };
+            var job = LocalJobs.Current;
+            var t = new Transfer { Name = name, Up = up, Total = total, Hidden = job != null };
+            if (job != null) { job.Cur = t; job.Token.Register(() => { try { t.Cts.Cancel(); } catch { } }); }
             lock (list) list.Add(t);
             Ui(() =>
             {
@@ -54,7 +57,7 @@ namespace RAIDPoolApp
 
         static void Tick()
         {
-            var act = Active;
+            var act = Active.Where(t => !t.Hidden).ToArray();
             // erst nach einer Sekunde zeigen: kleine Dateien blitzen sonst nur kurz auf
             bool show = act.Any(t => (DateTime.Now - t.Start).TotalSeconds > 1);
             if (act.Length == 0) { timer.Stop(); form?.Close(); form = null; return; }

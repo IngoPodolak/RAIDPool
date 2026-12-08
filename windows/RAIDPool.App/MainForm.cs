@@ -83,6 +83,7 @@ namespace RAIDPoolApp
             try { await cw.AddScriptToExecuteOnDocumentCreatedAsync("window.rpNativePlayer={vlc:true};"); } catch { }   // Player: VLC als Unterbau verfügbar
             {   // Explorer-Ersatz: lokale Orte beantwortet die App selbst; ohne Server läuft die Oberfläche aus der App
                 var lfs = new LocalFs(env, () => Handle, js => BeginInvoke(new Action(async () => { try { await cw.ExecuteScriptAsync(js); } catch { } })));
+                LocalJobs.Attach(js => { try { if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(async () => { try { await cw.ExecuteScriptAsync(js); } catch { } })); } catch { } });
                 if (AppMain.Settings.LocalPlaces) cw.AddWebResourceRequestedFilter("*/api/fm/*", CoreWebView2WebResourceContext.All);
                 else cw.AddWebResourceRequestedFilter("*/api/fm/shellicon*", CoreWebView2WebResourceContext.All);
                 cw.AddWebResourceRequestedFilter("https://" + LocalFs.OfflineHost + "/*", CoreWebView2WebResourceContext.All);
@@ -329,6 +330,9 @@ namespace RAIDPoolApp
                 else if (a == "max") WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
                 else if (a == "close") Close();
             }
+            if (cmd == "devcancel") LocalJobs.Cancel(m?["id"]?.ToString());
+            if (cmd == "devclear") LocalJobs.ClearDone();
+            if (cmd == "devjobs") LocalJobs.Push();
             if (cmd == "files") AppMain.Tray.OpenFiles(m?["root"]?.ToString(), m?["path"]?.ToString());
             if (cmd == "offline")
             {

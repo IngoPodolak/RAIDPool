@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.56.63 – Windows-App: Warteschlange für PC ↔ Server
+- Kopieren und Verschieben zwischen diesem PC und dem Server läuft als Auftrag in der Übertragungs-Warteschlange des
+  Dateimanagers (Fortschritt, Restzeit, Abbrechen, „Fertige entfernen“) – wie im Browser. Keine Benachrichtigung und
+  kein eigenes Fenster mehr je Datei.
+- Der Dateimanager hängt beim Start einer solchen Übertragung nicht mehr (keine Wartezeit auf die Windows-Freigabe).
+- Meldung „Liegt schon dort“ erschien fälschlich bei Übertragungen über Windows (Windows-App 0.11.60).
+
 ## 0.56.62 – Diagnose für Kopieren/Verschieben
 - Fehler beim Kopieren oder Verschieben zwischen diesem PC und dem Server landen im Diagnose-Protokoll
   (Art des Ziels, Weg über Freigabe oder Schnittstelle, Fehlermeldung – ohne Datei- oder Ordnernamen) (Windows-App 0.11.59).

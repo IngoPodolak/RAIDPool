@@ -812,20 +812,11 @@ namespace RAIDPoolApp
             bool anyLocal = IsLocal(droot) || items.Any(i => IsLocal(i?["root"]?.ToString()));
             if (!anyLocal) return await AppMain.Api.Post("/api/fm/transfer", b);
 
-            async Task<string> WinPath(string root, string path)
-            {
-                if (IsLocal(root)) return Resolve(root, path).full;
-                var u = (await AppMain.Api.Get("/api/fm/unc?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(path ?? "")))?["unc"]?.ToString();
-                return !string.IsNullOrEmpty(u) && Util.ExistsQuick(u) ? u : null;
-            }
-
-            string dwin = await WinPath(droot, dpath);
-            var srcWin = new List<string>();
-            foreach (var it in items) srcWin.Add(await WinPath(it?["root"]?.ToString(), it?["path"]?.ToString()));
-            if (dwin != null && srcWin.All(x => x != null))
-            {
-                Diag($"übertragung {op} {items.Count} element(e) über die Windows-Freigabe");
-                _ = ShellOp(op == "move" ? FO_MOVE : FO_COPY, srcWin, dwin, FOF_ALLOWUNDO).ContinueWith(t =>
+            bool allLocal = IsLocal(droot) && items.All(i => IsLocal(i?["root"]?.ToString()));
+            if (allLocal)
+            {   // nur auf diesem PC: Windows-Dateioperation (mit Windows-Fortschrittsfenster, Rückgängig)
+                var srcWin = items.Select(it => Resolve(it?["root"]?.ToString(), it?["path"]?.ToString()).full).ToList();
+                _ = ShellOp(op == "move" ? FO_MOVE : FO_COPY, srcWin, Resolve(droot, dpath).full, FOF_ALLOWUNDO).ContinueWith(t =>
                 {
                     if (t.IsFaulted) Diag("übertragung fehler " + t.Exception?.GetBaseException().Message);
                     else if (t.Result != 0) Diag($"übertragung windows-fehlercode 0x{t.Result:X}");
@@ -833,35 +824,68 @@ namespace RAIDPoolApp
                 });
                 return new JsonObject { ["ok"] = true, ["skipped"] = true, ["native"] = true };
             }
-            Diag($"übertragung {op} {items.Count} element(e) über die Schnittstelle (freigabe {(dwin != null ? "ziel ok" : "ziel nicht erreichbar")})");
-            // Unterwegs ohne Freigabe: über die Schnittstelle laden bzw. hochladen
-            _ = Task.Run(async () =>
+            // PC ↔ Server: als Auftrag in die Warteschlange des Dateimanagers (nacheinander, mit Fortschritt, abbrechbar)
+            bool down = IsLocal(droot);
+            var names = items.Select(it => (it?["path"]?.ToString() ?? "").TrimEnd('/').Split('/').Last()).ToList();
+            var job = new LocalJobs.Job
             {
-                int n = 0;
+                Name = names.Count == 1 ? names[0] : $"{names[0]} +{names.Count - 1}",
+                Up = !down,
+                From = down ? "Server" : "dieser PC",
+                Dest = (down ? "dieser PC" : "Server") + (string.IsNullOrEmpty(dpath) ? "" : " › " + dpath.TrimEnd('/').Split('/').Last())
+            };
+            Diag($"übertragung {op} {items.Count} element(e) {(down ? "vom server" : "zum server")} – warteschlange");
+            var its = items.Select(i => (root: i?["root"]?.ToString(), path: i?["path"]?.ToString())).ToList();
+            LocalJobs.Enqueue(job, async j =>
+            {
+                // Umfang vorab, damit Prozent und Restzeit stimmen
                 try
                 {
-                    AppMain.Tray?.Info("Übertragung läuft", $"{items.Count} Element(e) werden {(IsLocal(droot) ? "vom Server geladen" : "auf den Server übertragen")}.");
-                    for (int i = 0; i < items.Count; i++)
+                    foreach (var (sr, sp) in its)
                     {
-                        string sr = items[i]?["root"]?.ToString(), sp = items[i]?["path"]?.ToString();
-                        if (IsLocal(droot) && !IsLocal(sr)) n += await DownloadTree(sr, sp, Resolve(droot, dpath).full);
-                        else if (!IsLocal(droot) && IsLocal(sr)) n += await UploadTree(Resolve(sr, sp).full, droot, dpath);
-                        if (op == "move" && IsLocal(sr)) await ShellOp(FO_DELETE, new List<string> { Resolve(sr, sp).full }, null, FOF_ALLOWUNDO | FOF_SILENT | FOF_NOCONFIRMATION);
-                        else if (op == "move") await AppMain.Api.Post("/api/fm/delete", new { root = sr, paths = new[] { sp } });
+                        if (!down)
+                        {
+                            var full = Resolve(sr, sp).full;
+                            if (File.Exists(full)) { j.Total += new FileInfo(full).Length; j.TotalFiles++; }
+                            else if (Directory.Exists(full))
+                                foreach (var f in Directory.EnumerateFiles(full, "*", SearchOption.AllDirectories)) { j.Total += new FileInfo(f).Length; j.TotalFiles++; }
+                        }
+                        else
+                        {
+                            var info = await AppMain.Api.Get("/api/fm/info?root=" + Uri.EscapeDataString(sr) + "&path=" + Uri.EscapeDataString(sp));
+                            j.Total += info?["size"]?.GetValue<long>() ?? 0;
+                            j.TotalFiles += info?["dir"]?.GetValue<bool>() == true ? (int)(info?["files"]?.GetValue<long>() ?? 0) : 1;
+                        }
                     }
-                    AppMain.Tray?.Info("Übertragung fertig", $"{n} Datei(en) übertragen.");
                 }
-                catch (Exception e) { Diag("übertragung fehler " + e.Message); AppMain.Tray?.Info("Übertragung fehlgeschlagen", e.Message); }
-                Refresh();
-            });
-            return new JsonObject { ["ok"] = true, ["skipped"] = true };
+                catch { }
+                int n = 0;
+                foreach (var (sr, sp) in its)
+                {
+                    j.Token.ThrowIfCancellationRequested();
+                    if (down) n += await DownloadTree(sr, sp, Resolve(droot, dpath).full);
+                    else n += await UploadTree(Resolve(sr, sp).full, droot, dpath);
+                    j.Token.ThrowIfCancellationRequested();
+                    if (op == "move" && IsLocal(sr)) await ShellOp(FO_DELETE, new List<string> { Resolve(sr, sp).full }, null, FOF_ALLOWUNDO | FOF_SILENT | FOF_NOCONFIRMATION);
+                    else if (op == "move") await AppMain.Api.Post("/api/fm/delete", new { root = sr, paths = new[] { sp } });
+                }
+                return n;
+            }, () => { if (job.State == "fehler") Diag("übertragung fehler " + job.Error); Refresh(); });
+            return new JsonObject { ["ok"] = true, ["skipped"] = true, ["queued"] = true };
+        }
+
+        /// <summary>Eine Datei des laufenden Auftrags ist fertig.</summary>
+        static void FileDone(long size)
+        {
+            var j = LocalJobs.Current; if (j == null) return;
+            j.DoneBefore += size; j.Files++; j.Cur = null;
         }
 
         internal static async Task<int> DownloadTree(string root, string path, string destDir)
         {
             var info = await AppMain.Api.Get("/api/fm/info?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(path));
             string name = info?["name"]?.ToString() ?? Path.GetFileName(path);
-            if (info?["dir"]?.GetValue<bool>() != true) { await AppMain.Api.Download(root, path, Unique(Path.Combine(destDir, name))); return 1; }
+            if (info?["dir"]?.GetValue<bool>() != true) { await AppMain.Api.Download(root, path, Unique(Path.Combine(destDir, name))); FileDone(info?["size"]?.GetValue<long>() ?? 0); return 1; }
             string sub = Path.Combine(destDir, name);
             Directory.CreateDirectory(sub);
             var l = await AppMain.Api.Get("/api/fm/list?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(path));
@@ -872,7 +896,7 @@ namespace RAIDPoolApp
 
         async Task<int> UploadTree(string local, string root, string dir)
         {
-            if (File.Exists(local)) { await AppMain.Api.Upload(root, dir, Path.GetFileName(local), local); return 1; }
+            if (File.Exists(local)) { await AppMain.Api.Upload(root, dir, Path.GetFileName(local), local); FileDone(new FileInfo(local).Length); return 1; }
             int n = 0;
             string name = Path.GetFileName(local.TrimEnd('\\'));
             try { await AppMain.Api.Post("/api/fm/mkdir", new { root, path = dir, name }); } catch { }

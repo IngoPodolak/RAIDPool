@@ -202,6 +202,7 @@
       <input type="file" multiple hidden class="fm-upl-input">
     </div>`;
     fm.inited = true;
+    try { if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage({ cmd: "devjobs" }); } catch (e) { /* egal */ }
     applyLook(); fitHeight();
     window.addEventListener("resize", () => { fitHeight(); renderAll(); });
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyLook);
@@ -1264,6 +1265,8 @@
         if (!a) return;
         return transfer(op, items, dest, a.v);
       }
+      if (r.queued) { if (op === "move" && fm.clip && fm.clip.op === "move") fm.clip = null; fm.xferMin = false; toast(op === "copy" ? "Kopieren gestartet" : "Verschieben gestartet"); return; }
+      if (r.native) return;
       if (r.skipped) { toast("Liegt schon dort"); return; }
       if (op === "move" && fm.clip && fm.clip.op === "move") fm.clip = null;
       toast(op === "copy" ? "Kopieren gestartet" : "Verschieben gestartet");
@@ -1577,7 +1580,7 @@
       const pct = j.total ? Math.min(100, Math.round((100 * j.bytes) / j.total)) : (j.state === "fertig" ? 100 : 0);
       const col = { "läuft": "", fertig: "ok", fehler: "bad", abgebrochen: "bad", wartet: "wait" }[j.state] || "";
       const st = { "läuft": `${j.speed ? fmtBytes(j.speed) + "/s · " : ""}${fmtEta(j.speed && j.total ? (j.total - j.bytes) / j.speed : null)}`, wartet: "wartet", fertig: "fertig", fehler: j.error || "Fehler", abgebrochen: "abgebrochen" }[j.state];
-      return `<div class="fm-job ${col}"><div class="fm-jh">${ico("down", 28)}<div style="flex:1;min-width:0"><div class="fm-jn notr">${esc(j.name)}</div><div class="fm-xs">Server → ${esc(j.dest)}</div></div><b>${j.total ? pct + " %" : fmtBytes(j.bytes)}</b></div>
+      return `<div class="fm-job ${col}"><div class="fm-jh">${ico(j.up ? "upl" : "down", 28)}<div style="flex:1;min-width:0"><div class="fm-jn notr">${esc(j.name)}</div><div class="fm-xs notr">${esc(j.from || "Server")} → ${esc(j.dest)}</div></div><b>${j.total ? pct + " %" : fmtBytes(j.bytes)}</b></div>
         <div class="fm-bar"><i style="width:${pct}%" class="${col}"></i></div>
         <div class="fm-jf"><span class="fm-xs">${esc((j.state === "läuft" && j.note) || st || "")}${j.total_files > 1 ? ` · ${fmtNum(j.files)} von ${fmtNum(j.total_files)} Dateien` : ""}${j.total ? ` · ${fmtBytes(j.bytes)} von ${fmtBytes(j.total)}` : ""}</span><span style="flex:1"></span>
         ${j.state === "läuft" || j.state === "wartet" ? `<button class="fm-btn round xs" data-a="dev-cancel" data-id="${esc(j.id)}" title="Abbrechen">${svg("x", 11)}</button>` : ""}</div></div>`;
@@ -2948,8 +2951,8 @@
         case "ha-menu": window.parent.postMessage({ type: "raidpool-menu" }, "*"); break;
         case "trash": if (selItems(tab(fm.active)).length) doAction("del", fm.active); else toast("Dateien oder Ordner hierher ziehen – oder erst markieren"); break;
         case "term": { const t = tab(); window.fmTermOpen(t ? t.root : null, t ? t.path : "", true); break; }
-        case "dev-cancel": if (window.rpAndroidHost) window.rpAndroidHost.postMessage({ cmd: "devcancel", id: el.dataset.id }); break;
-        case "xfer-clear": if (window.rpAndroidHost) window.rpAndroidHost.postMessage({ cmd: "devclear" }); await api("fm/clear_done", {}).catch(() => {}); fm.uploads = fm.uploads.filter((u) => !u.done); pollJobs(true); break;
+        case "dev-cancel": if (HOST) HOST.postMessage({ cmd: "devcancel", id: el.dataset.id }); break;
+        case "xfer-clear": if (HOST) HOST.postMessage({ cmd: "devclear" }); await api("fm/clear_done", {}).catch(() => {}); fm.uploads = fm.uploads.filter((u) => !u.done); pollJobs(true); break;
         case "zoom": fm.zoom = Math.min(160, Math.max(70, fm.zoom + Number(el.dataset.v))); LS.set("zoom", fm.zoom); applyLook(); renderAll(); break;
         case "split": fm.split = Number(el.dataset.v); LS.set("split", fm.split); for (let k = 0; k < fm.split; k++) if (!tab(k).items.length && !tab(k).error) await load(k); renderAll(); break;
         case "info": fm.info = !fm.info; LS.set("info", fm.info); renderAll(); loadInfo(); break;
