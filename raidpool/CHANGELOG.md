@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.64 – Hochladen übersteht Verbindungsabbrüche
+- Windows-App: reißt beim Hochladen die Verbindung ab („Error while copying content to a stream“), wird der Abschnitt
+  bis zu viermal neu gesendet und die Übertragung läuft weiter (Windows-App 0.11.61).
+
 ## 0.56.63 – Windows-App: Warteschlange für PC ↔ Server
 - Kopieren und Verschieben zwischen diesem PC und dem Server läuft als Auftrag in der Übertragungs-Warteschlange des
   Dateimanagers (Fortschritt, Restzeit, Abbrechen, „Fertige entfernen“) – wie im Browser. Keine Benachrichtigung und

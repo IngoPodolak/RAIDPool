@@ -276,13 +276,28 @@ namespace RAIDPoolApp
             {
                 fs.Position = off;
                 int n = await fs.ReadAsync(buf, 0, (int)Math.Min(CH, total - off));
-                var req = Req(HttpMethod.Put, "/api/fm/upload?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(dir) +
-                    "&name=" + Uri.EscapeDataString(name) + "&offset=" + off + "&total=" + total + "&conflict=overwrite");
-                req.Content = new ByteArrayContent(buf, 0, n);
-                req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-                tr.Token.ThrowIfCancellationRequested();
-                using var r = await http.SendAsync(req, tr.Token);
-                var txt = await r.Content.ReadAsStringAsync();
+                HttpResponseMessage r = null; string txt = null;
+                for (int attempt = 1; ; attempt++)
+                {   // Abschnitte sind über den Versatz wiederholbar: bei abgerissener Verbindung (z. B. vom Server
+                    // geschlossene Keep-Alive-Verbindung) einfach noch einmal senden
+                    var req = Req(HttpMethod.Put, "/api/fm/upload?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(dir) +
+                        "&name=" + Uri.EscapeDataString(name) + "&offset=" + off + "&total=" + total + "&conflict=overwrite");
+                    req.Content = new ByteArrayContent(buf, 0, n);
+                    req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+                    tr.Token.ThrowIfCancellationRequested();
+                    try
+                    {
+                        r = await http.SendAsync(req, tr.Token);
+                        txt = await r.Content.ReadAsStringAsync();
+                        if ((int)r.StatusCode >= 500 && attempt < 5) { r.Dispose(); await Task.Delay(1000 * attempt, tr.Token); continue; }
+                        break;
+                    }
+                    catch (Exception e) when (attempt < 5 && !tr.Token.IsCancellationRequested && (e is HttpRequestException || e is IOException || e is TaskCanceledException))
+                    {
+                        await Task.Delay(1000 * attempt, tr.Token);
+                    }
+                }
+                using var _r = r;
                 if (!r.IsSuccessStatusCode) throw new Exception(ErrorOf(txt, r.StatusCode));
                 var j = JsonNode.Parse(txt);
                 if (j?["done"] != null) return;
