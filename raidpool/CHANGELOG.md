@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.68 – Entpacken in der Windows-App
+- Windows-App: ZIP und RAR auf diesem PC werden mit wahlfreiem Zugriff entpackt – das klappt auch bei ZIPs, an denen der
+  bisherige Weg scheiterte (nachgestellte Größenangaben, AES) (Windows-App 0.11.65).
+- Entpacken schreibt Start und Fehler ins Diagnose-Protokoll (Ort, Dateiart, Fehlermeldung – ohne Dateinamen).
+
 ## 0.56.67 – Übertragungen zeigen, wohin der Server schreibt
 - Solange etwas zum Server übertragen wird, zeigt die Übertragungsanzeige den SSD-Zwischenspeicher (Füllstand, noch freier
   Platz), ob er gerade auf die Platten verschiebt und ob neue Dateien wegen vollem Zwischenspeicher direkt auf die

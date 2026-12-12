@@ -1853,6 +1853,7 @@
       let dest = null;
       if (mode === "to") { dest = await pickFolder("Entpacken nach …"); if (!dest) return; }
       toast("Wird entpackt …");
+      diag("entpacken", { ort: (t.root || "").split(":")[0], art: (one.name.match(/\.[^.]+$/) || [""])[0], modus: mode });
       let pw = null;
       for (let k = 0; k < 4; k++) {
         try {
@@ -1867,7 +1868,7 @@
           toast(mode === "folder" ? `Entpackt nach „${r.folder}“` : `${fmtNum(r.entries)} Dateien entpackt nach „${r.folder}“`);
           if (dest) for (let j = 0; j < fm.split; j++) { const o = tab(j); if (o.root === dest.root && o.path === dest.path) load(j, true).then(() => renderPane(j)); }
           break;
-        } catch (e) { toast("Fehler: " + e.message); break; }
+        } catch (e) { diag("entpacken fehler", { ort: (t.root || "").split(":")[0], art: (one.name.match(/\.[^.]+$/) || [""])[0], modus: mode, fehler: e.message }); toast("Fehler: " + e.message); break; }
       }
       return settle();
     }

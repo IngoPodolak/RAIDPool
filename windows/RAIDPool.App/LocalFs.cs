@@ -795,7 +795,9 @@ namespace RAIDPoolApp
                 dir = Resolve(b["dest_root"].ToString(), b["dest_path"]?.ToString()).full;
                 mode = "here";
             }
-            var r = Archive.Extract(full, dir, mode, b["password"]?.ToString());
+            Archive.Result r;
+            try { r = Archive.Extract(full, dir, mode, b["password"]?.ToString()); }
+            catch (Exception e) { Diag($"entpacken fehler ({Path.GetExtension(full)}): {e.GetType().Name}: {e.Message}"); throw; }
             if (!r.Ok) return new JsonObject { ["ok"] = false, ["need_password"] = r.NeedPassword, ["wrong"] = r.Wrong };
             return new JsonObject { ["ok"] = true, ["folder"] = r.Folder, ["entries"] = r.Entries };
         }

@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using ICSharpCode.SharpZipLib.Zip;
+using SharpCompress.Archives;
 using SharpCompress.Archives.SevenZip;
 using SharpCompress.Common;
 using SharpCompress.Readers;
@@ -124,6 +125,13 @@ namespace RAIDPoolApp
                     if (string.IsNullOrEmpty(password) && a.Entries.Any(e => e.IsEncrypted)) return Fail(work, true, false);
                     using var r = a.ExtractAllEntries();
                     r.WriteAllToDirectory(work, eo);
+                }
+                else if (low.EndsWith(".zip") || low.EndsWith(".rar"))
+                {   // mit wahlfreiem Zugriff: kommt auch mit ZIPs klar, die der Datenstrom-Leser nicht kann
+                    // (nachgestellte Größenangaben, AES, mehrteilige RAR)
+                    using var a = ArchiveFactory.Open(archive, ro);
+                    if (string.IsNullOrEmpty(password) && a.Entries.Any(e => e.IsEncrypted)) return Fail(work, true, false);
+                    foreach (var e in a.Entries.Where(e => !e.IsDirectory)) e.WriteToDirectory(work, eo);
                 }
                 else
                 {
