@@ -321,7 +321,21 @@ namespace RAIDPoolApp
             await Task.Run(() =>
             {
                 Ensure(local);
-                if (!File.Exists(local) && !Directory.Exists(local)) { err = "Platzhalter fehlt"; bad++; return; }
+                if (!File.Exists(local) && !Directory.Exists(local))
+                {   // genauer festhalten, wo es hakt (ohne Namen): welche Ebene fehlt, wie viel liegt im Ordner darüber
+                    string r0 = Root.TrimEnd('\\'); var segs = local.Substring(Math.Min(local.Length, r0.Length)).Trim('\\').Split('\\');
+                    string cur = r0; int lvl = 0; int cnt = -1;
+                    for (; lvl < segs.Length; lvl++)
+                    {
+                        try { cnt = Directory.Exists(cur) ? Directory.EnumerateFileSystemEntries(cur).Count() : -1; } catch { cnt = -2; }
+                        string next = Path.Combine(cur, segs[lvl]);
+                        if (!File.Exists(next) && !Directory.Exists(next)) break;
+                        cur = next;
+                    }
+                    LocalFs.Diag($"offline verfügbar: platzhalter fehlt – ebene {lvl + 1} von {segs.Length}, darüber {cnt} einträge, " +
+                                 $"dienst läuft: {Running}, wurzel da: {Directory.Exists(r0)}, unter-sync-ordner: {local.StartsWith(r0, StringComparison.OrdinalIgnoreCase)}");
+                    err = "Platzhalter fehlt"; bad++; return;
+                }
                 using (var h = Open(local, FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES))
                 {
                     if (h.IsInvalid) err = "Anheften: Windows-Fehler " + Marshal.GetLastWin32Error();

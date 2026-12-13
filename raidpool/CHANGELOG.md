@@ -6,6 +6,7 @@
   (Ordner, die im Explorer noch nie geöffnet wurden).
 - Schlägt es fehl, kommt eine klare Meldung statt „0 Dateien“, und der Grund steht im Diagnose-Protokoll
   (Windows-App 0.11.66).
+- Windows-App 0.11.67: fehlt der Platzhalter, steht im Diagnose-Protokoll, auf welcher Ebene und ob der Explorer-Dienst läuft.
 
 ## 0.56.68 – Entpacken in der Windows-App
 - Windows-App: ZIP und RAR auf diesem PC werden mit wahlfreiem Zugriff entpackt – das klappt auch bei ZIPs, an denen der
