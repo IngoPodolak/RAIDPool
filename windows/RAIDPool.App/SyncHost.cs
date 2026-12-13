@@ -169,7 +169,7 @@ namespace RAIDPoolApp
         /// <summary>Lokaler Pfad im Sync-Ordner für einen Ort auf dem Server (null, wenn der Ort unbekannt ist).</summary>
         public static string LocalOf(string root, string path)
         {
-            if (!rootNames.ContainsKey(root)) { try { LoadRoots().Wait(5000); } catch { } }
+            if (!rootNames.ContainsKey(root)) { try { Task.Run(LoadRoots).Wait(8000); } catch { } }   // nicht auf dem UI-Thread warten (sonst Verklemmung)
             if (!rootNames.TryGetValue(root, out var name)) return null;
             return Path.Combine(Root, name, (path ?? "").Replace('/', '\\'));
         }
@@ -301,20 +301,45 @@ namespace RAIDPoolApp
 
         static SafeFileHandle Open(string p, uint access) => CreateFileW(p, access, SHARE_ALL, IntPtr.Zero, OPEN_EXISTING, BACKUP, IntPtr.Zero);
 
+        /// <summary>Platzhalter bis zu diesem Pfad anlegen lassen: Windows legt sie erst an, wenn jemand den Ordner
+        /// auflistet. Wer im Dateimanager der App klickt, war im Explorer-Ordner noch nie – dann gibt es die Datei dort noch nicht.</summary>
+        static void Ensure(string local)
+        {
+            string root = Root.TrimEnd('\\');
+            if (!local.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return;
+            string cur = root;
+            foreach (var seg in local.Substring(root.Length).Trim('\\').Split('\\'))
+            {
+                try { if (Directory.Exists(cur)) foreach (var _ in Directory.EnumerateFileSystemEntries(cur)) { } } catch { }
+                cur = Path.Combine(cur, seg);
+            }
+        }
+
         public static async Task<int> Pin(string local, bool keep)
         {
-            int n = 0;
+            int n = 0, bad = 0; string err = null;
             await Task.Run(() =>
             {
-                using (var h = Open(local, FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES)) if (!h.IsInvalid) CfSetPinState(h, keep ? PIN_PINNED : PIN_UNSPECIFIED, RECURSE, IntPtr.Zero);
+                Ensure(local);
+                if (!File.Exists(local) && !Directory.Exists(local)) { err = "Platzhalter fehlt"; bad++; return; }
+                using (var h = Open(local, FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES))
+                {
+                    if (h.IsInvalid) err = "Anheften: Windows-Fehler " + Marshal.GetLastWin32Error();
+                    else { int hr = CfSetPinState(h, keep ? PIN_PINNED : PIN_UNSPECIFIED, RECURSE, IntPtr.Zero); if (hr < 0) err = $"Anheften: 0x{hr:X8}"; }
+                }
                 // Inhalte holen: Ordner durchgehen (legt die Platzhalter an), jede Datei vollständig laden
                 IEnumerable<string> files = Directory.Exists(local) ? Directory.EnumerateFiles(local, "*", SearchOption.AllDirectories) : new[] { local };
                 foreach (var f in files)
                 {
+                    if (StateOf(f) != null) { n++; continue; }          // liegt schon ganz auf dem PC
                     using var h = Open(f, GENERIC_READ);
-                    if (!h.IsInvalid && CfHydratePlaceholder(h, 0, -1, 0, IntPtr.Zero) >= 0) n++;
+                    if (h.IsInvalid) { bad++; err ??= "Öffnen: Windows-Fehler " + Marshal.GetLastWin32Error(); continue; }
+                    int hr = CfHydratePlaceholder(h, 0, -1, 0, IntPtr.Zero);
+                    if (hr >= 0) n++; else { bad++; err ??= $"Laden: 0x{hr:X8}"; }
                 }
             });
+            if (err != null) LocalFs.Diag($"offline verfügbar: {n} ok, {bad} fehlgeschlagen – {err}");
+            if (n == 0 && bad > 0) throw new Exception(err);
             return n;
         }
 

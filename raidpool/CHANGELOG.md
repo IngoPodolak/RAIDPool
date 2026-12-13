@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.56.69 – „Offline verfügbar machen“ in der Windows-App
+- Mit Explorer-Einbindung meldete „Auf diesem PC offline verfügbar machen“ teils „0 Dateien“: die Zuordnung der Speicherorte
+  wurde auf der Oberfläche abgewartet und lief ins Leere. Behoben; außerdem legt die App fehlende Platzhalter selbst an
+  (Ordner, die im Explorer noch nie geöffnet wurden).
+- Schlägt es fehl, kommt eine klare Meldung statt „0 Dateien“, und der Grund steht im Diagnose-Protokoll
+  (Windows-App 0.11.66).
+
 ## 0.56.68 – Entpacken in der Windows-App
 - Windows-App: ZIP und RAR auf diesem PC werden mit wahlfreiem Zugriff entpackt – das klappt auch bei ZIPs, an denen der
   bisherige Weg scheiterte (nachgestellte Größenangaben, AES) (Windows-App 0.11.65).

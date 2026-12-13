@@ -951,7 +951,7 @@ namespace RAIDPoolApp
         void Refresh() => js("window.fmReloadAll&&fmReloadAll()");
 
         /// <summary>Ins Diagnose-Protokoll des Servers (Quelle windows-app) – ohne Datei- oder Ordnernamen.</summary>
-        static void Diag(string line)
+        internal static void Diag(string line)
         {
             _ = Task.Run(async () => { try { await AppMain.Api.Post("/api/fm/diag", new { src = "windows-app", lines = new[] { DateTime.Now.ToString("HH:mm:ss.fff") + " " + line } }); } catch { } });
         }

@@ -95,9 +95,15 @@ namespace RAIDPoolApp
             if (Cf)
             {   // Windows erledigt das wie bei OneDrive: anheften und Inhalte holen
                 AppMain.Tray?.Info("Offline verfügbar", "Wird auf diesen PC geladen …");
-                int c = 0;
-                foreach (var p in paths) { var lp = LocalOf(root, p); if (lp != null) c += await SyncHost.Pin(lp, true); }
-                AppMain.Tray?.Info("Offline verfügbar", $"{c} Datei(en) liegen jetzt auch auf diesem PC.");
+                int c = 0; string fail = null;
+                foreach (var p in paths)
+                {
+                    var lp = await Task.Run(() => LocalOf(root, p));
+                    if (lp == null) { fail ??= "Dieser Speicherort ist im Explorer nicht eingebunden."; LocalFs.Diag("offline verfügbar: kein Explorer-Ort für " + (root ?? "").Split(':')[0]); continue; }
+                    try { c += await SyncHost.Pin(lp, true); } catch (Exception e) { fail ??= e.Message; }
+                }
+                if (c == 0 && fail != null) AppMain.Tray?.Info("Offline verfügbar machen fehlgeschlagen", fail);
+                else AppMain.Tray?.Info("Offline verfügbar", $"{c} Datei(en) liegen jetzt auch auf diesem PC.");
                 return;
             }
             int n = 0;
