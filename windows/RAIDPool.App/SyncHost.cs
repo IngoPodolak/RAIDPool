@@ -311,8 +311,25 @@ namespace RAIDPoolApp
             foreach (var seg in local.Substring(root.Length).Trim('\\').Split('\\'))
             {
                 try { if (Directory.Exists(cur)) foreach (var _ in Directory.EnumerateFileSystemEntries(cur)) { } } catch { }
-                cur = Path.Combine(cur, seg);
+                string next = Path.Combine(cur, seg);
+                // schon früher angelegter Ordner, in dem der Eintrag noch fehlt (neu auf dem Server): sofort abgleichen lassen
+                if (!File.Exists(next) && !Directory.Exists(next) && Directory.Exists(cur)) RefreshNow(cur.Substring(root.Length).Trim('\\'));
+                cur = next;
             }
+        }
+
+        /// <summary>Den Explorer-Dienst bitten, einen Ordner sofort mit dem Server abzugleichen.</summary>
+        static bool RefreshNow(string rel)
+        {
+            try
+            {
+                using var p = new NamedPipeClientStream(".", "RAIDPool.SyncCtl.v1", PipeDirection.InOut);
+                p.Connect(3000);
+                var b = Encoding.UTF8.GetBytes(rel + "\n"); p.Write(b, 0, b.Length); p.Flush();
+                var t = Task.Run(() => p.ReadByte());
+                return t.Wait(120000) && t.Result == '1';
+            }
+            catch (Exception e) { LocalFs.Diag("offline verfügbar: abgleich anfragen fehlgeschlagen – " + e.GetType().Name); return false; }
         }
 
         public static async Task<int> Pin(string local, bool keep)

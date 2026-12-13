@@ -402,20 +402,13 @@ static void Watcher()
     CloseHandle(d);
 }
 
-// Alle 5 Minuten: neue Einträge vom Server als Platzhalter ergänzen, auf dem Server gelöschte (unveränderte) entfernen
-static void Refresher()
+// Einen Ordner mit dem Server abgleichen: neue Einträge als Platzhalter ergänzen, auf dem Server gelöschte (unveränderte) entfernen
+static bool RefreshDir(const std::wstring& rel)
 {
-    for (;;)
-    {
-        std::this_thread::sleep_for(std::chrono::minutes(5));
-        std::vector<std::wstring> dirs;
-        { std::lock_guard<std::mutex> g(g_lk); dirs.assign(g_populated.begin(), g_populated.end()); }
-        for (auto& rel : dirs)
-        {
             std::vector<Entry> items;
-            if (!List(rel, items)) break;   // keine Verbindung: später
+            if (!List(rel, items)) return false;   // keine Verbindung oder Ordner weg: später
             std::wstring dirFull = g_root + (rel.empty() ? L"" : L"\\" + rel);
-            if (GetFileAttributesW(dirFull.c_str()) == INVALID_FILE_ATTRIBUTES) { std::lock_guard<std::mutex> g(g_lk); g_populated.erase(rel); continue; }
+            if (GetFileAttributesW(dirFull.c_str()) == INVALID_FILE_ATTRIBUTES) { std::lock_guard<std::mutex> g(g_lk); g_populated.erase(rel); return true; }
             std::set<std::wstring> names;
             std::vector<std::wstring> keep; keep.reserve(items.size() * 2 + 2);
             std::vector<CF_PLACEHOLDER_CREATE_INFO> ph;
@@ -428,9 +421,9 @@ static void Refresher()
             }
             if (!ph.empty()) { DWORD done = 0; CfCreatePlaceholders(dirFull.c_str(), ph.data(), (DWORD)ph.size(), CF_CREATE_FLAG_NONE, &done); }
             SetCopiesAll(dirFull, items);
-            if (rel.empty()) continue;   // Pool-Ebene nicht anfassen
+            if (rel.empty()) return true;   // Pool-Ebene nicht anfassen
             WIN32_FIND_DATAW fd; HANDLE f = FindFirstFileW((dirFull + L"\\*").c_str(), &fd);
-            if (f == INVALID_HANDLE_VALUE) continue;
+            if (f == INVALID_HANDLE_VALUE) return true;
             std::vector<std::wstring> gone;
             do
             {
@@ -445,7 +438,63 @@ static void Refresher()
                 { std::lock_guard<std::mutex> g(g_lk); g_selfWrites.insert(Lower(rel + L"\\" + n)); }
                 DeleteFileW((dirFull + L"\\" + n).c_str());
             }   // Meldung an den Server unterdrückt: rel ist dort schon weg
-        }
+    return true;
+}
+
+// Ordner, die schon auf dem PC angelegt sind (auch aus früheren Sitzungen), regelmäßig abgleichen.
+// Ohne das bekämen nach einem Neustart bereits geöffnete Ordner nie wieder neue Einträge vom Server.
+static void SeedPopulated(const std::wstring& rel, int depth)
+{
+    if (depth > 12) return;
+    std::wstring dirFull = g_root + (rel.empty() ? L"" : L"\\" + rel);
+    WIN32_FIND_DATAW fd; HANDLE f = FindFirstFileExW((dirFull + L"\\*").c_str(), FindExInfoBasic, &fd, FindExSearchLimitToDirectories, nullptr, 0);
+    if (f == INVALID_HANDLE_VALUE) return;
+    std::vector<std::wstring> subs; bool any = false;
+    do
+    {
+        std::wstring n = fd.cFileName;
+        if (n == L"." || n == L"..") continue;
+        any = true;
+        // nur Ordner, deren Inhalt schon angelegt ist – sonst würde das Auflisten den ganzen Server herunterholen
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(CfGetPlaceholderStateFromFindData(&fd) & CF_PLACEHOLDER_STATE_PARTIAL))
+            subs.push_back(rel.empty() ? n : rel + L"\\" + n);
+    } while (FindNextFileW(f, &fd));
+    FindClose(f);
+    if (any) { std::lock_guard<std::mutex> g(g_lk); g_populated.insert(rel); }
+    for (auto& s2 : subs) SeedPopulated(s2, depth + 1);
+}
+
+// Alle 5 Minuten: alle angelegten Ordner abgleichen
+static void Refresher()
+{
+    std::this_thread::sleep_for(std::chrono::seconds(20));
+    SeedPopulated(L"", 0);
+    for (;;)
+    {
+        std::vector<std::wstring> dirs;
+        { std::lock_guard<std::mutex> g(g_lk); dirs.assign(g_populated.begin(), g_populated.end()); }
+        for (auto& rel : dirs) RefreshDir(rel);   // ein fehlschlagender Ordner hält die anderen nicht mehr auf
+        std::this_thread::sleep_for(std::chrono::minutes(5));
+    }
+}
+
+// Auftrag der App: diesen Ordner sofort abgleichen (z. B. „offline verfügbar machen“ für eine Datei, die neu auf dem Server ist)
+static void Control()
+{
+    for (;;)
+    {
+        HANDLE p = CreateNamedPipeW(L"\\\\.\\pipe\\RAIDPool.SyncCtl.v1", PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE | PIPE_WAIT, PIPE_UNLIMITED_INSTANCES, 4096, 4096, 0, nullptr);
+        if (p == INVALID_HANDLE_VALUE) { std::this_thread::sleep_for(std::chrono::seconds(2)); continue; }
+        if (!ConnectNamedPipe(p, nullptr) && GetLastError() != ERROR_PIPE_CONNECTED) { CloseHandle(p); continue; }
+        std::string ln; char c; DWORD n;
+        while (ReadFile(p, &c, 1, &n, nullptr) && n == 1 && c != '\n') ln += c;
+        std::wstring rel = W(ln);
+        while (!rel.empty() && rel.back() == L'\\') rel.pop_back();
+        while (!rel.empty() && rel.front() == L'\\') rel.erase(0, 1);
+        char ok = RefreshDir(rel) ? '1' : '0';
+        if (ok == '1') { std::lock_guard<std::mutex> g(g_lk); g_populated.insert(rel); }
+        WriteFile(p, &ok, 1, &n, nullptr); FlushFileBuffers(p);
+        DisconnectNamedPipe(p); CloseHandle(p);
     }
 }
 
@@ -565,6 +614,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
     { std::lock_guard<std::mutex> g(g_lk); g_populated.insert(L""); }
     std::thread(Watcher).detach();
     std::thread(Refresher).detach();
+    std::thread(Control).detach();
     // läuft, solange die App läuft (die App beendet uns beim Beenden bzw. Ausschalten)
     std::vector<char> b;
     for (;;)

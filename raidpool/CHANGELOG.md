@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.56.70 – Explorer-Einbindung: neue Server-Einträge kommen an
+- Windows-App: Ordner, die im Explorer schon einmal geöffnet waren, bekamen nach einem Neustart der App keine neuen Einträge
+  vom Server mehr (neue Unterordner und Dateien fehlten). Jetzt gleicht der Explorer-Dienst alle angelegten Ordner alle
+  5 Minuten ab; ein Fehler in einem Ordner hält die anderen nicht mehr auf.
+- „Offline verfügbar machen“ lässt den betroffenen Ordner bei Bedarf sofort abgleichen – auch für gerade erst auf dem
+  Server angelegte Dateien (Windows-App 0.11.68).
+
 ## 0.56.69 – „Offline verfügbar machen“ in der Windows-App
 - Mit Explorer-Einbindung meldete „Auf diesem PC offline verfügbar machen“ teils „0 Dateien“: die Zuordnung der Speicherorte
   wurde auf der Oberfläche abgewartet und lief ins Leere. Behoben; außerdem legt die App fehlende Platzhalter selbst an
