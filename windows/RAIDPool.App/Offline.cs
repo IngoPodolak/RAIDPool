@@ -14,7 +14,9 @@ namespace RAIDPoolApp
     /// neuere Fassungen vom Server werden nachgeladen. Unterwegs ohne Netz wird die Kopie geöffnet.</summary>
     public static class Offline
     {
-        public class Item { public string Root { get; set; } public string Path { get; set; } public bool Dir { get; set; } public bool Pinned { get; set; } }
+        public class Item { public string Root { get; set; } public string Path { get; set; } public bool Dir { get; set; } public bool Pinned { get; set; }
+            /// <summary>Kopie im Ordner „RAIDPool offline“, weil der Explorer-Ordner sie nicht annahm (Rückfall).</summary>
+            public bool Classic { get; set; } }
 
         static readonly object lk = new object();
         static List<Item> items;
@@ -50,9 +52,26 @@ namespace RAIDPoolApp
         static string Safe(string s) => string.Concat((s ?? "").Select(c => System.IO.Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
 
         /// <summary>Ort der lokalen Kopie: RAIDPool offline\&lt;Ort&gt;\&lt;Pfad&gt;</summary>
+        static string ClassicOf(string root, string path)
+        {
+            string r = root.StartsWith("pool:") ? root.Substring(5) : root.Replace(':', '_');
+            return System.IO.Path.Combine(OldDir, Safe(r), (path ?? "").Replace('/', '\\'));
+        }
+        static Item ClassicItem(string root, string path)
+        {
+            path ??= "";
+            foreach (var it in All())
+                if (it.Classic && it.Root == root && (it.Path == path || (it.Dir && (it.Path.Length == 0 || path.StartsWith(it.Path + "/"))))) return it;
+            return null;
+        }
+
         public static string LocalOf(string root, string path)
         {
-            if (Cf) { var l = SyncHost.LocalOf(root, path); if (l != null) return l; }
+            if (Cf)
+            {
+                if (ClassicItem(root, path) != null) return ClassicOf(root, path);
+                var l = SyncHost.LocalOf(root, path); if (l != null) return l;
+            }
             string r = root.StartsWith("pool:") ? root.Substring(5) : root.Replace(':', '_');
             return System.IO.Path.Combine(BaseDir, Safe(r), (path ?? "").Replace('/', '\\'));
         }
@@ -60,7 +79,12 @@ namespace RAIDPoolApp
         /// <summary>Zustand für einen Server-Pfad: "pinned", "local" oder null.</summary>
         public static string StateOf(string root, string path)
         {
-            if (Cf) return SyncHost.StateOf(LocalOf(root, path ?? ""));
+            if (Cf)
+            {
+                var ci = ClassicItem(root, path);
+                if (ci != null) { var cp = ClassicOf(root, path); return File.Exists(cp) || Directory.Exists(cp) ? (ci.Pinned ? "pinned" : "local") : null; }
+                return SyncHost.StateOf(LocalOf(root, path ?? ""));
+            }
             foreach (var it in All())
             {
                 if (it.Root != root) continue;
@@ -73,7 +97,7 @@ namespace RAIDPoolApp
             return null;
         }
 
-        public static bool AnyUnder(string root, string dir) => Cf ? Directory.Exists(LocalOf(root, dir)) :
+        public static bool AnyUnder(string root, string dir) => Cf ? Directory.Exists(LocalOf(root, dir)) || All().Any(it => it.Classic && it.Root == root && (dir.Length == 0 || it.Path == dir || it.Path.StartsWith(dir + "/"))) :
             All().Any(it => it.Root == root && (dir.Length == 0 || it.Path == dir || it.Path.StartsWith(dir + "/") || (it.Dir && (it.Path.Length == 0 || dir.StartsWith(it.Path + "/")))));
 
         /// <summary>Server-Liste um den Gerätestatus ergänzen.</summary>
@@ -96,12 +120,32 @@ namespace RAIDPoolApp
             {   // Windows erledigt das wie bei OneDrive: anheften und Inhalte holen
                 AppMain.Tray?.Info("Offline verfügbar", "Wird auf diesen PC geladen …");
                 int c = 0; string fail = null;
+                var failed = new List<string>();
                 foreach (var p in paths)
                 {
                     var lp = await Task.Run(() => LocalOf(root, p));
-                    if (lp == null) { fail ??= "Dieser Speicherort ist im Explorer nicht eingebunden."; LocalFs.Diag("offline verfügbar: kein Explorer-Ort für " + (root ?? "").Split(':')[0]); continue; }
-                    try { c += await SyncHost.Pin(lp, true); } catch (Exception e) { fail ??= e.Message; }
+                    if (lp == null) { fail ??= "Dieser Speicherort ist im Explorer nicht eingebunden."; LocalFs.Diag("offline verfügbar: kein Explorer-Ort für " + (root ?? "").Split(':')[0]); failed.Add(p); continue; }
+                    if (ClassicItem(root, p) != null) { failed.Add(p); continue; }
+                    try { c += await SyncHost.Pin(lp, true); } catch (Exception e) { fail ??= e.Message; failed.Add(p); }
                 }
+                // Rückfall: was der Explorer-Ordner nicht annimmt, als normale Kopie in „RAIDPool offline“ ablegen
+                foreach (var p in failed)
+                {
+                    try
+                    {
+                        var info = await AppMain.Api.Get("/api/fm/info?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(p));
+                        bool dir = info?["dir"]?.GetValue<bool>() == true;
+                        lock (lk)
+                        {
+                            All().RemoveAll(i => i.Classic && i.Root == root && (i.Path == p || (dir && i.Path.StartsWith(p + "/"))));
+                            All().Add(new Item { Root = root, Path = p, Dir = dir, Pinned = pinned, Classic = true });
+                        }
+                        c += await Pull(root, p, dir);
+                        LocalFs.Diag("offline verfügbar: rückfall auf ordner „RAIDPool offline“ ok");
+                    }
+                    catch (Exception e) { fail = e.Message; LocalFs.Diag("offline verfügbar: rückfall fehlgeschlagen – " + e.Message); }
+                }
+                Save();
                 if (c == 0 && fail != null) AppMain.Tray?.Info("Offline verfügbar machen fehlgeschlagen", fail);
                 else AppMain.Tray?.Info("Offline verfügbar", $"{c} Datei(en) liegen jetzt auch auf diesem PC.");
                 return;
@@ -132,7 +176,18 @@ namespace RAIDPoolApp
         {
             if (Cf)
             {
-                foreach (var p in paths) { var lp = LocalOf(root, p); if (lp != null) _ = SyncHost.Free(lp); }
+                foreach (var p in paths)
+                {
+                    if (ClassicItem(root, p) != null || All().Any(i => i.Classic && i.Root == root && i.Path.StartsWith(p + "/")))
+                    {
+                        var cp = ClassicOf(root, p);
+                        lock (lk) All().RemoveAll(i => i.Classic && i.Root == root && (i.Path == p || i.Path.StartsWith(p + "/")));
+                        try { if (Directory.Exists(cp)) Directory.Delete(cp, true); else if (File.Exists(cp)) File.Delete(cp); } catch { }
+                        continue;
+                    }
+                    var lp = LocalOf(root, p); if (lp != null) _ = SyncHost.Free(lp);
+                }
+                Save();
                 AppMain.Tray?.Info("Platz freigegeben", "Die Kopie auf diesem PC wurde entfernt – auf dem Server bleibt alles.");
                 return;
             }
@@ -352,7 +407,7 @@ namespace RAIDPoolApp
         /// dann im neuen Ordner ebenso anheften. Der alte Ordner bleibt unangetastet (kann danach gelöscht werden).</summary>
         static async Task MigrateToCf()
         {
-            var old = All().ToList();
+            var old = All().Where(i => !i.Classic).ToList();
             if (old.Count == 0 || !AppMain.Api.Online) return;
             foreach (var it in old)
             {
@@ -360,7 +415,7 @@ namespace RAIDPoolApp
                 try { await PullLegacy(it, legacy); } catch { return; }   // ohne Verbindung: später erneut
             }
             foreach (var it in old) { var lp = LocalOf(it.Root, it.Path); if (lp != null) try { await SyncHost.Pin(lp, it.Pinned); } catch { } }
-            lock (lk) { items = new List<Item>(); }
+            lock (lk) { items = items.Where(i => i.Classic).ToList(); }
             Save();
             AppMain.Tray?.Info("Explorer-Einbindung", "Offline verfügbare Dateien liegen jetzt im Ordner „RAIDPool“. Der alte Ordner „RAIDPool offline“ wird nicht mehr gebraucht.");
         }
@@ -385,7 +440,14 @@ namespace RAIDPoolApp
 
         public static async Task Refresh()
         {
-            if (Cf) { if (AppMain.Api.Online) { try { await FlushPending(); } catch { } } await MigrateToCf(); return; }
+            if (Cf)
+            {
+                if (AppMain.Api.Online) { try { await FlushPending(); } catch { } }
+                await MigrateToCf();
+                // Rückfall-Kopien („RAIDPool offline“) aktuell halten
+                if (AppMain.Api.Online) foreach (var it in All().Where(i => i.Classic).ToList()) { try { await Pull(it.Root, it.Path, it.Dir); } catch { } }
+                return;
+            }
             foreach (var it in All().ToList()) Watch(it.Root, it.Path, it.Dir);
             if (!AppMain.Api.Online) return;
             if (!await syncGate.WaitAsync(0)) return;

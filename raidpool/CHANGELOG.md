@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.71 – Offline verfügbar: Rückfall, wenn der Explorer-Ordner streikt
+- Windows-App: Lässt sich eine Datei im Explorer-Ordner nicht anheften (z. B. Windows-Fehler 363), landet sie stattdessen
+  als normale Kopie im Ordner „RAIDPool offline“ und ist trotzdem offline verfügbar; sie wird beim Abgleich aktuell gehalten
+  und lässt sich wie gewohnt wieder freigeben (Windows-App 0.11.69).
+
 ## 0.56.70 – Explorer-Einbindung: neue Server-Einträge kommen an
 - Windows-App: Ordner, die im Explorer schon einmal geöffnet waren, bekamen nach einem Neustart der App keine neuen Einträge
   vom Server mehr (neue Unterordner und Dateien fehlten). Jetzt gleicht der Explorer-Dienst alle angelegten Ordner alle
