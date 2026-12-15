@@ -763,10 +763,10 @@
         <span class="fm-chev"></span>${f.path ? folderIco(f.root, f.path, 22, f.name) : winRoot(f.root) ? shellRootIco(f.root, 20, rootIco(rootOf(f.root))) : ico(rootIco(rootOf(f.root)), 22)}<span class="fm-tl notr">${esc(f.name)}</span><span class="fm-x" data-a="unfav" data-k="${esc(f.root + "|" + f.path)}" title="Von Favoriten lösen">✕</span></a>`);
     if (!fm.favs.length) out.push(`<div class="fm-favhint">Ordner hierher ziehen oder per Rechtsklick „An Favoriten anheften“</div>`);
     out.push(`</div>`);
-    if (!fm.limited && fm.roots.some((r) => r.kind === "pool")) {
+    if ((!fm.limited && fm.roots.some((r) => r.kind === "pool")) || LOCALBIN()) {
       if (!fm._trT || Date.now() - fm._trT > 60000) { fm._trT = Date.now(); loadTrash(false); }
-      const T = fm.trash;
-      out.push(`<a class="fm-tn fm-binside ${cur === TRASH + "|" ? "on" : ""}" style="padding-left:6px" data-a="tree-go" data-root="${TRASH}" data-path="" data-drop="trash" title="Papierkorb der Server-Pools – Gelöschtes zurückholen">
+      const T = { total: binTotal() };
+      out.push(`<a class="fm-tn fm-binside ${cur === TRASH + "|" ? "on" : ""}" style="padding-left:6px" data-a="tree-go" data-root="${TRASH}" data-path="" data-drop="trash" title="Papierkorb – Gelöschtes zurückholen">
         <span class="fm-chev"></span>${svg("trash", 16)}<span class="fm-tl">Papierkorb</span>${T && T.total ? `<span class="fm-tm">${fmtBytes(T.total)}</span>` : ""}</a>`);
     }
     const secs = [[window.rpAndroid ? "Dieses Gerät" : "Dieser PC", (r) => r.local && !r.cloud], ["Cloud", (r) => (r.local && r.cloud) || (!r.local && r.kind === "cloud")], ["Meine Freigaben", (r) => !r.local && r.kind === "share"], ["Home Assistant", (r) => !r.local && r.kind === "ha"], ["Pools", (r) => !r.local && r.kind === "pool"], ["Weitere Platten", (r) => !r.local && (r.kind === "disk" || r.kind === "usb")], ["Netzwerk", (r) => !r.local && r.kind === "net"]];
@@ -919,40 +919,64 @@
     return `<div class="fm-cols">${cols.join("")}${prev}</div>`;
   }
   // ------------------------------------------------------------ Papierkorb
+  const LOCALBIN = () => !!window.rpHost && !window.rpAndroid;   // Windows-App: auch den Papierkorb dieses PCs zeigen
   async function loadTrash(render) {
-    try { fm.trash = await api("fm/trash"); } catch (e) { fm.trash = { items: [], count: 0, total: 0, error: e.message }; }
-    fm._trT = Date.now();
-    if (fm.trashSel) { const ids = new Set(fm.trash.items.map((x) => x.id)); fm.trashSel = new Set([...fm.trashSel].filter((x) => ids.has(x))); }
+    const empty = (e) => ({ items: [], count: 0, total: 0, error: e && e.message });
+    const [srv, loc] = await Promise.all([
+      fm.roots.some((r) => r.kind === "pool") && !fm.limited ? api("fm/trash").catch(empty) : Promise.resolve(null),
+      LOCALBIN() ? api("fm/localtrash").catch(empty) : Promise.resolve(null)]);
+    fm.trash = srv; fm.ltrash = loc; fm._trT = Date.now();
+    const ids = new Set([...(srv ? srv.items.map((x) => "S|" + x.id) : []), ...(loc ? loc.items.map((x) => "L|" + x.id) : [])]);
+    if (fm.trashSel) fm.trashSel = new Set([...fm.trashSel].filter((x) => ids.has(x)));
     renderSide();
     if (render !== false) for (let i = 0; i < (mobile() ? 1 : fm.split); i++) if (tab(i) && tab(i).root === TRASH) renderPane(i);
   }
+  const binTotal = () => ((fm.trash && fm.trash.total) || 0) + ((fm.ltrash && fm.ltrash.total) || 0);
+  const binCount = () => ((fm.trash && fm.trash.count) || 0) + ((fm.ltrash && fm.ltrash.count) || 0);
   function trashView() {
-    const T = fm.trash; if (!T) return `<div class="fm-empty">Lädt …</div>`;
+    if (!fm.trash && !fm.ltrash) return `<div class="fm-empty">Lädt …</div>`;
     const sel = fm.trashSel || (fm.trashSel = new Set());
     const w = !fm.readOnly;
     const when = (t) => { const d = new Date(t * 1000), n = new Date(); const y = new Date(n); y.setDate(n.getDate() - 1);
       const hm = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
       return d.toDateString() === n.toDateString() ? "Heute " + hm : d.toDateString() === y.toDateString() ? "Gestern " + hm : fmtDate(t); };
     const kOf = (x) => x.dir ? "folder" : kindOf(x.name);
+    const sec = (T, pre, title, icon) => {
+      if (!T) return "";
+      const open = !(fm.binClosed || {})[pre];
+      return `<div class="fm-binsec" data-a="bin-tog" data-k="${pre}">${open ? "▾" : "▸"} ${svg(icon, 15)} <b>${title}</b><span class="muted">${fmtNum(T.count)} Elemente · ${fmtBytes(T.total)}</span><span style="flex:1"></span>
+        <button class="fm-cmdb" data-a="bin-empty" data-k="${pre}" ${T.count && w ? "" : "disabled"}>${svg("trash", 14)}<span>Leeren</span></button></div>
+        ${!open ? "" : T.error ? `<div class="fm-empty">⚠️ ${esc(T.error)}</div>` : !T.items.length ? `<div class="muted" style="padding:8px 14px 14px">Leer.</div>` : `<table class="fm-bint"><colgroup><col style="width:38%"><col style="width:32%"><col style="width:18%"><col style="width:12%"></colgroup><tbody>
+        ${T.items.map((x) => { const id = pre + "|" + x.id; return `<tr class="${sel.has(id) ? "sel" : ""}" data-a="tr-row" data-id="${esc(id)}"><td><span class="fm-binn">${ico(kOf(x), 18)}<span class="notr">${esc(x.name)}</span></span></td>
+          <td class="muted notr">${esc(pre === "S" ? x.orig.split("/").join(" › ") : x.orig)}</td><td class="muted">${when(x.t)}</td><td class="r muted">${fmtBytes(x.size)}</td></tr>`; }).join("")}</tbody></table>`}`;
+    };
     return `<div class="fm-bin">
-      <div class="fm-binbar"><b>${fmtNum(T.count)} Elemente · ${fmtBytes(T.total)}</b><span style="flex:1"></span>
+      <div class="fm-binbar"><b>${fmtNum(binCount())} Elemente · ${fmtBytes(binTotal())}</b><span style="flex:1"></span>
         <button class="fm-cmdb" data-a="tr-restore" ${sel.size && w ? "" : "disabled"}>${svg("restore", 15)}<span>Wiederherstellen</span></button>
-        <button class="fm-cmdb" data-a="tr-purge" ${sel.size && w ? "" : "disabled"}>${svg("x", 15)}<span>Endgültig löschen</span></button><span class="fm-vsep"></span>
-        <button class="fm-cmdb" data-a="tr-restore-all" ${T.count && w ? "" : "disabled"}>${svg("restore", 15)}<span>Alle wiederherstellen</span></button>
-        <button class="fm-cmdb" data-a="tr-empty" ${T.count && w ? "" : "disabled"}>${svg("trash", 15)}<span>Papierkorb leeren</span></button></div>
-      ${T.error ? `<div class="fm-empty">⚠️ ${esc(T.error)}</div>` : !T.items.length ? `<div class="fm-empty">Der Papierkorb ist leer.</div>` : `<table class="fm-bint"><thead><tr><th>Name</th><th>Ursprünglicher Ort</th><th>Gelöscht</th><th class="r">Größe</th></tr></thead><tbody>
-      ${T.items.map((x) => `<tr class="${sel.has(x.id) ? "sel" : ""}" data-a="tr-row" data-id="${esc(x.id)}"><td><span class="fm-binn">${ico(kOf(x), 18)}<span class="notr">${esc(x.name)}</span></span></td>
-        <td class="muted notr">${esc(x.orig.split("/").join(" › "))}</td><td class="muted">${when(x.t)}</td><td class="r muted">${fmtBytes(x.size)}</td></tr>`).join("")}</tbody></table>`}</div>`;
+        <button class="fm-cmdb" data-a="tr-purge" ${sel.size && w ? "" : "disabled"}>${svg("x", 15)}<span>Endgültig löschen</span></button></div>
+      <div class="fm-binhead"><span>Name</span><span>Ursprünglicher Ort</span><span>Gelöscht</span><span class="r">Größe</span></div>
+      ${sec(fm.ltrash, "L", window.rpHost ? "Dieser PC" : "Dieses Gerät", "pc")}${sec(fm.trash, "S", "Server", "pool")}</div>`;
   }
-  async function trashAct(a, ids) {
-    const T = fm.trash || { items: [] };
+  async function trashAct(a, ids, which) {
+    // ids mit Vorsilbe: „L|…“ = Papierkorb dieses PCs, „S|…“ = Server
+    const L = ids.filter((x) => x.startsWith("L|")).map((x) => x.slice(2)), S = ids.filter((x) => x.startsWith("S|")).map((x) => x.slice(2));
     if (a === "purge" || a === "empty") {
-      const n = a === "empty" ? T.count : ids.length;
-      if (!confirm((a === "empty" ? "Papierkorb leeren?" : `${fmtNum(n)} Element(e) endgültig löschen?`) + "\n\nDas lässt sich nicht rückgängig machen.")) return;
+      const n = a === "empty" ? ((which === "L" ? fm.ltrash : fm.trash) || {}).count : ids.length;
+      if (!confirm((a === "empty" ? `Papierkorb ${which === "L" ? "dieses PCs" : "des Servers"} leeren (${fmtNum(n)} Elemente)?` : `${fmtNum(n)} Element(e) endgültig löschen?`) + "\n\nDas lässt sich nicht rückgängig machen.")) return;
     }
     try {
-      const r = a === "restore" ? await api("fm/trash/restore", { ids }) : await api("fm/trash/purge", a === "empty" ? { all: true } : { ids });
-      toast(a === "restore" ? `${fmtNum(r.restored)} Element(e) wiederhergestellt` : "Endgültig gelöscht");
+      let done = 0;
+      if (a === "restore") {
+        if (S.length) done += (await api("fm/trash/restore", { ids: S })).restored || 0;
+        if (L.length) done += (await api("fm/localtrash/restore", { ids: L })).restored || 0;
+        toast(`${fmtNum(done)} Element(e) wiederhergestellt`);
+      } else if (a === "empty") {
+        await api(which === "L" ? "fm/localtrash/purge" : "fm/trash/purge", { all: true }); toast("Papierkorb geleert");
+      } else {
+        if (S.length) await api("fm/trash/purge", { ids: S });
+        if (L.length) await api("fm/localtrash/purge", { ids: L });
+        toast("Endgültig gelöscht");
+      }
     } catch (e) { toast("Fehler: " + e.message); }
     fm.trashSel = new Set(); await loadTrash(true); settle();
   }
@@ -1038,7 +1062,7 @@
   }
   function status(t) {
     if (t.loading) return "Lädt …";
-    if (t.root === TRASH) { const T = fm.trash || { count: 0, total: 0 }; const n = (fm.trashSel || new Set()).size; return `${fmtNum(T.count)} Elemente · ${fmtBytes(T.total)}${n ? ` · ${fmtNum(n)} ausgewählt` : ""}`; }
+    if (t.root === TRASH) { const n = (fm.trashSel || new Set()).size; return `${fmtNum(binCount())} Elemente · ${fmtBytes(binTotal())}${n ? ` · ${fmtNum(n)} ausgewählt` : ""}`; }
     const all = filesOf(t), s = selItems(t);
     const size = s.reduce((a, x) => a + (x.size || 0), 0);
     return `${fmtNum(all.length)} Elemente${t.search ? ` gefunden${t.search.content ? ` (davon ${fmtNum(t.search.content)} im Inhalt)` : ""}${t.search.source === "index" ? " (Index)" : ""}${t.search.partial ? " – Suche abgebrochen, zu viele Ordner" : ""}` : ""}` +
@@ -3253,15 +3277,15 @@
           const v = await menu(r.left, r.bottom + 4, dirs.slice(0, 60).map((d) => [d.path, cur === d.path || cur.startsWith(d.path + "/") ? "check" : "folder", esc(d.name)]));
           if (v) go(t.root, v, i); break; }
         case "recent": { const rec = LS.get("recent", []).filter((r) => fm.roots.some((x) => x.id === r.root)); const r = rec[+el.dataset.k]; if (r) openRecent(r, i); break; }
-        case "tr-row": { const id = el.dataset.id; const S = fm.trashSel || (fm.trashSel = new Set()); const ids = (fm.trash.items || []).map((x) => x.id);
+        case "bin-tog": if (e.target.closest("button")) break; fm.binClosed = Object.assign(fm.binClosed || {}, { [el.dataset.k]: !(fm.binClosed || {})[el.dataset.k] }); renderPane(i); break;
+        case "bin-empty": e.stopPropagation(); trashAct("empty", [], el.dataset.k); break;
+        case "tr-row": { const id = el.dataset.id; const S = fm.trashSel || (fm.trashSel = new Set()); const ids = [...((fm.ltrash || {}).items || []).map((x) => "L|" + x.id), ...((fm.trash || {}).items || []).map((x) => "S|" + x.id)];
           if (e.shiftKey && fm._trLast) { const a2 = ids.indexOf(fm._trLast), b2 = ids.indexOf(id); for (let k = Math.min(a2, b2); k <= Math.max(a2, b2); k++) S.add(ids[k]); }
           else if (e.ctrlKey || e.metaKey) { if (S.has(id)) S.delete(id); else S.add(id); }
           else { const only = S.size === 1 && S.has(id); S.clear(); if (!only) S.add(id); }
           fm._trLast = id; renderPane(i); break; }
         case "tr-restore": trashAct("restore", [...(fm.trashSel || [])]); break;
         case "tr-purge": trashAct("purge", [...(fm.trashSel || [])]); break;
-        case "tr-restore-all": if (confirm("Alles im Papierkorb wiederherstellen?")) trashAct("restore", (fm.trash.items || []).map((x) => x.id)); break;
-        case "tr-empty": trashAct("empty", []); break;
         case "tree-go": e.preventDefault(); if (e.target.closest("[data-a=unfav]")) break; go(el.dataset.root, el.dataset.path, fm.active, { leaveMedia: false }); break;
         case "pin": { const k = t.root + "|" + t.path; if (fm.favs.some((f) => f.root + "|" + f.path === k)) fm.favs = fm.favs.filter((f) => f.root + "|" + f.path !== k);
           else fm.favs.push({ root: t.root, path: t.path, name: t.path ? base(t.path) : rootOf(t.root).name }); LS.set("favs", fm.favs); renderSide(); renderPane(i); break; }

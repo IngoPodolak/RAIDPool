@@ -328,6 +328,7 @@ namespace RAIDPoolApp
         {
             string ep = u.AbsolutePath.Length > 8 ? u.AbsolutePath.Substring(8) : "";
             if (ep == "roots") return true;
+            if (ep.StartsWith("localtrash")) return true;
             var q = Query(u);
             if (q.TryGetValue("root", out var root) && IsLocal(root)) return true;
             return r.Method.ToUpperInvariant() != "GET";   // POST/PUT: entscheidet der normale Weg (der reicht Server-Anfragen selbst weiter)
@@ -382,6 +383,7 @@ namespace RAIDPoolApp
 
         static bool PostTouchesLocal(string ep, string body)
         {
+            if (ep.StartsWith("localtrash")) return true;
             try
             {
                 var b = JsonNode.Parse(string.IsNullOrEmpty(body) ? "{}" : body);
@@ -403,6 +405,22 @@ namespace RAIDPoolApp
         async Task<CoreWebView2WebResourceResponse> Handle(string method, string ep, Dictionary<string, string> q, string body, CoreWebView2WebResourceRequest req, Uri u)
         {
             string G(string k) => q.TryGetValue(k, out var v) ? v : "";
+            if (ep.StartsWith("localtrash"))
+            {   // Windows-Papierkorb dieses PCs
+                var tb = JsonNode.Parse(string.IsNullOrEmpty(body) ? "{}" : body) ?? new JsonObject();
+                var ids = (tb["ids"] as JsonArray ?? new JsonArray()).Select(x => x?.ToString()).Where(x => x != null).ToList();
+                try
+                {
+                    if (ep == "localtrash") return Json(200, await Task.Run(RecycleBin.List));
+                    if (ep == "localtrash/restore") return Json(200, new JsonObject { ["ok"] = true, ["restored"] = await Task.Run(() => RecycleBin.Restore(ids)) });
+                    if (ep == "localtrash/purge")
+                    {
+                        if (tb["all"]?.GetValue<bool>() == true) { await Task.Run(RecycleBin.Empty); return Json(200, new JsonObject { ["ok"] = true }); }
+                        return Json(200, new JsonObject { ["ok"] = true, ["deleted"] = await Task.Run(() => RecycleBin.Purge(ids)) });
+                    }
+                }
+                catch (Exception e) { return Json(400, new JsonObject { ["error"] = e.Message }); }
+            }
             if (method == "GET")
             {
                 switch (ep)

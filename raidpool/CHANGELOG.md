@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.75 – Papierkorb: dieser PC und Server getrennt
+- Die Papierkorb-Ansicht zeigt in der Windows-App zwei Bereiche: „Dieser PC“ (Windows-Papierkorb aller Laufwerke)
+  und „Server“ – jeweils mit Anzahl, Größe und eigenem „Leeren“, aufklappbar. Wiederherstellen und endgültig löschen
+  funktionieren gemischt über beide Bereiche; die Größe in der Seitenleiste zählt beide zusammen (Windows-App 0.11.73).
+
 ## 0.56.74 – Dateimanager: Schnellsprung und Registerkarten links (Teil 3 der neuen Optik)
 - Schnellsprung mit Strg+P (oder Strg+L): Ordner, Pfad oder Datei eintippen – Favoriten, zuletzt besuchte Ordner, Orte und
   Treffer aus dem aktuellen Ort; Enter öffnet, Strg+Enter in neuem Tab, Umschalt+Enter im Bereich daneben;

@@ -1220,7 +1220,7 @@ html[data-look="windows"] .fm-stile:hover, html[data-look="windows"] .fm-rec:hov
 .fm-bint { width: 100%; border-collapse: collapse; font-size: 13px; }
 .fm-bint th { text-align: left; font-weight: 500; color: var(--sub); font-size: 12px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
 .fm-bint td { padding: 0 10px; height: 32px; white-space: nowrap; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.fm-bint td:first-child { width: 38%; } .fm-bint td:nth-child(2) { width: 34%; }
+
 .fm-bint th.r, .fm-bint td.r { text-align: right; }
 .fm-bint tr[data-a] { cursor: default; }
 .fm-bint tbody tr:hover td { background: var(--hover); }
@@ -1304,3 +1304,8 @@ html[data-look="windows"] .fm-qji.on, html[data-look="windows"] .fm-qji:hover { 
 .fm-tabgrp { font-size: 11px; color: var(--sub); padding: 4px 10px 0; }
 .fm-stab.cur:not(.on) .fm-tl { font-weight: 600; }
 .fm-tabs-none { min-height: 38px; }
+.fm-binsec { display: flex; align-items: center; gap: 8px; padding: 10px 10px 6px; margin-top: 4px; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none; }
+.fm-binsec .muted { font-size: 12px; }
+.fm-binhead { display: grid; grid-template-columns: 38% 32% 18% 12%; padding: 4px 10px; color: var(--sub); font-size: 12px; }
+.fm-binhead .r { text-align: right; }
+.fm-bint { table-layout: fixed; }
