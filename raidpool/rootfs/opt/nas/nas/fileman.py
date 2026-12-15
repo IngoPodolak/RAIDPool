@@ -1007,12 +1007,186 @@ class FileManager:
                 except OSError:
                     shutil.move(full, dst)
                 ops.append((dst, full))
+                self._trash_log(os.path.join(base, RECYCLE), dst, rel)
             self._notify("delete", full)
             done += 1
+        self._trash_memo = None
         res = {"ok": True, "deleted": done, "permanent": permanent}
         if ops:
             res["undo"] = self._undo_add(f"{done} Element(e) gelöscht", ops)
         return res
+
+    # ------------------------------------------------------------ Papierkorb (Ansicht)
+    TRASH_INDEX = ".index.jsonl"
+
+    def _trash_log(self, rb, dst, rel):
+        """Gelöschtes vermerken: ursprünglicher Ort und Zeitpunkt (für die Papierkorb-Ansicht)."""
+        try:
+            with open(os.path.join(rb, self.TRASH_INDEX), "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"dst": os.path.relpath(dst, rb), "rel": rel, "t": int(time.time())}, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+
+    def _trash_bases(self):
+        if self.limited():
+            return []
+        out = []
+        for p in self.settings.data["pools"]:
+            if not self.app.pools.is_mounted(p):
+                continue
+            try:
+                base = os.path.realpath(self.app.pools.mountpoint(p))
+            except Exception:  # noqa: BLE001
+                continue
+            rb = os.path.join(base, RECYCLE)
+            if os.path.isdir(rb):
+                out.append((p, base, rb))
+        return out
+
+    @staticmethod
+    def _du(path):
+        if not os.path.isdir(path) or os.path.islink(path):
+            try:
+                return os.lstat(path).st_size
+            except OSError:
+                return 0
+        n = 0
+        for dp, _dn, fn in os.walk(path):
+            for f in fn:
+                try:
+                    n += os.lstat(os.path.join(dp, f)).st_size
+                except OSError:
+                    pass
+        return n
+
+    def trash_list(self, limit=5000):
+        now = time.time()
+        memo = getattr(self, "_trash_memo", None)
+        if memo and now - memo[0] < 20:
+            return memo[1]
+        items = []
+        for p, base, rb in self._trash_bases():
+            idx = {}
+            try:
+                with open(os.path.join(rb, self.TRASH_INDEX), encoding="utf-8") as fh:
+                    for ln in fh:
+                        try:
+                            e = json.loads(ln)
+                            idx[e["dst"]] = e
+                        except (ValueError, KeyError):
+                            pass
+            except OSError:
+                pass
+            seen = set()
+            for d, e in idx.items():
+                full = os.path.join(rb, d)
+                if not os.path.lexists(full):
+                    continue
+                seen.add(full)
+                isdir = os.path.isdir(full) and not os.path.islink(full)
+                items.append({"id": p["id"] + ":" + d, "name": os.path.basename(d), "dir": isdir, "pool": p["name"],
+                              "orig": "/".join([p["name"]] + [x for x in os.path.dirname(e.get("rel", "")).split("/") if x]),
+                              "t": e.get("t") or 0, "size": self._du(full)})
+            # ältere Einträge ohne Vermerk: jede Datei einzeln, Ort aus dem Pfad im Papierkorb
+            for dp, dn, fn in os.walk(rb):
+                dn[:] = [x for x in dn if os.path.join(dp, x) not in seen]
+                for f in fn:
+                    full = os.path.join(dp, f)
+                    if full in seen or (dp == rb and f == self.TRASH_INDEX):
+                        continue
+                    try:
+                        st = os.lstat(full)
+                    except OSError:
+                        continue
+                    d = os.path.relpath(full, rb)
+                    parts = d.split(os.sep)
+                    items.append({"id": p["id"] + ":" + d, "name": f, "dir": False, "pool": p["name"],
+                                  "orig": "/".join([p["name"]] + parts[1:-1]), "t": int(st.st_ctime), "size": st.st_size})
+                    if len(items) > limit:
+                        break
+        items.sort(key=lambda x: -x["t"])
+        res = {"items": items[:limit], "count": len(items), "total": sum(x["size"] for x in items)}
+        self._trash_memo = (now, res)
+        return res
+
+    def _trash_item(self, iid):
+        pid, _, d = (iid or "").partition(":")
+        for p, base, rb in self._trash_bases():
+            if p["id"] == pid:
+                full = os.path.realpath(os.path.join(rb, d))
+                if not full.startswith(rb + os.sep):
+                    raise ValueError("Ungültiger Eintrag")
+                return p, base, rb, d, full
+        raise ValueError("Papierkorb nicht gefunden")
+
+    def _trash_forget(self, rb, ds):
+        f = os.path.join(rb, self.TRASH_INDEX)
+        try:
+            with open(f, encoding="utf-8") as fh:
+                keep = [ln for ln in fh if not any(f'"dst": {json.dumps(d, ensure_ascii=False)}' in ln for d in ds)]
+            with open(f, "w", encoding="utf-8") as fh:
+                fh.writelines(keep)
+        except OSError:
+            pass
+
+    def trash_restore(self, ids):
+        if self.app.options.get("read_only") or self.limited():
+            raise ValueError("Keine Berechtigung")
+        done = 0
+        for iid in ids:
+            p, base, rb, d, full = self._trash_item(iid)
+            rel = None
+            try:
+                with open(os.path.join(rb, self.TRASH_INDEX), encoding="utf-8") as fh:
+                    for ln in fh:
+                        try:
+                            e = json.loads(ln)
+                        except ValueError:
+                            continue
+                        if e.get("dst") == d:
+                            rel = e.get("rel")
+            except OSError:
+                pass
+            if not rel:
+                rel = os.sep.join(d.split(os.sep)[1:])   # ohne Vermerk: Pfad unter dem Benutzerordner
+            target = os.path.join(base, rel)
+            if not os.path.realpath(target).startswith(base + os.sep):
+                raise ValueError("Ungültiger Ort")
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            if os.path.lexists(target):
+                stem, ext = os.path.splitext(target)
+                target = f"{stem} (wiederhergestellt){ext}"
+            try:
+                os.rename(full, target)
+            except OSError:
+                shutil.move(full, target)
+            self._trash_forget(rb, [d])
+            self._notify("create", target)
+            done += 1
+        self._trash_memo = None
+        return {"ok": True, "restored": done}
+
+    def trash_purge(self, ids=None, everything=False):
+        if self.app.options.get("read_only") or self.limited():
+            raise ValueError("Keine Berechtigung")
+        done = 0
+        if everything:
+            for p, base, rb in self._trash_bases():
+                for n in os.listdir(rb):
+                    full = os.path.join(rb, n)
+                    try:
+                        shutil.rmtree(full) if os.path.isdir(full) and not os.path.islink(full) else os.remove(full)
+                        done += 1
+                    except OSError:
+                        pass
+        else:
+            for iid in ids or []:
+                p, base, rb, d, full = self._trash_item(iid)
+                shutil.rmtree(full) if os.path.isdir(full) and not os.path.islink(full) else os.remove(full)
+                self._trash_forget(rb, [d])
+                done += 1
+        self._trash_memo = None
+        return {"ok": True, "deleted": done}
 
     # ------------------------------------------------------------ Rückgängig
     UNDO_TTL = 3600

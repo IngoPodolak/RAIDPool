@@ -40,6 +40,8 @@
     shuffle: "M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5", repeat: "M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3",
     pip: "M3 5h18v14H3zM12 12h7v5h-7z", undo: "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11", external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6", stripb: "M3 4h18v11H3zM3 18h4M10 18h4M17 18h4", stripr: "M3 4h11v16H3zM17 4h4M17 10h4M17 16h4",
     chevd: "M6 9l6 6 6-6", chevr: "M9 6l6 6-6 6",
+    home: "M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z", cols: "M3 4h18v16H3zM9 4v16M15 4v16", gallery: "M3 3h8v10H3zM13 3h8v6h-8zM3 15h8v6H3zM13 11h8v10h-8z",
+    restore: "M3 12a9 9 0 1 0 2.6-6.4M3 4v5h5", sidebar: "M3 4h18v16H3zM9 4v16",
     ashare: "M18 3a3 3 0 1 0 .01 0zM6 9a3 3 0 1 0 .01 0zM18 15a3 3 0 1 0 .01 0zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4", dots: "M12 5h.01M12 12h.01M12 19h.01",
     sel: "M4 4h16v16H4zM8 12l3 3 5-6",
     full: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", winfull: "M3 4h18v16H3zM7 10V8h2M17 10V8h-2M7 14v2h2M17 14v2h-2", x: "M6 6l12 12M18 6 6 18", check: "M5 12l5 5L20 7", blank: "M0 0", list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
@@ -57,7 +59,7 @@
   const FLU = { plus: "E710", copy: "E8C8", move: "E8DE", trash: "E74D", ren: "E8AC", link: "E71B", down: "E896", up: "E898", upl: "E898", search: "E721",
     chevd: "E70D", chevr: "E76C", x: "E711", check: "E73E", undo: "E7A7", info: "E946", list: "E8FD", menu: "E700", star: "E734", external: "E8A7",
     play: "E768", pause: "E769", next: "E893", prev: "E892", shuffle: "E8B1", repeat: "E72C", full: "E740", sun: "E706", moon: "E708", edit: "E70F",
-    filep: "E8A5", term: "E756", clock: "E823", folder: "E8B7", archive: "F012", unzip: "F012", gear: "E713", winfull: "E8A7", cut: "E8C6", paste: "E77F", share: "E72D" };
+    filep: "E8A5", term: "E756", clock: "E823", folder: "E8B7", archive: "F012", unzip: "F012", gear: "E713", winfull: "E8A7", cut: "E8C6", paste: "E77F", share: "E72D", home: "E80F", restore: "E777" };
   const svgPlain = svg;
   svg = (k, s = 14, extra = "") => WINNATIVE() && FLU[k] ? `<i class="fm-wi" style="font-size:${s}px;width:${s}px;height:${s}px" aria-hidden="true">&#x${FLU[k]};</i>` : svgPlain(k, s, extra);
   // Windows-Symbol; klappt das nicht, das eigene Symbol nehmen (nie ein kaputtes Bild)
@@ -281,13 +283,15 @@
   }
   // „Dieser PC“: Übersicht über alle Orte (wie im Explorer) – in der Windows-App „Dieser PC“, im Browser „Übersicht“
   const PC = "pc:";
+  const TRASH = "trash:";   // Papierkorb der Server-Pools als eigene Ansicht
   const pcName = () => (window.rpHost && !window.rpAndroid ? "Dieser PC" : "Übersicht");
-  const rootOf = (id) => id === PC ? { id, name: pcName(), kind: "pc", writable: false } : fm.roots.find((r) => r.id === id) || { id, name: id, kind: "pool", writable: false };
+  const rootOf = (id) => id === PC ? { id, name: pcName(), kind: "pc", writable: false } : id === TRASH ? { id, name: "Papierkorb", kind: "trash", writable: false } : fm.roots.find((r) => r.id === id) || { id, name: id, kind: "pool", writable: false };
 
   // ------------------------------------------------------------ Laden
   async function load(i = fm.active, keepSel) {
     const t = tab(i); if (!t || !t.root) return;
     if (t.root === PC) { t.items = []; t.writable = false; t.mirror = null; t.error = null; t.loading = false; t.sel.clear(); return; }
+    if (t.root === TRASH) { t.items = []; t.writable = false; t.mirror = null; t.error = null; t.loading = false; await loadTrash(true); return; }
     t.loading = true; t.error = null;
     try {
       if (t.view === "photos" || t.view === "media") {
@@ -734,21 +738,33 @@
       const open = fm.treeOpen.has(k);
       const kids = open ? treeKids(rootId, path) && fm.treeCache[k] : null;
       const hasKids = !Array.isArray(fm.treeCache[k]) || fm.treeCache[k].length > 0;
-      out.push(`<a class="fm-tn ${k === cur ? "on" : ""}" style="padding-left:${6 + depth * 14}px" data-a="tree-go" data-root="${esc(rootId)}" data-path="${esc(path)}" data-drop="tree" draggable="${path ? "true" : "false"}">
+      const r = !path && depth === 0 ? fm.roots.find((x) => x.id === rootId) : null;
+      const fill = r && r.total ? Math.max(1, Math.round((1 - r.free / r.total) * 100)) : 0;
+      out.push(`<a class="fm-tn ${k === cur ? "on" : ""} ${fill ? "fm-tnbar" : ""}" style="padding-left:${6 + depth * 14}px" data-a="tree-go" data-root="${esc(rootId)}" data-path="${esc(path)}" data-drop="tree" draggable="${path ? "true" : "false"}">
         <span class="fm-chev" data-a="tree-tog" data-k="${esc(k)}">${hasKids ? (open ? "▾" : "▸") : ""}</span>
-        ${kind === "folder" && path ? folderIco(rootId, path, 22, label) : !path && winRoot(rootId) ? shellRootIco(rootId, 20, kind) : ico(kind, 22)}<span class="fm-tl notr">${esc(label)}</span>${meta ? `<span class="fm-tm">${esc(meta)}</span>` : ""}</a>`);
+        ${kind === "folder" && path ? folderIco(rootId, path, 22, label) : !path && winRoot(rootId) ? shellRootIco(rootId, 20, kind) : ico(kind, 22)}<span class="fm-tl notr">${esc(label)}</span>${meta ? `<span class="fm-tm">${esc(meta)}</span>` : ""}${fill ? `<i class="fm-tbar ${fill >= 90 ? "low" : ""}" style="--f:${fill}%"></i>` : ""}</a>`);
       if (open && Array.isArray(kids)) for (const d of kids) node(rootId, d.path, d.name, "folder", depth + 1);
       if (open && kids === "loading") out.push(`<div class="fm-tn muted" style="padding-left:${26 + depth * 14}px">…</div>`);
     };
-    out.push(`<div class="fm-favs" data-drop="fav"><div class="fm-sec">${svg("star", 11)} Favoriten</div>`);
-    for (const f of fm.favs) out.push(`<a class="fm-tn ${f.root + "|" + f.path === cur ? "on" : ""}" style="padding-left:6px" data-a="tree-go" data-root="${esc(f.root)}" data-path="${esc(f.path)}" data-drop="tree" data-fav="${esc(f.root + "|" + f.path)}" draggable="true">
+    const tiles = !PHONE();   // wie Arke: Favoriten als kleine Kacheln
+    out.push(`<a class="fm-tn fm-start ${cur === PC + "|" ? "on" : ""}" data-a="tree-go" data-root="${PC}" data-path="" title="Übersicht über alle Orte">${svg("home", 15)}<span class="fm-tl">Start</span></a>`);
+    out.push(`<div class="fm-favs ${tiles ? "tiles" : ""}" data-drop="fav"><div class="fm-sec">${svg("star", 11)} Favoriten</div>`);
+    if (tiles && fm.favs.length) out.push(`<div class="fm-ftiles">${fm.favs.map((f) => `<a class="fm-ft ${f.root + "|" + f.path === cur ? "on" : ""}" data-a="tree-go" data-root="${esc(f.root)}" data-path="${esc(f.path)}" data-drop="tree" data-fav="${esc(f.root + "|" + f.path)}" draggable="true" title="${esc(f.name)}">
+        ${f.path ? folderIco(f.root, f.path, 22, f.name) : winRoot(f.root) ? shellRootIco(f.root, 20, rootIco(rootOf(f.root))) : ico(rootIco(rootOf(f.root)), 22)}<span class="notr">${esc(f.name)}</span><span class="fm-x" data-a="unfav" data-k="${esc(f.root + "|" + f.path)}" title="Von Favoriten lösen">✕</span></a>`).join("")}</div>`);
+    if (!tiles) for (const f of fm.favs) out.push(`<a class="fm-tn ${f.root + "|" + f.path === cur ? "on" : ""}" style="padding-left:6px" data-a="tree-go" data-root="${esc(f.root)}" data-path="${esc(f.path)}" data-drop="tree" data-fav="${esc(f.root + "|" + f.path)}" draggable="true">
         <span class="fm-chev"></span>${f.path ? folderIco(f.root, f.path, 22, f.name) : winRoot(f.root) ? shellRootIco(f.root, 20, rootIco(rootOf(f.root))) : ico(rootIco(rootOf(f.root)), 22)}<span class="fm-tl notr">${esc(f.name)}</span><span class="fm-x" data-a="unfav" data-k="${esc(f.root + "|" + f.path)}" title="Von Favoriten lösen">✕</span></a>`);
     if (!fm.favs.length) out.push(`<div class="fm-favhint">Ordner hierher ziehen oder per Rechtsklick „An Favoriten anheften“</div>`);
     out.push(`</div>`);
+    if (!fm.limited && fm.roots.some((r) => r.kind === "pool")) {
+      if (!fm._trT || Date.now() - fm._trT > 60000) { fm._trT = Date.now(); loadTrash(false); }
+      const T = fm.trash;
+      out.push(`<a class="fm-tn fm-binside ${cur === TRASH + "|" ? "on" : ""}" style="padding-left:6px" data-a="tree-go" data-root="${TRASH}" data-path="" data-drop="trash" title="Papierkorb der Server-Pools – Gelöschtes zurückholen">
+        <span class="fm-chev"></span>${svg("trash", 16)}<span class="fm-tl">Papierkorb</span>${T && T.total ? `<span class="fm-tm">${fmtBytes(T.total)}</span>` : ""}</a>`);
+    }
     const secs = [[window.rpAndroid ? "Dieses Gerät" : "Dieser PC", (r) => r.local && !r.cloud], ["Cloud", (r) => (r.local && r.cloud) || (!r.local && r.kind === "cloud")], ["Meine Freigaben", (r) => !r.local && r.kind === "share"], ["Home Assistant", (r) => !r.local && r.kind === "ha"], ["Pools", (r) => !r.local && r.kind === "pool"], ["Weitere Platten", (r) => !r.local && (r.kind === "disk" || r.kind === "usb")], ["Netzwerk", (r) => !r.local && r.kind === "net"]];
     for (const [title, f] of secs) {
       const rs = fm.roots.filter(f); if (!rs.length) continue;
-      out.push(title === "Dieser PC" || (!window.rpHost && !out.some((x) => x.includes("fm-sec-pc"))) ? `<a class="fm-sec fm-sec-pc ${cur === PC + "|" ? "on" : ""}" data-a="tree-go" data-root="${PC}" data-path="" title="${esc(pcName())} – alle Orte im Überblick">${title}</a>` : `<div class="fm-sec">${title}</div>`);
+      out.push(title === "Dieser PC" || (!window.rpHost && !out.some((x) => x.includes("fm-sec-pc"))) ? `<a class="fm-sec fm-sec-pc" data-a="tree-go" data-root="${PC}" data-path="" title="${esc(pcName())} – alle Orte im Überblick">${title}</a>` : `<div class="fm-sec">${title}</div>`);
       for (const r of rs) node(r.id, "", r.name, rootIco(r), 0, r.local && r.cloud ? "dieser PC" : r.total ? fmtBytes(r.free) + " frei" : r.mounted ? (r.kind === "cloud" ? "Server" : "") : "aus");
     }
     if (!fm.roots.length) out.push(fm.limited
@@ -778,6 +794,44 @@
     const fr = n > 1 && w.length === n ? w : Array(n).fill(1);
     el.style.gridTemplateColumns = n > 1 ? fr.map((f, i) => (i ? "0px " : "") + `minmax(180px, ${f}fr)`).join(" ") : "";
   }
+  // ------------------------------------------------------------ Papierkorb
+  async function loadTrash(render) {
+    try { fm.trash = await api("fm/trash"); } catch (e) { fm.trash = { items: [], count: 0, total: 0, error: e.message }; }
+    fm._trT = Date.now();
+    if (fm.trashSel) { const ids = new Set(fm.trash.items.map((x) => x.id)); fm.trashSel = new Set([...fm.trashSel].filter((x) => ids.has(x))); }
+    renderSide();
+    if (render !== false) for (let i = 0; i < (mobile() ? 1 : fm.split); i++) if (tab(i) && tab(i).root === TRASH) renderPane(i);
+  }
+  function trashView() {
+    const T = fm.trash; if (!T) return `<div class="fm-empty">Lädt …</div>`;
+    const sel = fm.trashSel || (fm.trashSel = new Set());
+    const w = !fm.readOnly;
+    const when = (t) => { const d = new Date(t * 1000), n = new Date(); const y = new Date(n); y.setDate(n.getDate() - 1);
+      const hm = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+      return d.toDateString() === n.toDateString() ? "Heute " + hm : d.toDateString() === y.toDateString() ? "Gestern " + hm : fmtDate(t); };
+    const kOf = (x) => x.dir ? "folder" : kindOf(x.name);
+    return `<div class="fm-bin">
+      <div class="fm-binbar"><b>${fmtNum(T.count)} Elemente · ${fmtBytes(T.total)}</b><span style="flex:1"></span>
+        <button class="fm-cmdb" data-a="tr-restore" ${sel.size && w ? "" : "disabled"}>${svg("restore", 15)}<span>Wiederherstellen</span></button>
+        <button class="fm-cmdb" data-a="tr-purge" ${sel.size && w ? "" : "disabled"}>${svg("x", 15)}<span>Endgültig löschen</span></button><span class="fm-vsep"></span>
+        <button class="fm-cmdb" data-a="tr-restore-all" ${T.count && w ? "" : "disabled"}>${svg("restore", 15)}<span>Alle wiederherstellen</span></button>
+        <button class="fm-cmdb" data-a="tr-empty" ${T.count && w ? "" : "disabled"}>${svg("trash", 15)}<span>Papierkorb leeren</span></button></div>
+      ${T.error ? `<div class="fm-empty">⚠️ ${esc(T.error)}</div>` : !T.items.length ? `<div class="fm-empty">Der Papierkorb ist leer.</div>` : `<table class="fm-bint"><thead><tr><th>Name</th><th>Ursprünglicher Ort</th><th>Gelöscht</th><th class="r">Größe</th></tr></thead><tbody>
+      ${T.items.map((x) => `<tr class="${sel.has(x.id) ? "sel" : ""}" data-a="tr-row" data-id="${esc(x.id)}"><td><span class="fm-binn">${ico(kOf(x), 18)}<span class="notr">${esc(x.name)}</span></span></td>
+        <td class="muted notr">${esc(x.orig.split("/").join(" › "))}</td><td class="muted">${when(x.t)}</td><td class="r muted">${fmtBytes(x.size)}</td></tr>`).join("")}</tbody></table>`}</div>`;
+  }
+  async function trashAct(a, ids) {
+    const T = fm.trash || { items: [] };
+    if (a === "purge" || a === "empty") {
+      const n = a === "empty" ? T.count : ids.length;
+      if (!confirm((a === "empty" ? "Papierkorb leeren?" : `${fmtNum(n)} Element(e) endgültig löschen?`) + "\n\nDas lässt sich nicht rückgängig machen.")) return;
+    }
+    try {
+      const r = a === "restore" ? await api("fm/trash/restore", { ids }) : await api("fm/trash/purge", a === "empty" ? { all: true } : { ids });
+      toast(a === "restore" ? `${fmtNum(r.restored)} Element(e) wiederhergestellt` : "Endgültig gelöscht");
+    } catch (e) { toast("Fehler: " + e.message); }
+    fm.trashSel = new Set(); await loadTrash(true); settle();
+  }
   function pcView() {
     const bar = (r) => r.total ? `<div class="fm-pcbar ${r.free / r.total < 0.1 ? "low" : ""}"><i style="width:${Math.max(1, Math.round((1 - r.free / r.total) * 100))}%"></i></div><small>${fmtBytes(r.free)} frei von ${fmtBytes(r.total)}</small>` : `<small>${r.local && r.cloud ? "auf diesem PC" : r.mounted === false ? "nicht verbunden" : r.kind === "cloud" ? "auf dem Server" : ""}</small>`;
     const S = [
@@ -793,10 +847,16 @@
         <span class="fm-pci">${winRoot(r.id) ? shellRootIco(r.id, 48, rootIco(r)) : folders ? ico("folder", 48) : winRoot(r.id) ? shellRootIco(r.id, 48, rootIco(r)) : !r.local && r.kind === "cloud" && window.rpLoc ? rpLoc.G(({ onedrive: "onedrive", drive: "drive" })[r.provider] || "onedrive", "full", 40) : ico(rootIco(r), 48)}</span>
         <span class="fm-pcn"><b class="notr">${esc(r.name)}</b>${folders ? "" : bar(r)}</span></button>`).join("")}</div>`);
     }
-    return `<div class="fm-pc">${out.join("") || `<div class="fm-empty">Keine Orte gefunden.</div>`}</div>`;
+    // Startseite wie bei Arke: oben die Favoriten als Kacheln, unten zuletzt geöffnete Dateien
+    const favs = fm.favs.length ? `<div class="fm-pcsec">⌄ Favoriten</div><div class="fm-stiles">${fm.favs.map((f) => `<button class="fm-stile" data-a="tree-go" data-root="${esc(f.root)}" data-path="${esc(f.path)}" data-drop="tree" title="${esc(f.name)}">
+        ${f.path ? folderIco(f.root, f.path, 32, f.name) : winRoot(f.root) ? shellRootIco(f.root, 32, rootIco(rootOf(f.root))) : ico(rootIco(rootOf(f.root)), 32)}<span class="notr">${esc(f.name)}</span></button>`).join("")}</div>` : "";
+    const rec = LS.get("recent", []).filter((r) => fm.roots.some((x) => x.id === r.root));
+    const recent = `<div class="fm-pcsec">⌄ Zuletzt verwendet</div>${rec.length ? `<div class="fm-recent">${rec.slice(0, 8).map((r, k) => `<button class="fm-rec" data-a="recent" data-k="${k}">${ico(r.kind || "file", 20)}<span class="notr fm-recn">${esc(r.name)}</span><span class="muted notr fm-recp">${esc([rootOf(r.root).name].concat(parent(r.path) ? parent(r.path).split("/") : []).join(" › "))}</span><span class="muted fm-rect">${fmtAgo(r.t)}</span></button>`).join("")}</div>` : `<div class="muted" style="padding:2px 6px 10px">Noch keine Dateien geöffnet.</div>`}`;
+    return `<div class="fm-pc">${favs}${out.join("") || `<div class="fm-empty">Keine Orte gefunden.</div>`}${recent}</div>`;
   }
   function crumbs(t) {
     if (t.root === PC) return `<a data-a="crumb" data-path="">${esc(pcName())}</a>`;
+    if (t.root === TRASH) return `<a data-a="tree-go" data-root="${PC}" data-path="">${esc(pcName())}</a><span class="fm-sep">›</span><a data-a="crumb" data-path="">Papierkorb</a>`;
     const r = rootOf(t.root);
     const parts = t.path ? t.path.split("/") : [];
     let acc = "";
@@ -850,6 +910,7 @@
   }
   function status(t) {
     if (t.loading) return "Lädt …";
+    if (t.root === TRASH) { const T = fm.trash || { count: 0, total: 0 }; const n = (fm.trashSel || new Set()).size; return `${fmtNum(T.count)} Elemente · ${fmtBytes(T.total)}${n ? ` · ${fmtNum(n)} ausgewählt` : ""}`; }
     const all = filesOf(t), s = selItems(t);
     const size = s.reduce((a, x) => a + (x.size || 0), 0);
     return `${fmtNum(all.length)} Elemente${t.search ? ` gefunden${t.search.content ? ` (davon ${fmtNum(t.search.content)} im Inhalt)` : ""}${t.search.source === "index" ? " (Index)" : ""}${t.search.partial ? " – Suche abgebrochen, zu viele Ordner" : ""}` : ""}` +
@@ -858,6 +919,7 @@
   function body(t, i) {
     if (t.error) return `<div class="fm-empty">⚠️ ${esc(t.error)}</div>`;
     if (t.root === PC) return pcView();
+    if (t.root === TRASH) return trashView(t);
     if (!t.root) return `<div class="fm-empty">${fm.limited ? "Für dich ist noch kein Ordner freigegeben." : "Noch kein Pool und keine Platte eingebunden."}</div>`;
     if (t.view === "photos") return photosView(t);
     if (t.view === "media") return mediaView(t);
@@ -991,7 +1053,7 @@
 
   // ------------------------------------------------------------ Infobereich
   async function loadInfo() {
-    const t = tab(); if (!t || !t.root || t.root === PC) { fm.infoData = null; const el = $(".fm-info", root()); if (el) el.innerHTML = ""; return; }
+    const t = tab(); if (!t || !t.root || t.root === PC || t.root === TRASH) { fm.infoData = null; const el = $(".fm-info", root()); if (el) el.innerHTML = ""; return; }
     const s = selItems(t);
     const on = s.length === 1 && s[0].online && s[0].croot ? s[0] : null;   // nur online: Angaben aus der Cloud
     const iroot = on ? on.croot : t.root;
@@ -1208,7 +1270,19 @@
     return settle();
   }
   window.fmReloadMirror = () => settle();
+  // zuletzt geöffnete Dateien (Startseite)
+  function addRecent(rootId, path, name, kind) {
+    if (!rootId || rootId === PC || rootId === TRASH) return;
+    const l = LS.get("recent", []).filter((r) => !(r.root === rootId && r.path === path));
+    l.unshift({ root: rootId, path, name, kind, t: Math.floor(Date.now() / 1000) }); LS.set("recent", l.slice(0, 12));
+  }
+  async function openRecent(r, i = fm.active) {
+    await go(r.root, parent(r.path), i);
+    const t = tab(i); const x = (t.items || []).find((y) => y.rel === r.path);
+    if (x) { t.sel = new Set([x.rel]); updateSel(i); openItem(t, x, i); } else toast("Die Datei gibt es dort nicht mehr");
+  }
   function openItem(t, x, i) {
+    if (!x.dir) addRecent(x.online ? null : t.root, x.rel, x.name, x.kind);
     if (x.online && x.croot) {   // nur online: direkt aus der Cloud öffnen (wird dabei geladen)
       if (x.dir) return go(x.croot, x.cpath, i);
       return openItem(Object.assign({}, t, { root: x.croot, sel: new Set() }), Object.assign({}, x, { online: false, rel: x.cpath }), i);
@@ -1416,7 +1490,7 @@
       if (!r) return;
       try {
         const x = await api("fm/delete", { root: t.root, paths: items.map((y) => y.rel), permanent: r.form.perm });
-        toast(x.permanent ? "Endgültig gelöscht" : "In den Papierkorb verschoben");
+        toast(x.permanent ? "Endgültig gelöscht" : "In den Papierkorb verschoben"); fm._trT = 0;
         forget(t.root, items.map((y) => y.rel));
         if (x.undo) fmUndo(x.undo, items.length === 1 ? `„${items[0].name}“ gelöscht` : `${items.length} Elemente gelöscht`);
       } catch (e) { toast("Fehler: " + e.message); }
@@ -2992,6 +3066,16 @@
         case "info": fm.info = !fm.info; LS.set("info", fm.info); renderAll(); loadInfo(); break;
         case "theme": fm.theme = R.dataset.theme === "dark" ? "light" : "dark"; if (window.rpSetTheme) window.rpSetTheme(fm.theme); else { LS.set("theme", fm.theme); applyLook(); } renderTop(); break;
         case "tree-tog": { e.stopPropagation(); e.preventDefault(); const k = el.dataset.k; fm.treeOpen.has(k) ? fm.treeOpen.delete(k) : fm.treeOpen.add(k); renderSide(); break; }
+        case "recent": { const rec = LS.get("recent", []).filter((r) => fm.roots.some((x) => x.id === r.root)); const r = rec[+el.dataset.k]; if (r) openRecent(r, i); break; }
+        case "tr-row": { const id = el.dataset.id; const S = fm.trashSel || (fm.trashSel = new Set()); const ids = (fm.trash.items || []).map((x) => x.id);
+          if (e.shiftKey && fm._trLast) { const a2 = ids.indexOf(fm._trLast), b2 = ids.indexOf(id); for (let k = Math.min(a2, b2); k <= Math.max(a2, b2); k++) S.add(ids[k]); }
+          else if (e.ctrlKey || e.metaKey) { if (S.has(id)) S.delete(id); else S.add(id); }
+          else { const only = S.size === 1 && S.has(id); S.clear(); if (!only) S.add(id); }
+          fm._trLast = id; renderPane(i); break; }
+        case "tr-restore": trashAct("restore", [...(fm.trashSel || [])]); break;
+        case "tr-purge": trashAct("purge", [...(fm.trashSel || [])]); break;
+        case "tr-restore-all": if (confirm("Alles im Papierkorb wiederherstellen?")) trashAct("restore", (fm.trash.items || []).map((x) => x.id)); break;
+        case "tr-empty": trashAct("empty", []); break;
         case "tree-go": e.preventDefault(); if (e.target.closest("[data-a=unfav]")) break; go(el.dataset.root, el.dataset.path, fm.active, { leaveMedia: false }); break;
         case "pin": { const k = t.root + "|" + t.path; if (fm.favs.some((f) => f.root + "|" + f.path === k)) fm.favs = fm.favs.filter((f) => f.root + "|" + f.path !== k);
           else fm.favs.push({ root: t.root, path: t.path, name: t.path ? base(t.path) : rootOf(t.root).name }); LS.set("favs", fm.favs); renderSide(); renderPane(i); break; }

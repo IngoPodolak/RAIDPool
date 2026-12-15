@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.56.72 – Dateimanager: Seitenleiste, Startseite und Papierkorb (Teil 1 der neuen Optik)
+- Seitenleiste: oben „Start“, Favoriten als kleine Kacheln, Eintrag „Papierkorb“ mit Größe, Füllstandsbalken unter
+  Pools und Laufwerken.
+- Startseite (Klick auf „Start“): Favoriten als Kacheln, Laufwerke und Pools mit Füllstand, zuletzt geöffnete Dateien.
+- Neue Papierkorb-Ansicht für die Server-Pools: Name, ursprünglicher Ort, Löschzeitpunkt, Größe; einzelne oder alle
+  Elemente wiederherstellen, endgültig löschen, Papierkorb leeren. Neu Gelöschtes merkt sich den Ursprungsort genau
+  (Windows-App 0.11.70).
+
 ## 0.56.71 – Offline verfügbar: Rückfall, wenn der Explorer-Ordner streikt
 - Windows-App: Lässt sich eine Datei im Explorer-Ordner nicht anheften (z. B. Windows-Fehler 363), landet sie stattdessen
   als normale Kopie im Ordner „RAIDPool offline“ und ist trotzdem offline verfügbar; sie wird beim Abgleich aktuell gehalten
