@@ -40,7 +40,7 @@
     shuffle: "M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5", repeat: "M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3",
     pip: "M3 5h18v14H3zM12 12h7v5h-7z", undo: "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11", external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6", stripb: "M3 4h18v11H3zM3 18h4M10 18h4M17 18h4", stripr: "M3 4h11v16H3zM17 4h4M17 10h4M17 16h4",
     chevd: "M6 9l6 6 6-6", chevr: "M9 6l6 6-6 6",
-    home: "M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z", cols: "M3 4h18v16H3zM9 4v16M15 4v16", gallery: "M3 3h8v10H3zM13 3h8v6h-8zM3 15h8v6H3zM13 11h8v10h-8z",
+    home: "M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z", eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", cols: "M3 4h18v16H3zM9 4v16M15 4v16", gallery: "M3 3h8v10H3zM13 3h8v6h-8zM3 15h8v6H3zM13 11h8v10h-8z",
     restore: "M3 12a9 9 0 1 0 2.6-6.4M3 4v5h5", sidebar: "M3 4h18v16H3zM9 4v16",
     ashare: "M18 3a3 3 0 1 0 .01 0zM6 9a3 3 0 1 0 .01 0zM18 15a3 3 0 1 0 .01 0zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4", dots: "M12 5h.01M12 12h.01M12 19h.01",
     sel: "M4 4h16v16H4zM8 12l3 3 5-6",
@@ -413,6 +413,10 @@
       else if (t._ftView) { t.view = LS.get("view", "details"); t._ftView = false; }
     }
     fm.active = i; fm._navAt = Date.now();
+    if (root && root !== PC && root !== TRASH && moved) {   // zuletzt besuchte Ordner für den Schnellsprung (Strg+P)
+      const l = LS.get("recentDirs", []).filter((r) => !(r.root === root && r.path === path));
+      l.unshift({ root, path }); LS.set("recentDirs", l.slice(0, 20));
+    }
     await load(i);
     if (mobile()) { fm.sideOpen = false; applyLook(); }
     saveLast(); renderAll(); loadInfo();
@@ -618,8 +622,10 @@
   // Ein Bereich: Tabs über die volle Breite, darunter Adresse/Suche und Befehlsleiste (wie der Windows-Explorer).
   // Mehrere Bereiche: gemeinsame Befehlsleiste oben, Tabs und Adresse je Bereich.
   const wide = () => fm.split === 1 || mobile();
+  const tabsSide = () => !PHONE() && !!LS.get("tabsSide", false);   // Registerkarten links in der Seitenleiste statt oben
   function tabsHtml(i) {
     const p = pane(i);
+    if (tabsSide()) return wide() ? `<div class="fm-tabs fm-tabs-none"><span style="flex:1"></span>${rpBtn()}${trashTop() ? trashHtml() : ""}</div>` : "";
     return `<div class="fm-tabs">${p.tabs.map((x, k) => { const r = rootOf(x.root);
       return `<div class="fm-tab ${k === p.cur ? "on" : ""}" data-a="tab" data-k="${k}" data-drop="tab" draggable="true">
         ${!x.path && r.kind === "cloud" && window.rpLoc ? rpLoc.G(({ onedrive: "onedrive", drive: "drive" })[r.provider] || "onedrive", "full", 16) : ico(x.path ? "folder" : rootIco(r), 20)}<span class="notr">${esc(x.path ? base(x.path) : r.name)}</span>
@@ -773,6 +779,17 @@
       ? `<div class="fm-empty">${fm.smbUser ? "Für dich ist noch kein Ordner freigegeben." : "Zu deinem Home-Assistant-Konto gibt es noch keinen Freigabe-Benutzer."}
           <div class="fm-xs" style="margin-top:6px;white-space:normal">${fm.smbUser ? "Ein Administrator kann dir im Reiter „Freigaben“ Zugriff geben." : "Ein Administrator kann ihn im Reiter „Freigaben“ anlegen (gleicher Name wie in Home Assistant, z. B. über „Aus Home Assistant übernehmen“)."}</div></div>`
       : `<div class="fm-empty">Noch kein Pool und keine Platte eingebunden.</div>`);
+    if (tabsSide()) {
+      const n = mobile() ? 1 : fm.split;
+      out.push(`<div class="fm-sec fm-tabsec">${svg("sidebar", 11)} Registerkarten<span style="flex:1"></span><button class="fm-secb" data-a="tab-new" title="Neuer Tab">${svg("plus", 13)}</button><button class="fm-secb" data-a="tabs-top" title="Registerkarten wieder oben zeigen">${svg("up", 13)}</button></div>`);
+      for (let j = 0; j < n; j++) {
+        const p = pane(j); if (!p) continue;
+        if (n > 1) out.push(`<div class="fm-tabgrp">Bereich ${j + 1}</div>`);
+        p.tabs.forEach((x, k) => { const r = rootOf(x.root); const on = k === p.cur;
+          out.push(`<a class="fm-tn fm-stab ${on && (j === fm.active || n === 1) ? "on" : ""} ${on ? "cur" : ""}" style="padding-left:6px" data-a="tab" data-k="${k}" data-pane-i="${j}">
+            <span class="fm-chev"></span>${ico(x.path ? "folder" : rootIco(r), 20)}<span class="fm-tl notr">${esc(x.path ? base(x.path) : r.name)}</span>${p.tabs.length > 1 ? `<span class="fm-x" data-a="tab-close" data-k="${k}" title="Tab schließen">✕</span>` : ""}</a>`); });
+      }
+    }
     out.push(`<div class="fm-sec">Ansicht</div>
       <label class="fm-chk"><input type="checkbox" data-a="hidden" ${LS.get("hidden", false) ? "checked" : ""}> Versteckte Dateien zeigen</label>
       <label class="fm-chk fm-vtm">Video-Vorschaubilder <select data-a="vthumb">${[[0, "aus"], [2, "bis 2 GB"], [5, "bis 5 GB"], [10, "bis 10 GB"], [20, "bis 20 GB"], [-1, "alle"]].map(([v, n]) => `<option value="${v}" ${LS.get("vthumbMax", 10) === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>`);
@@ -795,6 +812,77 @@
     const w = (LS.get("paneW" + n, null) || []).slice(0, n);
     const fr = n > 1 && w.length === n ? w : Array(n).fill(1);
     el.style.gridTemplateColumns = n > 1 ? fr.map((f, i) => (i ? "0px " : "") + `minmax(180px, ${f}fr)`).join(" ") : "";
+  }
+  // ------------------------------------------------------------ Schnellsprung (Strg+P) wie bei Arke
+  function quickJump() {
+    const R = root(); let el = $(".fm-qj", R);
+    if (!el) { el = document.createElement("div"); el.className = "fm-qj"; R.appendChild(el); }
+    el.innerHTML = `<div class="fm-qjbox"><label class="fm-qjin">${svg("search", 15)}<input type="text" placeholder="Ordner oder Pfad eingeben, oder > für Befehle" spellcheck="false"></label>
+      <div class="fm-qjl"></div><div class="fm-qjk"><span><kbd>Enter</kbd> öffnen</span><span><kbd>Strg+Enter</kbd> neuer Tab</span>${!mobile() ? `<span><kbd>Umschalt+Enter</kbd> daneben öffnen</span>` : ""}<span><kbd>Esc</kbd> schließen</span></div></div>`;
+    el.hidden = false;
+    const inp = $("input", el), list = $(".fm-qjl", el);
+    let res = [], hi = 0, seq = 0;
+    const name = (r) => r.path ? base(r.path) : rootOf(r.root).name;
+    const where = (r) => [rootOf(r.root).name].concat(r.path && parent(r.path) ? parent(r.path).split("/") : []).join(" › ");
+    const CMDS = [["start", "home", "Start"], ["trash", "trash", "Papierkorb"], ["split2", "two", "Zwei Bereiche nebeneinander"], ["split3", "three", "Drei Bereiche nebeneinander"], ["split1", "one", "Ein Bereich"], ["newtab", "plus", "Neuer Tab"], ["hidden", "eye", "Ausgeblendete Elemente ein/aus"]];
+    const draw = () => {
+      list.innerHTML = res.length ? res.map((r, k) => `<button class="fm-qji ${k === hi ? "on" : ""}" data-k="${k}">${r.cmd ? svg(r.ic, 16) : r.dir === false ? fico({ name: r.name, kind: r.kind || "file" }, 18) : ico(r.path ? "folder" : rootIco(rootOf(r.root)), 18)}
+        <b class="notr">${esc(r.cmd ? "> " + r.label : r.name || name(r))}</b><span class="muted notr">${r.cmd ? "" : esc(r.where || where(r))}</span><span class="fm-qjt">${esc(r.tag || "")}</span></button>`).join("") : `<div class="muted" style="padding:10px 14px">Nichts gefunden</div>`;
+    };
+    const update = async () => {
+      const v = inp.value.trim(); const my = ++seq; hi = 0;
+      if (v.startsWith(">")) { const w = v.slice(1).trim().toLowerCase(); res = CMDS.filter(([, , l]) => l.toLowerCase().includes(w)).map(([k, ic, l]) => ({ cmd: k, ic, label: l, tag: "Befehl" })); return draw(); }
+      const w = v.toLowerCase();
+      const seen = new Set(); const add = (r, tag) => { const k = r.root + "|" + r.path; if (seen.has(k) || !fm.roots.some((x) => x.id === r.root)) return; seen.add(k); res.push(Object.assign({ tag }, r)); };
+      res = [];
+      const m = (r) => !w || name(r).toLowerCase().includes(w) || (r.path || "").toLowerCase().includes(w);
+      fm.favs.filter(m).forEach((r) => add({ root: r.root, path: r.path }, "Favorit"));
+      LS.get("recentDirs", []).filter(m).forEach((r) => add(r, "Zuletzt verwendet"));
+      fm.roots.filter((r) => !w || r.name.toLowerCase().includes(w)).forEach((r) => add({ root: r.id, path: "" }, "Ort"));
+      res = res.slice(0, 12); draw();
+      // ab 2 Zeichen: Ordner und Dateien im aktuellen Ort suchen (Index des Servers)
+      const t = tab(); if (w.length < 2 || !t || !t.root || t.root === PC || t.root === TRASH) return;
+      try {
+        const r = await api("fm/search?" + q({ root: t.root, path: "", q: v, limit: 30 }));
+        if (my !== seq) return;
+        for (const x of (r.results || []).slice(0, 15)) { const pth = x.rel || x.path; if (!pth) continue; const k = t.root + "|" + pth; if (seen.has(k)) continue; seen.add(k);
+          res.push({ root: t.root, path: pth, name: x.name || base(pth), dir: !!x.dir, kind: x.kind, tag: x.dir ? "Ordner" : "Datei" }); }
+        draw();
+      } catch (e) { /* egal */ }
+    };
+    const pick = async (r, how) => {
+      el.hidden = true; if (!r) return;
+      const i = fm.active;
+      if (r.cmd) {
+        if (r.cmd === "start") go(PC, "", i); else if (r.cmd === "trash") go(TRASH, "", i);
+        else if (r.cmd.startsWith("split")) { fm.split = +r.cmd.slice(5); LS.set("split", fm.split); renderAll(); }
+        else if (r.cmd === "newtab") { const t = tab(i); const p = pane(i); p.tabs.push(newTab(t.root, t.path)); p.cur = p.tabs.length - 1; await load(i); saveLast(); renderAll(); }
+        else if (r.cmd === "hidden") { LS.set("hidden", !LS.get("hidden", false)); reloadAll(); }
+        return;
+      }
+      const dirPath = r.dir === false ? parent(r.path) : r.path;
+      let j = i;
+      if (how === "side" && !mobile()) { if (fm.split < 2) { fm.split = 2; LS.set("split", 2); renderAll(); } j = i === 0 ? 1 : 0; }
+      if (how === "tab") { const p = pane(j); p.tabs.push(newTab(r.root, dirPath)); p.cur = p.tabs.length - 1; fm.active = j; await load(j); saveLast(); renderAll(); }
+      else await go(r.root, dirPath, j);
+      if (r.dir === false) { const t = tab(j); const x = (t.items || []).find((y) => y.rel === r.path); if (x) { t.sel = new Set([x.rel]); t.anchor = x.rel; updateSel(j); } }
+    };
+    inp.addEventListener("input", () => { clearTimeout(inp._t); inp._t = setTimeout(update, 120); });
+    inp.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "ArrowDown") { e.preventDefault(); hi = Math.min(res.length - 1, hi + 1); draw(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); hi = Math.max(0, hi - 1); draw(); }
+      else if (e.key === "Escape") { e.preventDefault(); pick(null); }
+      else if (e.key === "Enter") {
+        e.preventDefault();
+        const v = inp.value.trim();
+        if (!res.length && /[\\/]/.test(v)) { const parts = v.replace(/\\/g, "/").split("/").filter(Boolean); const r0 = fm.roots.find((x) => x.name.toLowerCase() === (parts[0] || "").toLowerCase()); if (r0) return pick({ root: r0.id, path: parts.slice(1).join("/") }); }
+        pick(res[hi], e.ctrlKey || e.metaKey ? "tab" : e.shiftKey ? "side" : "");
+      }
+    });
+    list.addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) pick(res[+b.dataset.k], e.ctrlKey || e.metaKey ? "tab" : e.shiftKey ? "side" : ""); });
+    el.onclick = (e) => { if (e.target === el) pick(null); };
+    update(); setTimeout(() => inp.focus(), 0);
   }
   // ------------------------------------------------------------ Spaltenansicht (wie macOS/Arke)
   function colList(rootId, path) {
@@ -1875,6 +1963,7 @@
       ${sw("hid", LS.get("hidden", false), "Ausgeblendete Elemente", "Strg+H")}
       ${sw("ext", LS.get("showExt", true), "Dateiendungen anzeigen")}
       ${sw("loc", !LS.get("locOff", false), "Status (Server/Cloud)")}
+      ${sw("tabsSide", !!LS.get("tabsSide", false), "Registerkarten links")}
       ${t.view === "details" ? `<hr><button class="fm-vptog" data-vp="cols"><span>Spalten auswählen …</span></button>` : ""}</div>`;
     el.hidden = false; el.classList.add("vp");
     const z = fm.zoom / 100, R0 = root().getBoundingClientRect(), r = anchor.getBoundingClientRect();
@@ -1891,6 +1980,7 @@
     else if (k === "hid") { LS.set("hidden", !LS.get("hidden", false)); reloadAll(); }
     else if (k === "ext") { LS.set("showExt", !LS.get("showExt", true)); renderAll(); }
     else if (k === "loc") { LS.set("locOff", !LS.get("locOff", false)); renderAll(); }
+    else if (k === "tabsSide") { LS.set("tabsSide", !LS.get("tabsSide", false)); renderAll(); }
     else if (k === "cols") { const r = fm._vp.anchor.getBoundingClientRect(); closeMenu(); colMenu({ clientX: r.left, clientY: r.bottom + 4 }); return; }
     const a = $(`.fm-pane[data-pane="${i}"] [data-a=viewmenu], .fm-top [data-a=viewmenu]`, root()) || fm._vp.anchor;
     viewPop(a, i);
@@ -2942,7 +3032,7 @@
   // ------------------------------------------------------------ Ereignisse
   function bindEvents() {
     const R = root();
-    const paneOf = (el) => { const p = el.closest(".fm-pane"); return p ? Number(p.dataset.pane) : fm.active; };
+    const paneOf = (el) => { const s2 = el.closest("[data-pane-i]"); if (s2) return Number(s2.dataset.paneI); const p = el.closest(".fm-pane"); return p ? Number(p.dataset.pane) : fm.active; };
     const setActive = (i) => {
       if (fm.active === i) return;
       fm.active = i;
@@ -3176,6 +3266,7 @@
         case "pin": { const k = t.root + "|" + t.path; if (fm.favs.some((f) => f.root + "|" + f.path === k)) fm.favs = fm.favs.filter((f) => f.root + "|" + f.path !== k);
           else fm.favs.push({ root: t.root, path: t.path, name: t.path ? base(t.path) : rootOf(t.root).name }); LS.set("favs", fm.favs); renderSide(); renderPane(i); break; }
         case "unfav": e.preventDefault(); e.stopPropagation(); fm.favs = fm.favs.filter((f) => f.root + "|" + f.path !== el.dataset.k); LS.set("favs", fm.favs); renderSide(); break;
+        case "tabs-top": LS.set("tabsSide", false); renderAll(); break;
         case "tab": pane(i).cur = Number(el.dataset.k); await load(i, true); saveLast(); renderAll(); loadInfo(); break;
         case "tab-close": { e.stopPropagation(); const p = pane(i); p.tabs.splice(Number(el.dataset.k), 1); p.cur = Math.min(p.cur, p.tabs.length - 1); saveLast(); renderAll(); break; }
         case "tab-new": { const p = pane(i); p.tabs.push(newTab(t.root, t.path)); p.cur = p.tabs.length - 1; await load(i); saveLast(); renderAll(); break; }
@@ -3593,6 +3684,7 @@
       const i = fm.active, t = tab(i); if (!t) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const s = selItems(t);
+      if (ctrl && (e.key.toLowerCase() === "p" || (e.key.toLowerCase() === "l" && !e.shiftKey))) { e.preventDefault(); quickJump(); return; }
       if (ctrl && e.key.toLowerCase() === "a") { e.preventDefault(); selectAll(i); }
       else if (ctrl && (e.key.toLowerCase() === "c" || e.key.toLowerCase() === "x") && s.length) {
         e.preventDefault(); const cut = e.key.toLowerCase() === "x" && t.writable;

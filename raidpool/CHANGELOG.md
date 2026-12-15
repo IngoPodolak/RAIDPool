@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.56.74 – Dateimanager: Schnellsprung und Registerkarten links (Teil 3 der neuen Optik)
+- Schnellsprung mit Strg+P (oder Strg+L): Ordner, Pfad oder Datei eintippen – Favoriten, zuletzt besuchte Ordner, Orte und
+  Treffer aus dem aktuellen Ort; Enter öffnet, Strg+Enter in neuem Tab, Umschalt+Enter im Bereich daneben;
+  mit „>“ Befehle (Start, Papierkorb, Bereiche, neuer Tab, ausgeblendete Elemente).
+- Registerkarten wahlweise links in der Seitenleiste statt oben (Schalter im Ansichts-Menü, nach Bereichen getrennt)
+  (Windows-App 0.11.72).
+
 ## 0.56.73 – Dateimanager: Ansichts-Menü, Spaltenansicht, Adresszeile (Teil 2 der neuen Optik)
 - „Anzeigen“ öffnet ein Ansichts-Menü wie bei Arke: Layout als Kacheln (Details, Liste, Symbole, Spalten, Fotos, Medien),
   Dichte (Kompakt/Normal/Groß), Bildgröße per Regler, Schalter für Auswahlkästchen, ausgeblendete Elemente,

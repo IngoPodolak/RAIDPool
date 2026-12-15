@@ -1279,3 +1279,28 @@ html[data-look="windows"] .fm-sw.on::after { background: #111; }
 .fm-colbig { padding: 30px 0 10px; }
 html[data-look="windows"] .fm-colr:hover { background: var(--L-hover); }
 html[data-look="windows"] .fm-colr.on, html[data-look="windows"] .fm-colr.sel { background: var(--L-hover); }
+
+/* Schnellsprung (Strg+P) */
+.fm-qj { position: absolute; inset: 0; z-index: 60; background: rgba(0, 0, 0, .25); display: flex; justify-content: center; align-items: flex-start; padding-top: 70px; }
+.fm-qj[hidden] { display: none; }
+.fm-qjbox { width: min(560px, 92%); background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 50px rgba(0, 0, 0, .45); overflow: hidden; }
+.fm-qjin { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); color: var(--sub); }
+.fm-qjin input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; }
+.fm-qjl { max-height: 360px; overflow-y: auto; padding: 4px 6px; }
+.fm-qji { width: 100%; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; border-radius: 8px; cursor: pointer; }
+.fm-qji b { font-weight: 600; white-space: nowrap; }
+.fm-qji .muted { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+.fm-qjt { margin-left: auto; color: var(--sub); font-size: 11px; white-space: nowrap; }
+.fm-qji.on, .fm-qji:hover { background: var(--hover); }
+.fm-qjk { display: flex; flex-wrap: wrap; gap: 14px; padding: 8px 14px; border-top: 1px solid var(--line); color: var(--sub); font-size: 11px; }
+.fm-qjk kbd { font: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin-right: 3px; }
+html[data-look="windows"] .fm-qjbox { border-radius: 8px; background: var(--L-card, var(--card)); }
+html[data-look="windows"] .fm-qji.on, html[data-look="windows"] .fm-qji:hover { background: var(--L-hover); }
+
+/* Registerkarten in der Seitenleiste */
+.fm-tabsec { display: flex; align-items: center; gap: 6px; }
+.fm-secb { border: 0; background: transparent; color: var(--sub); width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.fm-secb:hover { background: var(--hover); color: var(--text); }
+.fm-tabgrp { font-size: 11px; color: var(--sub); padding: 4px 10px 0; }
+.fm-stab.cur:not(.on) .fm-tl { font-weight: 600; }
+.fm-tabs-none { min-height: 38px; }
