@@ -518,6 +518,7 @@ namespace RAIDPoolApp
                 case "write": return Json(200, await Task.Run(() => Write(b)));
                 case "compress": return Json(200, await Task.Run(() => Compress(b)));
                 case "extract": return Json(200, await Task.Run(() => Extract(b)));
+                case "peek": return Json(200, await Task.Run(() => Peek(b)));
                 default: return Json(400, new JsonObject { ["error"] = "Für Ordner auf diesem PC nicht verfügbar" });
             }
         }
@@ -905,6 +906,33 @@ namespace RAIDPoolApp
                 return n;
             }, () => { if (job.State == "fehler") Diag("übertragung fehler " + job.Error); Refresh(); });
             return new JsonObject { ["ok"] = true, ["skipped"] = true, ["queued"] = true };
+        }
+
+        /// <summary>Ordnerkacheln: die ersten Bilder/Videos darin (kleine Vorschaubilder auf dem Ordner).</summary>
+        JsonObject Peek(JsonNode b)
+        {
+            string root = b["root"]?.ToString();
+            var res = new JsonObject();
+            string[] img = { ".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".bmp" }, vid = { ".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi" };
+            foreach (var pn in (b["paths"] as JsonArray ?? new JsonArray()).Take(200))
+            {
+                string p = pn?.ToString() ?? ""; var got = new JsonArray();
+                try
+                {
+                    var full = Resolve(root, p).full; int k = 0;
+                    foreach (var f in Directory.EnumerateFiles(full))
+                    {
+                        if (++k > 300 || got.Count >= 3) break;
+                        string e = Path.GetExtension(f).ToLowerInvariant(); string n = Path.GetFileName(f);
+                        if (n.StartsWith(".")) continue;
+                        bool im = img.Contains(e), vi = vid.Contains(e);
+                        if (im || vi) got.Add(new JsonObject { ["rel"] = string.IsNullOrEmpty(p) ? n : p.TrimEnd('/') + "/" + n, ["kind"] = im ? "image" : "video" });
+                    }
+                }
+                catch { }
+                res[p] = got;
+            }
+            return new JsonObject { ["peek"] = res };
         }
 
         /// <summary>Eine Datei des laufenden Auftrags ist fertig.</summary>

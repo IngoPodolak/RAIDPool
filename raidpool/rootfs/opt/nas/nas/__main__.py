@@ -30,7 +30,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.76"
+VERSION = "0.56.77"
 
 log = logging.getLogger("nas")
 
@@ -451,6 +451,8 @@ class App:
             return fm.rename(b.get("root"), b.get("path", ""), b.get("name", ""))
         if p == "delete":
             return fm.delete(b.get("root"), b.get("paths") or [], bool(b.get("permanent")))
+        if p == "peek":
+            return fm.peek(b.get("root"), b.get("paths") or [])
         if p == "trash/restore":
             return fm.trash_restore(b.get("ids") or [])
         if p == "trash/purge":

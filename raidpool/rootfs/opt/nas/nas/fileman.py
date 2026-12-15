@@ -1016,6 +1016,27 @@ class FileManager:
             res["undo"] = self._undo_add(f"{done} Element(e) gelöscht", ops)
         return res
 
+    # ------------------------------------------------------------ Ordner-Vorschau (Symbole wie bei Arke)
+    def peek(self, root, paths, n=3):
+        """Für Ordnerkacheln: die ersten Bilder/Videos darin (für kleine Vorschaubilder auf dem Ordner)."""
+        out = {}
+        for p in (paths or [])[:200]:
+            try:
+                _base, full, _rel = self.resolve(root, p)
+                got = []
+                with os.scandir(full) as it:
+                    for k, e in enumerate(it):
+                        if k > 300 or len(got) >= n:
+                            break
+                        if e.name.startswith(".") or not e.is_file(follow_symlinks=False):
+                            continue
+                        if kind_of(e.name) in ("image", "video"):
+                            got.append({"rel": (p.rstrip("/") + "/" + e.name) if p else e.name, "kind": kind_of(e.name)})
+                out[p] = got
+            except (OSError, ValueError):
+                out[p] = []
+        return {"peek": out}
+
     # ------------------------------------------------------------ Papierkorb (Ansicht)
     TRASH_INDEX = ".index.jsonl"
 

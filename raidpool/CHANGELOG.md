@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.56.77 – Symbole mit Ordnervorschau, Werkzeuge je Bereich
+- Ansicht „Symbole“: mit Vorschaubild ein kleines Typ-Symbol oben rechts (Markierfeld bleibt frei), ohne Vorschau ein
+  großes Symbol mittig; Ordner mit Bildern oder Videos zeigen kleine Vorschaubilder auf dem Ordner (wie bei Arke).
+- Mehrere Bereiche: jeder Bereich hat eigene Werkzeuge in seiner Adresszeile – Einfügen, neuer Ordner, Sortieren,
+  Ansicht (Windows-App 0.11.75).
+
 ## 0.56.76 – Feinschliff wie Arke: Symbole, Fotos, Befehlsleiste
 - Befehlsleiste: Sortieren als ⇅ mit Richtung, daneben Schnellwahl für Details, Symbole, Spalten und Fotos; ▾ öffnet
   das Ansichts-Menü.

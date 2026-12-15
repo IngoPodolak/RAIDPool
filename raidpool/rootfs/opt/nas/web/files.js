@@ -496,6 +496,7 @@
     return true;
   };
   async function reloadAll(keep = true, tree = true) {
+    fm.peek = {};
     fm.colCache = {};
     const seen = new Set();
     for (let i = 0; i < fm.split; i++) {
@@ -624,6 +625,32 @@
   // Mehrere Bereiche: gemeinsame Befehlsleiste oben, Tabs und Adresse je Bereich.
   const wide = () => fm.split === 1 || mobile();
   // Symbolgröße in der Ansicht „Symbole“ folgt dem Regler (wie bei Arke)
+  // Kachel-Inhalt: mit Vorschaubild → Bild im echten Format und kleines Symbol oben rechts (Markierfeld bleibt frei);
+  // ohne → großes Symbol mittig; Ordner mit Bildern → kleine Vorschaubilder auf dem Ordner (wie bei Arke)
+  function tileTh(t, x) {
+    const th = x.kind === "image" || (x.kind === "video" && vOk(x));
+    if (th) return `<div class="fm-th hasimg"><img loading="lazy" decoding="async" src="${thumbUrl(t.root, x.rel)}" alt="" onerror="this.parentNode.classList.remove('hasimg');this.remove()"><span class="fm-thico">${fico(x, tileIco())}</span><span class="fm-tbadge">${fico(x, 16)}</span>`;
+    if (x.dir) {
+      const pk = (fm.peek || {})[t.root + "|" + x.rel];
+      return `<div class="fm-th fm-thdir" data-peek="${esc(x.rel)}">${pk && pk.length ? peekHtml(t.root, pk) : ""}<span class="fm-thico">${fico(x, tileIco())}</span>`;
+    }
+    return `<div class="fm-th"><span class="fm-thico">${fico(x, tileIco())}</span>`;
+  }
+  const peekHtml = (rootId, pk) => `<span class="fm-peek n${pk.length}">${pk.slice(0, 3).map((y) => `<img loading="lazy" decoding="async" src="${thumbUrl(rootId, y.rel, 160)}" alt="" onerror="this.remove()">`).join("")}</span>`;
+  async function loadPeek(i) {
+    const t = tab(i); if (!t || t.view !== "tiles" || !t.root || t.root === PC || t.root === TRASH) return;
+    const P2 = fm.peek || (fm.peek = {});
+    const want = (t.items || []).filter((x) => x.dir && !x.online && P2[t.root + "|" + x.rel] === undefined).map((x) => x.rel).slice(0, 150);
+    if (!want.length) return;
+    want.forEach((r) => { P2[t.root + "|" + r] = null; });
+    let res; try { res = await api("fm/peek", { root: t.root, paths: want }); } catch (e) { return; }
+    for (const [r, pk] of Object.entries(res.peek || {})) {
+      P2[t.root + "|" + r] = pk;
+      if (!pk.length) continue;
+      const el = $(`.fm-pane[data-pane="${i}"] .fm-thdir[data-peek="${CSS.escape(r)}"]`, root());
+      if (el && !el.querySelector(".fm-peek")) el.insertAdjacentHTML("afterbegin", peekHtml(t.root, pk));
+    }
+  }
   const tileIco = () => Math.max(48, Math.min(160, Math.round(LS.get("tileSize", 120) * 0.62)));
   const tabsSide = () => !PHONE() && !!LS.get("tabsSide", false);   // Registerkarten links in der Seitenleiste statt oben
   function tabsHtml(i) {
@@ -649,9 +676,20 @@
       <div class="fm-seg fm-navb"><button data-a="back" ${t.back.length ? "" : "disabled"} aria-label="Zurück" title="Zurück">‹</button>${compact ? "" : `<button data-a="fwd" ${t.fwd.length ? "" : "disabled"} aria-label="Vor" title="Vor">›</button>`}<button data-a="upd" ${t.path || t.root !== PC ? "" : "disabled"} aria-label="Nach oben" title="Nach oben">↑</button>${compact ? "" : `<button data-a="refresh" aria-label="Aktualisieren" title="Aktualisieren">⟳</button>`}</div>
       <div class="fm-crumbs notr">${crumbs(t)}<span style="flex:1"></span>
         <button class="fm-fav ${fm.favs.some((f) => f.root === t.root && f.path === t.path) ? "fav-on" : ""}" data-a="pin" title="Diesen Ordner an Favoriten anheften" aria-label="Favorit">${svg("star", 14)}</button></div>
+      ${compact && !PHONE() ? paneTools(i) : ""}
       <label class="fm-search">${svg("search", 14)}<input type="search" data-a="search" placeholder="${esc(t.path ? base(t.path) : rootOf(t.root).name || "")} durchsuchen" value="${esc(t.search ? t.search.q : "")}" aria-label="Suchen"></label>
       ${!compact && (fm.jobs.length || fm.uploads.length || (fm.devJobs || []).length) ? `<button class="fm-pill fm-only-mobile ${act ? "busy" : ""}" data-a="jobs">${svg(act ? "copy" : "down", 14)} ${act ? `${pct} %` : ""}${act ? `<i style="width:${pct}%"></i>` : ""}</button>` : ""}
     </div>`;
+  }
+  // bei mehreren Bereichen: jeder Bereich hat seine eigenen Werkzeuge (wie bei Arke)
+  function paneTools(i) {
+    const t = tab(i); const w = t.writable && !fm.readOnly; const media = ["photos", "media"].includes(t.view);
+    const VI = { details: "vdet", list: "vdet", tiles: "grid4", cols: "cols", photos: "gallery", media: "play" };
+    return `<span class="fm-ptools">
+      <button class="fm-cmdb ic" data-a="paste" ${fm.clip && w ? "" : "disabled"} title="Einfügen (Strg+V)">${svgPlain("filep", 15)}</button>
+      <button class="fm-cmdb ic" data-a="mkdir-q" ${w ? "" : "disabled"} title="Neuer Ordner">${svgPlain("folder", 15)}</button>
+      ${media ? "" : `<button class="fm-cmdb fm-sortb" data-a="sortmenu" title="Sortieren und gruppieren">${svgPlain("sort", 15)}<span class="fm-sortd">${t.sort.d > 0 ? "▴" : "▾"}</span></button>`}
+      <button class="fm-cmdb fm-sortb" data-a="viewmenu" title="Ansicht">${svgPlain(VI[t.view] || "vdet", 15)}<span class="fm-sortd">▾</span></button></span>`;
   }
   function mirChip(t) {
     const m = t && t.mirror; if (!m || !window.rpLoc || t.search) return "";
@@ -670,8 +708,8 @@
       ${b("c-cut", WINNATIVE() ? "cut" : "move", "Ausschneiden (Strg+X)", !(s.length && w))}${b("c-copy", "copy", "Kopieren (Strg+C)", !s.length)}${b("paste", WINNATIVE() ? "paste" : "filep", fm.clip ? `Einfügen (${fm.clip.items.length})` : "Einfügen (Strg+V)", !(fm.clip && w), fm.clip ? `${fm.clip.items.length}` : "")}
       ${b("c-rename", "ren", "Umbenennen (F2)", !(one && w))}${b("c-share", "link", "Link teilen", !(one && canShare(t.root)))}
       <span class="fm-vsep"></span>
-      ${media ? "" : `<button class="fm-cmdb fm-sortb" data-a="sortmenu" title="Sortieren und gruppieren" aria-label="Sortieren">${svgPlain("sort", 15)}<span class="fm-sortd">${t.sort.d > 0 ? "▴" : "▾"}</span></button>`}
-      <span class="fm-vquick">${[["details", "vdet", "Details"], ["tiles", "grid4", "Symbole"], ["cols", "cols", "Spalten"], ["photos", "gallery", "Fotos"]].map(([k, ic, l]) =>
+      ${media || (!wide() && fm.split > 1) ? "" : `<button class="fm-cmdb fm-sortb" data-a="sortmenu" title="Sortieren und gruppieren" aria-label="Sortieren">${svgPlain("sort", 15)}<span class="fm-sortd">${t.sort.d > 0 ? "▴" : "▾"}</span></button>`}
+      <span class="fm-vquick" ${!wide() && fm.split > 1 ? "hidden" : ""}>${[["details", "vdet", "Details"], ["tiles", "grid4", "Symbole"], ["cols", "cols", "Spalten"], ["photos", "gallery", "Fotos"]].map(([k, ic, l]) =>
         `<button class="fm-cmdb ic ${t.view === k ? "on" : ""}" data-a="view" data-v="${k}" title="${l}" aria-label="${l}">${svgPlain(ic, 15)}</button>`).join("")}<button class="fm-cmdb ic fm-vmore" data-a="viewmenu" title="Weitere Ansichten und Einstellungen" aria-label="Anzeigen">${svgPlain("chevd", 13)}</button></span>
       ${media ? "" : `<div class="fm-seg fm-subseg" title="Begleitdateien (RAW, LRF, XMP, Vorschaubilder …) unter Bildern und Videos">${[["main", "Nur Hauptdateien"], ["all", "Alle Dateien"]].map(([k, l]) =>
         `<button class="${(k === "main") === subMain() ? "on" : ""}" data-a="submode" data-v="${k}" title="${l}">${l}</button>`).join("")}</div>`}
@@ -1041,6 +1079,7 @@
     if (i === fm.active || wide()) renderTop();
     const b = $(".fm-body", el); if (b) b.scrollTop = scroll;
     const cc = $(".fm-cols", el); if (cc) cc.scrollLeft = cc.scrollWidth;
+    if (t.view === "tiles") loadPeek(i);
     for (const [cls, top] of keepScroll) { const x = el.querySelector("." + CSS.escape(cls)); if (x) x.scrollTop = top; }
   }
   // Nur Markierungen umschalten statt neu zu zeichnen – sonst geht ein Doppelklick verloren
@@ -1102,7 +1141,7 @@
     if (t.view !== "details") t._locCol = false;
     if (t.view === "tiles") {
       return `<div class="fm-tiles">${shown.map((x) => x.head ? head(x) : `<div class="fm-tile${selC(x)}" ${attrs(x, true)}>${chk(x)}
-        <div class="fm-th">${x.kind === "image" || (x.kind === "video" && vOk(x)) ? `<img loading="lazy" decoding="async" src="${thumbUrl(t.root, x.rel)}" alt="" onerror="this.parentNode.classList.remove('vth');this.remove()">` : ""}${fico(x, tileIco())}${x.kind === "video" ? `<span class="fm-vplay">▶</span>` : ""}</div>
+        ${tileTh(t, x)}${x.kind === "video" ? `<span class="fm-vplay">▶</span>` : ""}</div>
         <div class="fm-tn2 notr" title="${esc(x.name)}">${esc(dname(x))}</div>${rawTag(x)}<div class="fm-tsub">${x.dir ? "Ordner" : fmtBytes(x.size)}</div></div>`).join("")}</div>${more}`;
     }
     if (PHONE() && (t.view === "list" || t.view === "details")) {
@@ -3280,6 +3319,7 @@
         case "info": fm.info = !fm.info; LS.set("info", fm.info); renderAll(); loadInfo(); break;
         case "theme": fm.theme = R.dataset.theme === "dark" ? "light" : "dark"; if (window.rpSetTheme) window.rpSetTheme(fm.theme); else { LS.set("theme", fm.theme); applyLook(); } renderTop(); break;
         case "tree-tog": { e.stopPropagation(); e.preventDefault(); const k = el.dataset.k; fm.treeOpen.has(k) ? fm.treeOpen.delete(k) : fm.treeOpen.add(k); renderSide(); break; }
+        case "mkdir-q": mkdir(i); break;
         case "colgo": go(t.root, el.dataset.path, i); break;
         case "crumbdd": { e.stopPropagation(); const r = el.getBoundingClientRect(); const p0 = el.dataset.path;
           let dirs = []; try { dirs = (await api("fm/tree?" + q({ root: t.root, path: p0 }))).dirs.filter((d) => !isGhost(t.root, d.path)); } catch (er) { /* egal */ }
