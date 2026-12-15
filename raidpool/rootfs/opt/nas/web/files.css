@@ -1309,3 +1309,36 @@ html[data-look="windows"] .fm-qji.on, html[data-look="windows"] .fm-qji:hover { 
 .fm-binhead { display: grid; grid-template-columns: 38% 32% 18% 12%; padding: 4px 10px; color: var(--sub); font-size: 12px; }
 .fm-binhead .r { text-align: right; }
 .fm-bint { table-layout: fixed; }
+
+/* ---- Feinschliff wie Arke ---- */
+/* Befehlsleiste: Sortieren als ⇅, Ansichten als Schnellwahl */
+.fm-sortb { gap: 2px !important; }
+.fm-sortd { font-size: 10px; color: var(--sub); }
+.fm-vquick { display: inline-flex; align-items: center; gap: 1px; }
+.fm-vquick .fm-cmdb.on { background: var(--soft); color: var(--acc); }
+.fm-vmore { width: 22px !important; }
+html[data-look="windows"] .fm-vquick .fm-cmdb.on { background: color-mix(in srgb, var(--L-acc) 16%, transparent); color: var(--L-acc); }
+
+/* Symbole: alles mittig, echtes Seitenverhältnis, große Symbole, zwei Zeilen Name */
+.fm-th img.fm-sico { position: static; inset: auto; object-fit: contain; }
+.fm-tiles { gap: 6px; }
+.fm-tile .fm-th { background: transparent; }
+.fm-tile .fm-th > img:not(.fm-sico):not(.fm-vthumb) { object-fit: contain; }
+.fm-tile .fm-th > :is(.fm-ico, .fm-sico, span) { margin: auto; }
+.fm-tn2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal !important; word-break: break-word; line-height: 1.3; }
+html[data-look="windows"] .fm-tile .fm-tsub { display: none; }
+html[data-look="windows"] .fm-tiles { grid-template-columns: repeat(auto-fill, minmax(var(--tile, 120px), 1fr)); }
+.fm[data-density="compact"] .fm-tiles { gap: 2px; } .fm[data-density="compact"] .fm-tile { padding: 3px; gap: 2px; }
+.fm[data-density="large"] .fm-tiles { gap: 14px; } .fm[data-density="large"] .fm-tile { padding: 12px; }
+
+/* Fotos: Zeilen mit echtem Seitenverhältnis, kaum Abstand */
+.fm-photos.just { display: flex; flex-wrap: wrap; gap: 2px; }
+.fm-photos.just::after { content: ""; flex: 1e4 1 0; }
+.fm-photos.just .fm-ph { aspect-ratio: auto; height: var(--tile, 160px); flex: calc(var(--ar, 1.4) * 100) 1 calc(var(--ar, 1.4) * var(--tile, 160px)); border-radius: 2px; contain-intrinsic-size: auto var(--tile, 160px); }
+.fm-photos.just .fm-ph img { width: 100%; height: 100%; object-fit: cover; }
+.fm[data-density="compact"] .fm-photos.just { gap: 1px; } .fm[data-density="large"] .fm-photos.just { gap: 6px; }
+
+/* aktiver Bereich bei mehreren Spalten: dezent, aber erkennbar */
+html[data-look="windows"] .fm-panes:not(.n1) .fm-pane.active > .fm-tabs .fm-tab.on { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--L-acc) 70%, transparent) !important; }
+html[data-look="windows"] .fm-panes:not(.n1) .fm-pane.active > .fm-nav .fm-crumbs { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--L-acc) 35%, transparent); }
+html[data-look="windows"] .fm-panes:not(.n1) .fm-pane:not(.active) .fm-body { opacity: .92; }

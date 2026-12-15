@@ -40,7 +40,7 @@
     shuffle: "M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5", repeat: "M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3",
     pip: "M3 5h18v14H3zM12 12h7v5h-7z", undo: "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11", external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6", stripb: "M3 4h18v11H3zM3 18h4M10 18h4M17 18h4", stripr: "M3 4h11v16H3zM17 4h4M17 10h4M17 16h4",
     chevd: "M6 9l6 6 6-6", chevr: "M9 6l6 6-6 6",
-    home: "M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z", eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", cols: "M3 4h18v16H3zM9 4v16M15 4v16", gallery: "M3 3h8v10H3zM13 3h8v6h-8zM3 15h8v6H3zM13 11h8v10h-8z",
+    home: "M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z", sort: "M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4", vdet: "M4 6h16M4 10h16M4 14h16M4 18h16", grid4: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", cols: "M3 4h18v16H3zM9 4v16M15 4v16", gallery: "M3 3h8v10H3zM13 3h8v6h-8zM3 15h8v6H3zM13 11h8v10h-8z",
     restore: "M3 12a9 9 0 1 0 2.6-6.4M3 4v5h5", sidebar: "M3 4h18v16H3zM9 4v16",
     ashare: "M18 3a3 3 0 1 0 .01 0zM6 9a3 3 0 1 0 .01 0zM18 15a3 3 0 1 0 .01 0zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4", dots: "M12 5h.01M12 12h.01M12 19h.01",
     sel: "M4 4h16v16H4zM8 12l3 3 5-6",
@@ -63,7 +63,7 @@
   const svgPlain = svg;
   svg = (k, s = 14, extra = "") => WINNATIVE() && FLU[k] ? `<i class="fm-wi" style="font-size:${s}px;width:${s}px;height:${s}px" aria-hidden="true">&#x${FLU[k]};</i>` : svgPlain(k, s, extra);
   // Windows-Symbol; klappt das nicht, das eigene Symbol nehmen (nie ein kaputtes Bild)
-  const shellIco = (e, size, kind) => `<img class="fm-sico" style="width:${size}px;height:${size}px" src="api/fm/shellicon?${q({ ext: e, size: size > 32 ? 48 : size > 16 ? 32 : 16 })}" alt="" loading="lazy" draggable="false" onerror="window.fmIcoFb&&fmIcoFb(this,'${kind || (e === "folder" ? "folder" : "file")}',${size})">`;
+  const shellIco = (e, size, kind) => `<img class="fm-sico" style="width:${size}px;height:${size}px" src="api/fm/shellicon?${q({ ext: e, size: size > 48 ? 256 : size > 32 ? 48 : size > 16 ? 32 : 16 })}" alt="" loading="lazy" draggable="false" onerror="window.fmIcoFb&&fmIcoFb(this,'${kind || (e === "folder" ? "folder" : "file")}',${size})">`;
   window.fmIcoFb = (img, kind, size) => { try { const t = document.createElement("span"); t.innerHTML = svgPlainIco(kind, size); img.replaceWith(t.firstChild); } catch (e) { img.style.visibility = "hidden"; } };
   // Dateiendungen ausblenden (wie im Explorer) – beim Umbenennen erscheint der volle Name
   const dname = (x) => !LS.get("showExt", true) && !x.dir && x.kind !== "folder" && x.name.lastIndexOf(".") > 0 ? x.name.slice(0, x.name.lastIndexOf(".")) : x.name;
@@ -413,6 +413,7 @@
       else if (t._ftView) { t.view = LS.get("view", "details"); t._ftView = false; }
     }
     fm.active = i; fm._navAt = Date.now();
+    if (root && root !== PC && root !== TRASH && !mobile()) { openTreeTo(root, path + "/x"); }   // Baum links bis zum Ziel aufklappen
     if (root && root !== PC && root !== TRASH && moved) {   // zuletzt besuchte Ordner für den Schnellsprung (Strg+P)
       const l = LS.get("recentDirs", []).filter((r) => !(r.root === root && r.path === path));
       l.unshift({ root, path }); LS.set("recentDirs", l.slice(0, 20));
@@ -622,6 +623,8 @@
   // Ein Bereich: Tabs über die volle Breite, darunter Adresse/Suche und Befehlsleiste (wie der Windows-Explorer).
   // Mehrere Bereiche: gemeinsame Befehlsleiste oben, Tabs und Adresse je Bereich.
   const wide = () => fm.split === 1 || mobile();
+  // Symbolgröße in der Ansicht „Symbole“ folgt dem Regler (wie bei Arke)
+  const tileIco = () => Math.max(48, Math.min(160, Math.round(LS.get("tileSize", 120) * 0.62)));
   const tabsSide = () => !PHONE() && !!LS.get("tabsSide", false);   // Registerkarten links in der Seitenleiste statt oben
   function tabsHtml(i) {
     const p = pane(i);
@@ -667,7 +670,9 @@
       ${b("c-cut", WINNATIVE() ? "cut" : "move", "Ausschneiden (Strg+X)", !(s.length && w))}${b("c-copy", "copy", "Kopieren (Strg+C)", !s.length)}${b("paste", WINNATIVE() ? "paste" : "filep", fm.clip ? `Einfügen (${fm.clip.items.length})` : "Einfügen (Strg+V)", !(fm.clip && w), fm.clip ? `${fm.clip.items.length}` : "")}
       ${b("c-rename", "ren", "Umbenennen (F2)", !(one && w))}${b("c-share", "link", "Link teilen", !(one && canShare(t.root)))}
       <span class="fm-vsep"></span>
-      ${media ? "" : b("sortmenu", "list", "Sortieren und gruppieren", false, "Sortieren ▾")}${b("viewmenu", { list: "list", details: "list", tiles: "two", cols: "cols", photos: "image", media: "play" }[t.view] || "list", "Anzeigen", false, "Anzeigen ▾")}
+      ${media ? "" : `<button class="fm-cmdb fm-sortb" data-a="sortmenu" title="Sortieren und gruppieren" aria-label="Sortieren">${svgPlain("sort", 15)}<span class="fm-sortd">${t.sort.d > 0 ? "▴" : "▾"}</span></button>`}
+      <span class="fm-vquick">${[["details", "vdet", "Details"], ["tiles", "grid4", "Symbole"], ["cols", "cols", "Spalten"], ["photos", "gallery", "Fotos"]].map(([k, ic, l]) =>
+        `<button class="fm-cmdb ic ${t.view === k ? "on" : ""}" data-a="view" data-v="${k}" title="${l}" aria-label="${l}">${svgPlain(ic, 15)}</button>`).join("")}<button class="fm-cmdb ic fm-vmore" data-a="viewmenu" title="Weitere Ansichten und Einstellungen" aria-label="Anzeigen">${svgPlain("chevd", 13)}</button></span>
       ${media ? "" : `<div class="fm-seg fm-subseg" title="Begleitdateien (RAW, LRF, XMP, Vorschaubilder …) unter Bildern und Videos">${[["main", "Nur Hauptdateien"], ["all", "Alle Dateien"]].map(([k, l]) =>
         `<button class="${(k === "main") === subMain() ? "on" : ""}" data-a="submode" data-v="${k}" title="${l}">${l}</button>`).join("")}</div>`}
       <button class="fm-cmdb" data-a="moremenu" title="Weitere" aria-label="Weitere">⋯</button>
@@ -1097,7 +1102,7 @@
     if (t.view !== "details") t._locCol = false;
     if (t.view === "tiles") {
       return `<div class="fm-tiles">${shown.map((x) => x.head ? head(x) : `<div class="fm-tile${selC(x)}" ${attrs(x, true)}>${chk(x)}
-        <div class="fm-th">${x.kind === "image" || (x.kind === "video" && vOk(x)) ? `<img loading="lazy" decoding="async" src="${thumbUrl(t.root, x.rel)}" alt="" onerror="this.parentNode.classList.remove('vth');this.remove()">` : ""}${fico(x, 48)}${x.kind === "video" ? `<span class="fm-vplay">▶</span>` : ""}</div>
+        <div class="fm-th">${x.kind === "image" || (x.kind === "video" && vOk(x)) ? `<img loading="lazy" decoding="async" src="${thumbUrl(t.root, x.rel)}" alt="" onerror="this.parentNode.classList.remove('vth');this.remove()">` : ""}${fico(x, tileIco())}${x.kind === "video" ? `<span class="fm-vplay">▶</span>` : ""}</div>
         <div class="fm-tn2 notr" title="${esc(x.name)}">${esc(dname(x))}</div>${rawTag(x)}<div class="fm-tsub">${x.dir ? "Ordner" : fmtBytes(x.size)}</div></div>`).join("")}</div>${more}`;
     }
     if (PHONE() && (t.view === "list" || t.view === "details")) {
@@ -1149,6 +1154,11 @@
 
   // ------------------------------------------------------------ Fotos (Zeitleiste) und Medien
   const subBtn = () => `<label class="fm-chk fm-sub"><input type="checkbox" data-a="mediasub" ${LS.get("mediaSub", false) ? "checked" : ""}> mit Unterordnern</label>`;
+  // echtes Seitenverhältnis der Vorschaubilder (Fotos-Ansicht in Zeilen wie bei Arke) – gemerkt, damit nichts springt
+  const AR = {};
+  const jsq = (v) => String(v).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  window.fmAR = (img, k) => { const w = img.naturalWidth, h = img.naturalHeight; if (!w || !h) return; const r = Math.max(0.4, Math.min(3, w / h)).toFixed(3);
+    AR[k] = r; const p = img.closest(".fm-ph"); if (p) p.style.setProperty("--ar", r); };
   function photosView(t) {
     if (!t.media) return `<div class="fm-empty">Lädt …</div>`;
     const ord = LS.get("photoSort", "new");
@@ -1169,8 +1179,8 @@
     t._groups = [];
     for (const [g, xs] of groups) {
       if (g) { const gi = t._groups.push(xs.map((x) => x.path)) - 1; out.push(`<div class="fm-gh big notr">${grpChk(t, gi)}${esc(g)} <span>${xs.length}</span></div>`); }
-      out.push(`<div class="fm-photos">${xs.map((x) => `<div class="fm-ph ${t.sel.has(x.path) ? "sel" : ""}" data-a="ph" data-i="${n++}" data-rel="${esc(x.path)}" draggable="true">
-        ${x.kind === "image" ? `<img loading="lazy" decoding="async" src="${thumbUrl(t.root, x.path)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'fm-ico',style:'--c:#f2994a;width:40px;height:40px',textContent:'?'}))">` : `${ico("video", 40)}${vOk(x) ? `<img class="fm-vthumb" loading="lazy" decoding="async" src="${thumbUrl(t.root, x.path)}" alt="" onerror="this.remove()">` : ""}<span class="fm-dur">${x.duration ? "▶ " + fmtDur(x.duration) : "▶"}</span>`}
+      out.push(`<div class="fm-photos just">${xs.map((x) => `<div class="fm-ph ${t.sel.has(x.path) ? "sel" : ""}" data-a="ph" data-i="${n++}" data-rel="${esc(x.path)}" draggable="true" ${AR[t.root + "|" + x.path] ? `style="--ar:${AR[t.root + "|" + x.path]}"` : ""}>
+        ${x.kind === "image" ? `<img loading="lazy" decoding="async" src="${thumbUrl(t.root, x.path)}" alt="" onload="fmAR(this,'${esc(jsq(t.root + "|" + x.path))}')" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'fm-ico',style:'--c:#f2994a;width:40px;height:40px',textContent:'?'}))">` : `${ico("video", 40)}${vOk(x) ? `<img class="fm-vthumb" loading="lazy" decoding="async" src="${thumbUrl(t.root, x.path)}" alt="" onload="fmAR(this,'${esc(jsq(t.root + "|" + x.path))}')" onerror="this.remove()">` : ""}<span class="fm-dur">${x.duration ? "▶ " + fmtDur(x.duration) : "▶"}</span>`}
         ${x._raw ? '<span class="fm-phraw">+RAW</span>' : ""}<span class="fm-cb" data-a="cb" data-rel="${esc(x.path)}"></span></div>`).join("")}</div>`);
     }
     return out.join("");
@@ -1980,8 +1990,8 @@
     const dens = LS.get("density", "normal");
     el.innerHTML = `<div class="fm-vpop"><div class="fm-vph">Ansicht</div>
       <div class="fm-vgrid">${L.map(([k, ic, l]) => `<button data-vp="v:${k}" class="${t.view === k ? "on" : ""}">${svg(ic, 16)}<span>${l}</span></button>`).join("")}</div>
-      ${["details", "list", "cols"].includes(t.view) ? `<div class="fm-vph">Dichte</div><div class="fm-vpseg">${[["compact", "Kompakt"], ["normal", "Normal"], ["large", "Groß"]].map(([k, l]) => `<button data-vp="d:${k}" class="${dens === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
-      ${["tiles", "photos"].includes(t.view) ? `<div class="fm-vph" style="display:flex">Bildgröße<span style="margin-left:auto">${LS.get("tileSize", 160)} px</span></div><input type="range" class="fm-vprange" data-vp="ts" min="90" max="360" step="10" value="${LS.get("tileSize", 160)}">` : ""}
+      ${["details", "list", "cols", "tiles", "photos"].includes(t.view) ? `<div class="fm-vph">Dichte</div><div class="fm-vpseg">${[["compact", "Kompakt"], ["normal", "Normal"], ["large", "Groß"]].map(([k, l]) => `<button data-vp="d:${k}" class="${dens === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
+      ${["tiles", "photos"].includes(t.view) ? `<div class="fm-vph" style="display:flex">${t.view === "tiles" ? "Symbolgröße" : "Bildgröße"}<span style="margin-left:auto">${LS.get("tileSize", 120)} px</span></div><input type="range" class="fm-vprange" data-vp="ts" min="72" max="320" step="8" value="${LS.get("tileSize", 120)}">` : ""}
       <hr>
       ${sw("checks", LS.get("checks", false), "Auswahlkästchen")}
       ${sw("hid", LS.get("hidden", false), "Ausgeblendete Elemente", "Strg+H")}
@@ -2013,7 +2023,7 @@
     const el = root(); if (!el) return;
     el.dataset.density = LS.get("density", "normal");
     el.classList.toggle("checks", !!LS.get("checks", false));
-    el.style.setProperty("--tile", LS.get("tileSize", 160) + "px");
+    el.style.setProperty("--tile", LS.get("tileSize", 120) + "px");
     el.classList.toggle("ts", LS.get("tileSize", null) != null);
   }
   function closeMenu(v) { const el = $(".fm-menu", root()); if (el) el.hidden = true; if (fm.menu) { const f = fm.menu; fm.menu = null; f(v || null); } }
@@ -3202,6 +3212,7 @@
     R.addEventListener("input", (e) => {   // Bildgröße im Ansichts-Menü
       if (!e.target.matches || !e.target.matches(".fm-menu [data-vp=ts]")) return;
       LS.set("tileSize", +e.target.value); applyDensity();
+      clearTimeout(fm._tsT); fm._tsT = setTimeout(() => { for (let j = 0; j < fm.split; j++) if (tab(j) && tab(j).view === "tiles") renderPane(j); }, 250);   // Symbole neu in passender Größe
       const h = e.target.previousElementSibling; if (h && h.lastElementChild) h.lastElementChild.textContent = e.target.value + " px";
     });
     R.addEventListener("click", async (e) => {

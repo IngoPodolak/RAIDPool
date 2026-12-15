@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.56.76 – Feinschliff wie Arke: Symbole, Fotos, Befehlsleiste
+- Befehlsleiste: Sortieren als ⇅ mit Richtung, daneben Schnellwahl für Details, Symbole, Spalten und Fotos; ▾ öffnet
+  das Ansichts-Menü.
+- Ansicht „Symbole“: alle Symbole mittig, große Windows-Symbole, Vorschaubilder im echten Seitenverhältnis, Namen
+  auf zwei Zeilen; Symbolgröße per Regler und Dichte wählbar.
+- Ansicht „Fotos“: Bilder und Videos in Zeilen im echten Seitenverhältnis mit minimalem Abstand (Dichte und Bildgröße
+  wählbar).
+- Mehrere Bereiche: der aktive Bereich ist dezent markiert (feine Linie am Tab, Rahmen der Adresszeile).
+- Ordner aus Favoriten, Adresszeile oder Schnellsprung öffnen den Ordnerbaum links bis dorthin (Windows-App 0.11.74).
+
 ## 0.56.75 – Papierkorb: dieser PC und Server getrennt
 - Die Papierkorb-Ansicht zeigt in der Windows-App zwei Bereiche: „Dieser PC“ (Windows-Papierkorb aller Laufwerke)
   und „Server“ – jeweils mit Anzahl, Größe und eigenem „Leeren“, aufklappbar. Wiederherstellen und endgültig löschen
