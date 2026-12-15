@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.56.78 – Layout anpassen
+- Neu im Dateimanager unter „⋯ → Layout anpassen …“ (wie bei Arke): Schaltflächen der Befehlsleiste per Ziehen
+  umsortieren oder auf „Zum Ausblenden hier ablegen“ ziehen; ausgeblendete per Klick zurückholen.
+- Registerkarten oben oder links, Teile der Seitenleiste (Start, Favoriten, Papierkorb, Füllstand, Ansicht) ein-/ausblenden.
+- „Fertig“ speichert, „Abbrechen“/Esc verwirft, „Alles zurücksetzen“ stellt den Standard her (Windows-App 0.11.76).
+
 ## 0.56.77 – Symbole mit Ordnervorschau, Werkzeuge je Bereich
 - Ansicht „Symbole“: mit Vorschaubild ein kleines Typ-Symbol oben rechts (Markierfeld bleibt frei), ohne Vorschau ein
   großes Symbol mittig; Ordner mit Bildern oder Videos zeigen kleine Vorschaubilder auf dem Ordner (wie bei Arke).

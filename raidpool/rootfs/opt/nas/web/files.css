@@ -1363,3 +1363,33 @@ html[data-look="windows"] .fm-panes:not(.n1) .fm-pane:not(.active) .fm-body { op
 .fm-ptools .fm-cmdb { height: 28px; }
 .fm-pane .fm-nav .fm-search { max-width: 170px; min-width: 90px; }
 .fm-pane .fm-nav .fm-crumbs { min-width: 120px; }
+/* Layout anpassen (wie Arke) */
+.fm-cmd.fm-lyedit{outline:1.5px dashed var(--acc);outline-offset:-3px;border-radius:8px;gap:4px}
+.fm-lyi{display:inline-flex;align-items:center;border-radius:6px;padding:1px;cursor:grab;position:relative;background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.fm-lyi > *{pointer-events:none}
+.fm-lyi.gap{flex:1;min-width:40px;min-height:26px}
+.fm-lyi.drag{opacity:.35}
+.fm-lyi.before{box-shadow:inset 3px 0 0 var(--acc)}
+.fm-lyi.after{box-shadow:inset -3px 0 0 var(--acc)}
+.fm-lyph{font-size:11px;opacity:.6;padding:0 6px}
+.fm-lypanel{position:absolute;left:0;right:0;bottom:0;z-index:60;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.35);padding:12px 18px 14px}
+.fm-lyhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fm-lyhead b{font-size:15px}.fm-lyhead .muted{font-size:12.5px;opacity:.65}
+.fm-lybody{display:flex;gap:28px;margin-top:12px;align-items:flex-start;flex-wrap:wrap}
+.fm-lycol{display:flex;flex-direction:column;gap:6px;min-width:180px}
+.fm-lyh{font-size:12.5px;font-weight:600;opacity:.8}
+.fm-lyhidden{display:flex;flex-wrap:wrap;gap:6px;max-width:420px}
+.fm-lychip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:12.5px;cursor:grab}
+.fm-lychip:hover{border-color:var(--acc)}
+.fm-lycards{display:flex;gap:10px}
+.fm-lycard{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:inherit;font-size:12px;cursor:pointer}
+.fm-lycard.on{border-color:var(--acc)}
+.fm-lycard i{display:block;width:70px;height:42px;border-radius:4px;background:rgba(127,127,127,.18);position:relative}
+.fm-lycard i.t1::before{content:"";position:absolute;left:6px;top:6px;width:30px;height:5px;border-radius:2px;background:currentColor;opacity:.5}
+.fm-lycard i.t2::before{content:"";position:absolute;left:6px;top:6px;width:8px;height:30px;border-radius:2px;background:currentColor;opacity:.5}
+.fm-lycard.on i::before{background:var(--acc);opacity:1}
+.fm-lytrash{margin-left:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:160px;height:84px;border:1.5px dashed rgba(232,90,90,.6);border-radius:10px;color:#e86a6a;font-size:12px}
+.fm-lytrash.on{background:rgba(232,90,90,.15)}
+.fm-lypanel .fm-vptog{max-width:260px}
+.fm{position:relative}
+.fm-lypanel .fm-vptog{background:none;border:0;color:inherit;display:flex;justify-content:space-between;align-items:center;width:260px;padding:4px 0;cursor:pointer;font-size:13px}
