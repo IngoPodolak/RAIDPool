@@ -1229,3 +1229,53 @@ html[data-look="windows"] .fm-stile:hover, html[data-look="windows"] .fm-rec:hov
 html[data-look="windows"] .fm-binbar { background: var(--L-bg); }
 html[data-look="windows"] .fm-bint tbody tr:hover td { background: var(--L-hover); }
 html[data-look="windows"] .fm-bint tr.sel td { background: var(--L-sel, rgba(76, 194, 255, .16)); }
+
+/* ---- Ansichts-Menü wie Arke ---- */
+.fm-menu.vp { padding: 6px; min-width: 290px; }
+.fm-vpop { display: flex; flex-direction: column; gap: 2px; }
+.fm-vph { color: var(--sub); font-size: 11.5px; padding: 6px 8px 4px; }
+.fm-vgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 0 4px 4px; }
+.fm-vgrid button { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 56px !important; padding: 0 !important; border-radius: 8px !important; font-size: 11.5px; color: var(--text); }
+.fm-vgrid button.on { background: var(--soft) !important; color: var(--acc); }
+.fm-vpseg { display: flex; gap: 2px; margin: 0 6px 4px; padding: 2px; border-radius: 8px; background: var(--card2); }
+.fm-vpseg button { flex: 1; justify-content: center; height: 28px !important; border-radius: 6px !important; padding: 0 !important; font-size: 12px; }
+.fm-vpseg button.on { background: var(--hover) !important; font-weight: 600; }
+.fm-vptog { display: flex !important; align-items: center; gap: 8px; height: 34px !important; }
+.fm-vptog span { flex: 1; }
+.fm-vptog kbd { font: inherit; font-size: 10.5px; color: var(--sub); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+.fm-sw { width: 34px; height: 18px; border-radius: 9px; background: var(--line); position: relative; flex: none; }
+.fm-sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: 6px; background: var(--sub); transition: left .12s; }
+.fm-sw.on { background: var(--acc); }
+.fm-sw.on::after { left: 19px; background: #fff; }
+.fm-vprange { margin: 2px 10px 8px; accent-color: var(--acc); }
+html[data-look="windows"] .fm-menu.vp { border-radius: 8px; }
+html[data-look="windows"] .fm-vgrid button.on { background: color-mix(in srgb, var(--L-acc) 18%, transparent) !important; color: var(--L-acc); }
+html[data-look="windows"] .fm-sw.on { background: var(--L-acc); }
+html[data-look="windows"] .fm-sw.on::after { background: #111; }
+
+/* Dichte und Auswahlkästchen */
+.fm[data-density="compact"] :is(.fm-li, .fm-dr) { height: 26px !important; contain-intrinsic-size: auto 26px !important; }
+.fm[data-density="large"] :is(.fm-li, .fm-dr) { height: 44px !important; contain-intrinsic-size: auto 44px !important; }
+.fm[data-density="compact"] .fm-colr { height: 24px; }
+.fm[data-density="large"] .fm-colr { height: 38px; }
+.fm.checks .fm-cb { opacity: 1 !important; }
+.fm.ts .fm-tiles { grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr)); }
+.fm.ts .fm-photos { grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr)); }
+
+/* Adresszeile: Pfeile klappen Unterordner auf */
+.fm-sepdd { cursor: pointer; border-radius: 4px; padding: 0 3px; }
+.fm-sepdd:hover { background: var(--hover); color: var(--text); }
+
+/* Spaltenansicht */
+.fm-cols { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; }
+.fm-col { flex: none; width: 240px; overflow-y: auto; border-right: 1px solid var(--line); padding: 4px 6px; }
+.fm-colr { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; cursor: default; white-space: nowrap; }
+.fm-colr span.notr { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.fm-colr:hover { background: var(--hover); }
+.fm-colr.on, .fm-colr.sel { background: var(--soft); }
+.fm-colc { color: var(--sub); }
+.fm-colprev { flex: 1; min-width: 260px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px; text-align: center; }
+.fm-colprev img { max-width: 100%; max-height: 260px; border-radius: 8px; object-fit: contain; }
+.fm-colbig { padding: 30px 0 10px; }
+html[data-look="windows"] .fm-colr:hover { background: var(--L-hover); }
+html[data-look="windows"] .fm-colr.on, html[data-look="windows"] .fm-colr.sel { background: var(--L-hover); }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.56.73 – Dateimanager: Ansichts-Menü, Spaltenansicht, Adresszeile (Teil 2 der neuen Optik)
+- „Anzeigen“ öffnet ein Ansichts-Menü wie bei Arke: Layout als Kacheln (Details, Liste, Symbole, Spalten, Fotos, Medien),
+  Dichte (Kompakt/Normal/Groß), Bildgröße per Regler, Schalter für Auswahlkästchen, ausgeblendete Elemente,
+  Dateiendungen und Status. Das Menü bleibt beim Umschalten offen.
+- Neue Ansicht „Spalten“: Ordner nebeneinander aufklappen, markierter Ordner zeigt seinen Inhalt daneben, markierte
+  Datei eine Vorschau.
+- Adresszeile: jeder Pfeil › klappt die Unterordner auf und springt mit einem Klick dorthin (Windows-App 0.11.71).
+
 ## 0.56.72 – Dateimanager: Seitenleiste, Startseite und Papierkorb (Teil 1 der neuen Optik)
 - Seitenleiste: oben „Start“, Favoriten als kleine Kacheln, Eintrag „Papierkorb“ mit Größe, Füllstandsbalken unter
   Pools und Laufwerken.

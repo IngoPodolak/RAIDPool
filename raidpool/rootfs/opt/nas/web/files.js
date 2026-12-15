@@ -172,6 +172,7 @@
     el.dataset.theme = dark ? "dark" : "light";
     el.style.zoom = fm.zoom / 100;
     el.classList.toggle("side-open", fm.sideOpen);
+    applyDensity();
     applyWidths();
   }
   // Breiten von Seitenleiste und Infobereich (verstellbar, je Gerät gespeichert)
@@ -490,6 +491,7 @@
     return true;
   };
   async function reloadAll(keep = true, tree = true) {
+    fm.colCache = {};
     const seen = new Set();
     for (let i = 0; i < fm.split; i++) {
       const t = tab(i); const k = t.root + "|" + t.path;
@@ -659,7 +661,7 @@
       ${b("c-cut", WINNATIVE() ? "cut" : "move", "Ausschneiden (Strg+X)", !(s.length && w))}${b("c-copy", "copy", "Kopieren (Strg+C)", !s.length)}${b("paste", WINNATIVE() ? "paste" : "filep", fm.clip ? `Einfügen (${fm.clip.items.length})` : "Einfügen (Strg+V)", !(fm.clip && w), fm.clip ? `${fm.clip.items.length}` : "")}
       ${b("c-rename", "ren", "Umbenennen (F2)", !(one && w))}${b("c-share", "link", "Link teilen", !(one && canShare(t.root)))}
       <span class="fm-vsep"></span>
-      ${media ? "" : b("sortmenu", "list", "Sortieren und gruppieren", false, "Sortieren ▾")}${b("viewmenu", { list: "list", details: "list", tiles: "two", photos: "image", media: "play" }[t.view] || "list", "Anzeigen", false, "Anzeigen ▾")}
+      ${media ? "" : b("sortmenu", "list", "Sortieren und gruppieren", false, "Sortieren ▾")}${b("viewmenu", { list: "list", details: "list", tiles: "two", cols: "cols", photos: "image", media: "play" }[t.view] || "list", "Anzeigen", false, "Anzeigen ▾")}
       ${media ? "" : `<div class="fm-seg fm-subseg" title="Begleitdateien (RAW, LRF, XMP, Vorschaubilder …) unter Bildern und Videos">${[["main", "Nur Hauptdateien"], ["all", "Alle Dateien"]].map(([k, l]) =>
         `<button class="${(k === "main") === subMain() ? "on" : ""}" data-a="submode" data-v="${k}" title="${l}">${l}</button>`).join("")}</div>`}
       <button class="fm-cmdb" data-a="moremenu" title="Weitere" aria-label="Weitere">⋯</button>
@@ -794,6 +796,40 @@
     const fr = n > 1 && w.length === n ? w : Array(n).fill(1);
     el.style.gridTemplateColumns = n > 1 ? fr.map((f, i) => (i ? "0px " : "") + `minmax(180px, ${f}fr)`).join(" ") : "";
   }
+  // ------------------------------------------------------------ Spaltenansicht (wie macOS/Arke)
+  function colList(rootId, path) {
+    const k = rootId + "|" + path; const C = fm.colCache || (fm.colCache = {});
+    if (C[k] === undefined) {
+      C[k] = null;
+      api("fm/list?" + q({ root: rootId, path, hidden: LS.get("hidden", false) ? 1 : 0 })).then((r) => {
+        const its = (r.items || []).filter((x) => !isGhost(rootId, x.rel || join(path, x.name)));
+        its.sort((a, b) => (b.dir ? 1 : 0) - (a.dir ? 1 : 0) || a.name.localeCompare(b.name, "de", { numeric: true, sensitivity: "base" }));
+        C[k] = its.map((x) => Object.assign({}, x, { rel: x.rel || join(path, x.name) }));
+        for (let j = 0; j < fm.split; j++) if (tab(j) && tab(j).view === "cols") renderPane(j);
+      }).catch(() => { C[k] = []; });
+    }
+    return C[k];
+  }
+  function colsView(t, i) {
+    const parts = t.path ? t.path.split("/") : [];
+    const anc = [""]; let acc = ""; for (const p of parts) { acc = join(acc, p); anc.push(acc); }
+    const row = (x, on, extra) => `<div class="fm-colr ${on ? "on" : ""}" ${extra}>${fico(x, 18)}<span class="notr">${esc(x.name)}</span>${x.dir ? `<span class="fm-colc">›</span>` : ""}</div>`;
+    const cols = [];
+    for (let k = 0; k < anc.length - 1; k++) {   // Ordner oberhalb: Klick wechselt dorthin
+      const l = colList(t.root, anc[k]);
+      cols.push(`<div class="fm-col">${l === null ? `<div class="muted" style="padding:8px">…</div>` : l.filter((x) => x.dir).map((x) => row(x, x.rel === anc[k + 1], `data-a="colgo" data-path="${esc(x.rel)}"`)).join("")}</div>`);
+    }
+    const list = visible(t).filter((x) => !x.head);
+    cols.push(`<div class="fm-col fm-colcur">${list.map((x) => row(x, t.sel.has(x.rel), `data-rel="${esc(x.rel)}" ${x.dir ? 'data-drop="item"' : ""}`)).join("") || `<div class="muted" style="padding:8px">leer</div>`}</div>`);
+    const s = selItems(t); const one = s.length === 1 ? s[0] : null;
+    if (one && one.dir) {   // markierter Ordner: Inhalt als nächste Spalte
+      const l = colList(t.root, one.rel);
+      cols.push(`<div class="fm-col">${l === null ? `<div class="muted" style="padding:8px">…</div>` : l.map((x) => row(x, false, `data-a="colgo" data-path="${esc(x.dir ? x.rel : one.rel)}"`)).join("") || `<div class="muted" style="padding:8px">leer</div>`}</div>`);
+    }
+    const prev = one && !one.dir ? `<div class="fm-colprev">${["image", "video"].includes(one.kind) ? `<img src="${esc(thumbUrl(t.root, one.rel, 480))}" alt="" loading="lazy">` : `<div class="fm-colbig">${fico(one, 64)}</div>`}
+      <b class="notr">${esc(one.name)}</b><span class="muted">${[fmtBytes(one.size || 0), one.mtime ? fmtDate(one.mtime) : ""].filter(Boolean).join(" · ")}</span></div>` : "";
+    return `<div class="fm-cols">${cols.join("")}${prev}</div>`;
+  }
   // ------------------------------------------------------------ Papierkorb
   async function loadTrash(render) {
     try { fm.trash = await api("fm/trash"); } catch (e) { fm.trash = { items: [], count: 0, total: 0, error: e.message }; }
@@ -860,7 +896,9 @@
     const r = rootOf(t.root);
     const parts = t.path ? t.path.split("/") : [];
     let acc = "";
-    return `<a data-a="tree-go" data-root="${PC}" data-path="">${esc(pcName())}</a><span class="fm-sep">›</span><a data-a="crumb" data-path="" data-drop="crumb">${esc(r.name)}</a>` + parts.map((p) => { acc = join(acc, p); return `<span class="fm-sep">›</span><a data-a="crumb" data-path="${esc(acc)}" data-drop="crumb">${esc(p)}</a>`; }).join("");
+    // jeder Pfeil › klappt die Unterordner des Teils links davon auf (wie im Explorer und bei Arke)
+    const dd = (p) => `<span class="fm-sep fm-sepdd" data-a="crumbdd" data-path="${esc(p)}" title="Unterordner zeigen">›</span>`;
+    return `<a data-a="tree-go" data-root="${PC}" data-path="">${esc(pcName())}</a><span class="fm-sep">›</span><a data-a="crumb" data-path="" data-drop="crumb">${esc(r.name)}</a>` + parts.map((p) => { const before = acc; acc = join(acc, p); return `${dd(before)}<a data-a="crumb" data-path="${esc(acc)}" data-drop="crumb">${esc(p)}</a>`; }).join("") + (t.root !== TRASH ? dd(t.path) : "");
   }
   function renderPane(i) {
     const el = $(`.fm-pane[data-pane="${i}"]`, root()); if (!el) return;
@@ -885,6 +923,7 @@
     if (window.rpNavActive && i === fm.active) window.rpNavActive(t.view === "photos" ? "photos" : "files");
     if (i === fm.active || wide()) renderTop();
     const b = $(".fm-body", el); if (b) b.scrollTop = scroll;
+    const cc = $(".fm-cols", el); if (cc) cc.scrollLeft = cc.scrollWidth;
     for (const [cls, top] of keepScroll) { const x = el.querySelector("." + CSS.escape(cls)); if (x) x.scrollTop = top; }
   }
   // Nur Markierungen umschalten statt neu zu zeichnen – sonst geht ein Doppelklick verloren
@@ -898,6 +937,7 @@
     fm._selAt = Date.now();
     const el = $(`.fm-pane[data-pane="${i}"]`, root()); if (!el) return;
     const t = tab(i);
+    if (t.view === "cols") { clearTimeout(fm._colT); fm._colT = setTimeout(() => renderPane(i), 260); }   // Spaltenansicht: nächste Spalte/Vorschau nachziehen
     const ca = $(".fm-cball:not(.fm-cbg)", el); if (ca) ca.setAttribute("aria-checked", allState(t));
     el.querySelectorAll(".fm-cbg").forEach((g) => g.setAttribute("aria-checked", grpState(t, Number(g.dataset.g))));
     el.querySelectorAll(".fm-body [data-rel]").forEach((r) => {
@@ -921,6 +961,7 @@
     if (t.root === PC) return pcView();
     if (t.root === TRASH) return trashView(t);
     if (!t.root) return `<div class="fm-empty">${fm.limited ? "Für dich ist noch kein Ordner freigegeben." : "Noch kein Pool und keine Platte eingebunden."}</div>`;
+    if (t.view === "cols") return colsView(t, i);
     if (t.view === "photos") return photosView(t);
     if (t.view === "media") return mediaView(t);
     const list = visible(t);
@@ -1818,6 +1859,48 @@
       el.style.left = left + "px"; el.style.top = top + "px";
     });
     return new Promise((res) => { fm.menu = res; });
+  }
+  // Ansichts-Menü wie bei Arke: Layout als Kacheln, Dichte, Schalter – bleibt beim Umschalten offen
+  function viewPop(anchor, i) {
+    const t = tab(i); const el = $(".fm-menu", root());
+    const L = [["details", "list", "Details"], ["list", "menu", "Liste"], ["tiles", "two", "Symbole"], ["cols", "cols", "Spalten"], ["photos", "gallery", "Fotos"], ["media", "play", "Medien"]];
+    const sw = (k, on, l, kbd) => `<button class="fm-vptog" data-vp="${k}"><span>${l}</span>${kbd ? `<kbd>${kbd}</kbd>` : ""}<i class="fm-sw ${on ? "on" : ""}"></i></button>`;
+    const dens = LS.get("density", "normal");
+    el.innerHTML = `<div class="fm-vpop"><div class="fm-vph">Ansicht</div>
+      <div class="fm-vgrid">${L.map(([k, ic, l]) => `<button data-vp="v:${k}" class="${t.view === k ? "on" : ""}">${svg(ic, 16)}<span>${l}</span></button>`).join("")}</div>
+      ${["details", "list", "cols"].includes(t.view) ? `<div class="fm-vph">Dichte</div><div class="fm-vpseg">${[["compact", "Kompakt"], ["normal", "Normal"], ["large", "Groß"]].map(([k, l]) => `<button data-vp="d:${k}" class="${dens === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
+      ${["tiles", "photos"].includes(t.view) ? `<div class="fm-vph" style="display:flex">Bildgröße<span style="margin-left:auto">${LS.get("tileSize", 160)} px</span></div><input type="range" class="fm-vprange" data-vp="ts" min="90" max="360" step="10" value="${LS.get("tileSize", 160)}">` : ""}
+      <hr>
+      ${sw("checks", LS.get("checks", false), "Auswahlkästchen")}
+      ${sw("hid", LS.get("hidden", false), "Ausgeblendete Elemente", "Strg+H")}
+      ${sw("ext", LS.get("showExt", true), "Dateiendungen anzeigen")}
+      ${sw("loc", !LS.get("locOff", false), "Status (Server/Cloud)")}
+      ${t.view === "details" ? `<hr><button class="fm-vptog" data-vp="cols"><span>Spalten auswählen …</span></button>` : ""}</div>`;
+    el.hidden = false; el.classList.add("vp");
+    const z = fm.zoom / 100, R0 = root().getBoundingClientRect(), r = anchor.getBoundingClientRect();
+    let left = (r.left - R0.left) / z, top = (r.bottom + 4 - R0.top) / z;
+    el.style.left = left + "px"; el.style.top = top + "px";
+    requestAnimationFrame(() => { const W = R0.width / z; if (left + el.offsetWidth > W) left = Math.max(4, W - el.offsetWidth - 4); el.style.left = left + "px"; });
+    fm.menu = () => el.classList.remove("vp"); fm._vp = { anchor, i };
+  }
+  async function viewPopAct(k, i) {
+    const t = tab(i);
+    if (k.startsWith("v:")) { t.view = k.slice(2); t.sel.clear(); renderActbar(); if (!["photos", "media"].includes(t.view)) LS.set("view", t.view); t.media = null; renderPane(i); await load(i, true); saveLast(); renderPane(i); }
+    else if (k.startsWith("d:")) { LS.set("density", k.slice(2)); applyDensity(); }
+    else if (k === "checks") { LS.set("checks", !LS.get("checks", false)); applyDensity(); }
+    else if (k === "hid") { LS.set("hidden", !LS.get("hidden", false)); reloadAll(); }
+    else if (k === "ext") { LS.set("showExt", !LS.get("showExt", true)); renderAll(); }
+    else if (k === "loc") { LS.set("locOff", !LS.get("locOff", false)); renderAll(); }
+    else if (k === "cols") { const r = fm._vp.anchor.getBoundingClientRect(); closeMenu(); colMenu({ clientX: r.left, clientY: r.bottom + 4 }); return; }
+    const a = $(`.fm-pane[data-pane="${i}"] [data-a=viewmenu], .fm-top [data-a=viewmenu]`, root()) || fm._vp.anchor;
+    viewPop(a, i);
+  }
+  function applyDensity() {
+    const el = root(); if (!el) return;
+    el.dataset.density = LS.get("density", "normal");
+    el.classList.toggle("checks", !!LS.get("checks", false));
+    el.style.setProperty("--tile", LS.get("tileSize", 160) + "px");
+    el.classList.toggle("ts", LS.get("tileSize", null) != null);
   }
   function closeMenu(v) { const el = $(".fm-menu", root()); if (el) el.hidden = true; if (fm.menu) { const f = fm.menu; fm.menu = null; f(v || null); } }
   async function itemMenu(e, i, rel) {
@@ -3002,11 +3085,17 @@
         if (one && t.sel.size === 1 && t.sel.has(a.rel)) inlineRename(a.i, one);
       }, 550);
     }, true);
+    R.addEventListener("input", (e) => {   // Bildgröße im Ansichts-Menü
+      if (!e.target.matches || !e.target.matches(".fm-menu [data-vp=ts]")) return;
+      LS.set("tileSize", +e.target.value); applyDensity();
+      const h = e.target.previousElementSibling; if (h && h.lastElementChild) h.lastElementChild.textContent = e.target.value + " px";
+    });
     R.addEventListener("click", async (e) => {
       if (e.target.closest(".fm-colrs, .fm-split") || (fm._justResized && Date.now() - fm._justResized < 300)) return;
       if (fm._lassoEnd && Date.now() - fm._lassoEnd < 300) return;   // Ende eines Auswahlrechtecks ist kein Klick
       if (fm.sideOpen && !e.target.closest(".fm-side") && !e.target.closest("[data-a=side]")) { fm.sideOpen = false; applyLook(); return; }
       if (!$(".fm-menu", R).hidden && !e.target.closest(".fm-menu")) closeMenu();
+      const vp = e.target.closest(".fm-menu [data-vp]"); if (vp) { if (vp.type !== "range") viewPopAct(vp.dataset.vp, fm._vp ? fm._vp.i : fm.active); return; }
       const m = e.target.closest("[data-m]"); if (m) { closeMenu(m.dataset.m); return; }
       if (e.target.closest(".fm-modal")) return;
       const el = e.target.closest("[data-a]");
@@ -3066,6 +3155,13 @@
         case "info": fm.info = !fm.info; LS.set("info", fm.info); renderAll(); loadInfo(); break;
         case "theme": fm.theme = R.dataset.theme === "dark" ? "light" : "dark"; if (window.rpSetTheme) window.rpSetTheme(fm.theme); else { LS.set("theme", fm.theme); applyLook(); } renderTop(); break;
         case "tree-tog": { e.stopPropagation(); e.preventDefault(); const k = el.dataset.k; fm.treeOpen.has(k) ? fm.treeOpen.delete(k) : fm.treeOpen.add(k); renderSide(); break; }
+        case "colgo": go(t.root, el.dataset.path, i); break;
+        case "crumbdd": { e.stopPropagation(); const r = el.getBoundingClientRect(); const p0 = el.dataset.path;
+          let dirs = []; try { dirs = (await api("fm/tree?" + q({ root: t.root, path: p0 }))).dirs.filter((d) => !isGhost(t.root, d.path)); } catch (er) { /* egal */ }
+          if (!dirs.length) { toast("Keine Unterordner"); break; }
+          const cur = t.path;
+          const v = await menu(r.left, r.bottom + 4, dirs.slice(0, 60).map((d) => [d.path, cur === d.path || cur.startsWith(d.path + "/") ? "check" : "folder", esc(d.name)]));
+          if (v) go(t.root, v, i); break; }
         case "recent": { const rec = LS.get("recent", []).filter((r) => fm.roots.some((x) => x.id === r.root)); const r = rec[+el.dataset.k]; if (r) openRecent(r, i); break; }
         case "tr-row": { const id = el.dataset.id; const S = fm.trashSel || (fm.trashSel = new Set()); const ids = (fm.trash.items || []).map((x) => x.id);
           if (e.shiftKey && fm._trLast) { const a2 = ids.indexOf(fm._trLast), b2 = ids.indexOf(id); for (let k = Math.min(a2, b2); k <= Math.max(a2, b2); k++) S.add(ids[k]); }
@@ -3106,7 +3202,7 @@
         case "c-share": runAct(i, "share"); break;
         case "newmenu": { const r = el.getBoundingClientRect(); const v = await menu(r.left, r.bottom + 4, [["mkdir", "plus", "Neuer Ordner"], ["newfile", "filep", "Neue Datei"], "-", ["upload", "upl", "Hochladen …"]]);
           if (v === "mkdir") mkdir(i); else if (v === "newfile") newFile(i); else if (v === "upload") { const inp = $(".fm-upl-input", R); inp.dataset.pane = i; inp.click(); } break; }
-        case "viewmenu": { const r = el.getBoundingClientRect();
+        case "viewmenu": if (!PHONE()) { viewPop(el, i); break; } { const r = el.getBoundingClientRect();
           const V = [["list", "list", "Liste"], ["details", "list", "Details"], ["tiles", "two", "Kacheln"], ["photos", "image", "Fotos (Zeitleiste)"], ["media", "play", "Medien"]];
           const v = await menu(r.left, r.bottom + 4, [...V.map(([k, ic, l]) => ["v:" + k, t.view === k ? "check" : ic, l]), "-",
             ["hid", LS.get("hidden", false) ? "check" : "blank", "Versteckte Dateien"], ["ext", LS.get("showExt", true) ? "check" : "blank", "Dateiendungen"], ["loc", LS.get("locOff", false) ? "blank" : "check", "Status (Server/Cloud)"], ["cols", "gear", "Spalten …", t.view !== "details"]]);
