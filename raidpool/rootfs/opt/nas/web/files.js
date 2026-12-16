@@ -670,27 +670,36 @@
   const trashTop = () => document.documentElement.dataset.look !== "windows" && !document.documentElement.classList.contains("frameless");
   const trashHtml = () => `<button class="fm-trashp" data-a="trash" data-drop="trash" title="Markiertes löschen (Entf) – oder Dateien hierher ziehen">${svg("trash", 15)}<span class="fm-trash-l">Löschen</span><span class="fm-trash-d">Hierher ziehen = löschen</span></button>`;
   function navHtml(i, compact) {
-    const t = tab(i); const { act, pct } = xferSum();
-    return `<div class="fm-nav">
+    const t = tab(i); const { act, pct } = xferSum(); const ed = fm.layoutEdit && !PHONE();
+    const tools = (compact || LS.get("paneToolsAlways", false)) && !PHONE();
+    const P = paneToolParts(i);
+    const parts = {
+      nav: `<div class="fm-seg fm-navb"><button data-a="back" ${t.back.length ? "" : "disabled"} aria-label="Zurück" title="Zurück">‹</button>${compact ? "" : `<button data-a="fwd" ${t.fwd.length ? "" : "disabled"} aria-label="Vor" title="Vor">›</button>`}<button data-a="upd" ${t.path || t.root !== PC ? "" : "disabled"} aria-label="Nach oben" title="Nach oben">↑</button>${compact ? "" : `<button data-a="refresh" aria-label="Aktualisieren" title="Aktualisieren">⟳</button>`}</div>`,
+      crumbs: `<div class="fm-crumbs notr">${crumbs(t)}<span style="flex:1"></span>
+        <button class="fm-fav ${fm.favs.some((f) => f.root === t.root && f.path === t.path) ? "fav-on" : ""}" data-a="pin" title="Diesen Ordner an Favoriten anheften" aria-label="Favorit">${svg("star", 14)}</button></div>`,
+      paste: tools ? P.paste : "", mkdir: tools ? P.mkdir : "", sort: tools ? P.sort : "", view: tools ? P.view : "",
+      search: `<label class="fm-search">${svg("search", 14)}<input type="search" data-a="search" placeholder="${esc(t.path ? base(t.path) : rootOf(t.root).name || "")} durchsuchen" value="${esc(t.search ? t.search.q : "")}" aria-label="Suchen"></label>`,
+    };
+    const L = lyGet("nav");
+    const body = L.order.filter((k) => !L.hidden.includes(k)).map((k) => !parts[k] ? (ed && ["paste", "mkdir", "sort", "view"].includes(k) ? `<span class="fm-lyi" draggable="true" data-ly="nav:${k}" title="${esc(NAV_NAMES[k])} – erscheint bei mehreren Spalten"><span class="fm-lyph">${esc(NAV_NAMES[k])}</span></span>` : "")
+      : ed ? `<span class="fm-lyi ${k === "crumbs" ? "grow" : ""}" draggable="true" data-ly="nav:${k}" title="${esc(NAV_NAMES[k])} – ziehen zum Verschieben">${parts[k]}</span>` : parts[k]).join("");
+    return `<div class="fm-nav ${ed ? "fm-lyedit" : ""}" ${ed && i === 0 ? 'data-lylabel="Bereichsleiste"' : ""}>
       ${!compact && window.SOLO && window.rpNarrow ? `<button class="fm-btn round" data-a="ha-menu" aria-label="Menü">${svg("menu", 16)}</button>` : ""}
       ${!compact ? `<button class="fm-btn round fm-only-mobile" data-a="side" aria-label="Ordner">${svg("menu", 16)}</button>` : ""}
-      <div class="fm-seg fm-navb"><button data-a="back" ${t.back.length ? "" : "disabled"} aria-label="Zurück" title="Zurück">‹</button>${compact ? "" : `<button data-a="fwd" ${t.fwd.length ? "" : "disabled"} aria-label="Vor" title="Vor">›</button>`}<button data-a="upd" ${t.path || t.root !== PC ? "" : "disabled"} aria-label="Nach oben" title="Nach oben">↑</button>${compact ? "" : `<button data-a="refresh" aria-label="Aktualisieren" title="Aktualisieren">⟳</button>`}</div>
-      <div class="fm-crumbs notr">${crumbs(t)}<span style="flex:1"></span>
-        <button class="fm-fav ${fm.favs.some((f) => f.root === t.root && f.path === t.path) ? "fav-on" : ""}" data-a="pin" title="Diesen Ordner an Favoriten anheften" aria-label="Favorit">${svg("star", 14)}</button></div>
-      ${compact && !PHONE() ? paneTools(i) : ""}
-      <label class="fm-search">${svg("search", 14)}<input type="search" data-a="search" placeholder="${esc(t.path ? base(t.path) : rootOf(t.root).name || "")} durchsuchen" value="${esc(t.search ? t.search.q : "")}" aria-label="Suchen"></label>
+      ${body}
       ${!compact && (fm.jobs.length || fm.uploads.length || (fm.devJobs || []).length) ? `<button class="fm-pill fm-only-mobile ${act ? "busy" : ""}" data-a="jobs">${svg(act ? "copy" : "down", 14)} ${act ? `${pct} %` : ""}${act ? `<i style="width:${pct}%"></i>` : ""}</button>` : ""}
     </div>`;
   }
   // bei mehreren Bereichen: jeder Bereich hat seine eigenen Werkzeuge (wie bei Arke)
-  function paneTools(i) {
+  function paneToolParts(i) {
     const t = tab(i); const w = t.writable && !fm.readOnly; const media = ["photos", "media"].includes(t.view);
     const VI = { details: "vdet", list: "vdet", tiles: "grid4", cols: "cols", photos: "gallery", media: "play" };
-    return `<span class="fm-ptools">
-      <button class="fm-cmdb ic" data-a="paste" ${fm.clip && w ? "" : "disabled"} title="Einfügen (Strg+V)">${svgPlain("filep", 15)}</button>
-      <button class="fm-cmdb ic" data-a="mkdir-q" ${w ? "" : "disabled"} title="Neuer Ordner">${svgPlain("folder", 15)}</button>
-      ${media ? "" : `<button class="fm-cmdb fm-sortb" data-a="sortmenu" title="Sortieren und gruppieren">${svgPlain("sort", 15)}<span class="fm-sortd">${t.sort.d > 0 ? "▴" : "▾"}</span></button>`}
-      <button class="fm-cmdb fm-sortb" data-a="viewmenu" title="Ansicht">${svgPlain(VI[t.view] || "vdet", 15)}<span class="fm-sortd">▾</span></button></span>`;
+    return {
+      paste: `<button class="fm-cmdb ic" data-a="paste" ${fm.clip && w ? "" : "disabled"} title="Einfügen (Strg+V)">${svgPlain("filep", 15)}</button>`,
+      mkdir: `<button class="fm-cmdb ic" data-a="mkdir-q" ${w ? "" : "disabled"} title="Neuer Ordner">${svgPlain("folder", 15)}</button>`,
+      sort: t.view === "media" ? "" : `<button class="fm-cmdb fm-sortb" data-a="sortmenu" title="Sortieren und gruppieren">${svgPlain("sort", 15)}<span class="fm-sortd">${t.sort.d > 0 ? "▴" : "▾"}</span></button>`,
+      view: `<button class="fm-cmdb fm-sortb" data-a="viewmenu" title="Ansicht">${svgPlain(VI[t.view] || "vdet", 15)}<span class="fm-sortd">▾</span></button>`,
+    };
   }
   function mirChip(t) {
     const m = t && t.mirror; if (!m || !window.rpLoc || t.search) return "";
@@ -703,12 +712,24 @@
   const CMD_DEFAULT = ["newmenu", "upload", "sep1", "cut", "copy", "paste", "rename", "share", "sep2", "sort", "views", "submode", "more", "gap", "undo", "sep3", "split", "info", "trash"];
   const CMD_NAMES = { newmenu: "Neu", upload: "Hochladen", cut: "Ausschneiden", copy: "Kopieren", paste: "Einfügen", rename: "Umbenennen", share: "Link teilen",
     sort: "Sortieren", views: "Ansichten", submode: "Nur Hauptdateien / Alle Dateien", more: "Weitere ⋯", undo: "Rückgängig", split: "Bereiche", info: "Infobereich", trash: "Löschen", sep1: "Trenner", sep2: "Trenner", sep3: "Trenner", gap: "Abstand" };
-  function cmdLayout() {
-    const L = LS.get("cmdLayout", null);
-    if (!L || !Array.isArray(L.order)) return { order: CMD_DEFAULT.slice(), hidden: [] };
-    const order = L.order.filter((k) => CMD_DEFAULT.includes(k)); CMD_DEFAULT.forEach((k) => { if (!order.includes(k) && !(L.hidden || []).includes(k)) order.push(k); });
-    return { order, hidden: (L.hidden || []).filter((k) => CMD_DEFAULT.includes(k)) };
+  // Layout je Bereich: Reihenfolge + Ausgeblendetes (cmd = Befehlsleiste, nav = Bereichsleiste, side = Seitenleiste)
+  const NAV_DEFAULT = ["nav", "crumbs", "paste", "mkdir", "sort", "view", "search"];
+  const NAV_NAMES = { nav: "Zurück / Vor / Nach oben", crumbs: "Pfad", paste: "Einfügen", mkdir: "Neuer Ordner", sort: "Sortieren", view: "Ansicht", search: "Suche" };
+  const SIDE_NAMES = { start: "Start", favs: "Favoriten", trash: "Papierkorb", tabs: "Registerkarten", view: "Ansicht" };
+  const lyDefault = (z) => z === "cmd" ? CMD_DEFAULT : z === "nav" ? NAV_DEFAULT : (fm._sideKeys || []);
+  const lyKey = (z) => z === "cmd" ? "cmdLayout" : z === "nav" ? "navLayout" : "sideLayout";
+  function lyGet(z) {
+    const D = lyDefault(z); const L = LS.get(lyKey(z), null);
+    if (z === "side" && !L) { const h = LS.get("sideHide", []) || []; return { order: D.slice(), hidden: h.slice() }; }
+    if (!L || !Array.isArray(L.order)) return { order: D.slice(), hidden: [] };
+    const hidden = (L.hidden || []).slice();
+    const order = z === "side" ? L.order.slice() : L.order.filter((k) => D.includes(k));
+    D.forEach((k) => { if (!order.includes(k) && !hidden.includes(k)) { const at = D.indexOf(k); let j = order.length; for (let q = at + 1; q < D.length; q++) { const o = order.indexOf(D[q]); if (o >= 0) { j = o; break; } } order.splice(j, 0, k); } });
+    return { order, hidden };
   }
+  const lySet = (z, L) => LS.set(lyKey(z), L);
+  const cmdLayout = () => lyGet("cmd");
+  const sideHide = (k) => lyGet("side").hidden.includes(k);
   function cmdParts(i) {
     const t = tab(i); const s = selItems(t); const w = t.writable && !fm.readOnly; const one = s.length === 1 ? s[0] : null;
     const un = window.undoPeek && window.undoPeek();
@@ -736,78 +757,87 @@
   }
   function cmdHtml(i) {
     const parts = cmdParts(i); const L = cmdLayout(); const ed = fm.layoutEdit;
-    const wrap = (k) => ed ? `<span class="fm-lyi ${k === "gap" ? "gap" : ""}" draggable="true" data-ly="${k}" title="${esc(CMD_NAMES[k] || k)} – ziehen zum Verschieben">${parts[k] || `<span class="fm-lyph">${esc(CMD_NAMES[k] || k)}</span>`}</span>` : parts[k] || "";
-    return `<div class="fm-cmd ${ed ? "fm-lyedit" : ""}">${L.order.filter((k) => !L.hidden.includes(k)).map(wrap).join("")}</div>`;
+    const wrap = (k) => ed ? `<span class="fm-lyi ${k === "gap" ? "gap" : ""}" draggable="true" data-ly="cmd:${k}" title="${esc(CMD_NAMES[k] || k)} – ziehen zum Verschieben">${parts[k] || `<span class="fm-lyph">${esc(CMD_NAMES[k] || k)}</span>`}</span>` : parts[k] || "";
+    return `<div class="fm-cmd ${ed ? "fm-lyedit" : ""}" ${ed ? 'data-lylabel="Befehlsleiste"' : ""}>${L.order.filter((k) => !L.hidden.includes(k)).map(wrap).join("")}</div>`;
   }
   // ------------------------------------------------------------ Layout anpassen (wie Arke)
-  const sideHide = (k) => (LS.get("sideHide", []) || []).includes(k);
   function layoutStart() {
-    fm.layoutEdit = { snap: { cmd: LS.get("cmdLayout", null), side: LS.get("sideHide", []), tabs: LS.get("tabsSide", false) } };
+    fm.layoutEdit = { snap: Object.fromEntries(["cmdLayout", "navLayout", "sideLayout", "sideHide", "tabsSide", "paneToolsAlways"].map((k) => [k, LS.get(k, null)])) };
     closeMenu(); renderAll(); layoutPanel();
   }
   function layoutEnd(keep) {
     const S = fm.layoutEdit && fm.layoutEdit.snap;
-    if (!keep && S) { LS.set("cmdLayout", S.cmd); LS.set("sideHide", S.side); LS.set("tabsSide", S.tabs); }
+    if (!keep && S) for (const k in S) LS.set(k, S[k]);
     fm.layoutEdit = null; const el = $(".fm-lypanel", root()); if (el) el.remove(); renderAll();
     if (keep) toast("Layout gespeichert");
   }
+  const lyName = (z, k) => z === "cmd" ? CMD_NAMES[k] || k : z === "nav" ? NAV_NAMES[k] || k : SIDE_NAMES[k] || (k.startsWith("sec:") ? k.slice(4) : k);
   function layoutPanel() {
     const R = root(); let el = $(".fm-lypanel", R);
     if (!el) { el = document.createElement("div"); el.className = "fm-lypanel"; R.appendChild(el); }
-    const L = cmdLayout(); const sh = LS.get("sideHide", []) || [];
-    const SIDE = [["start", "Start"], ["favs", "Favoriten"], ["trash", "Papierkorb"], ["bars", "Füllstand der Laufwerke"], ["view", "Bereich „Ansicht“"]];
-    el.innerHTML = `<div class="fm-lyhead">${svg("edit", 15)}<b>Layout bearbeiten</b><span class="muted">Schaltflächen oben ziehen zum Verschieben, auf „Ausblenden“ ziehen zum Entfernen; Esc bricht ab.</span><span style="flex:1"></span>
+    const hid = ["cmd", "nav", "side"].flatMap((z) => lyGet(z).hidden.map((k) => [z, k]));
+    const ZL = { cmd: "Befehlsleiste", nav: "Bereichsleiste", side: "Seitenleiste" };
+    el.innerHTML = `<div class="fm-lyhead">${svg("edit", 15)}<b>Layout bearbeiten</b><span class="muted">Schaltflächen und Seitenleisten-Bereiche ziehen zum Verschieben, auf „Ausblenden“ ziehen zum Entfernen; Esc bricht ab.</span><span style="flex:1"></span>
         <button class="fm-cmdb" data-ly-a="reset">${svg("undo", 14)}<span>Alles zurücksetzen</span></button><button class="fm-btn" data-ly-a="cancel">Abbrechen</button><button class="fm-btn primary" data-ly-a="done">Fertig</button></div>
       <div class="fm-lybody">
-        <div class="fm-lycol"><div class="fm-lyh">Ausgeblendete Schaltflächen</div><div class="fm-lyhidden">${L.hidden.length ? L.hidden.map((k) => `<span class="fm-lychip" draggable="true" data-ly="${k}" title="Zurückholen: in die Leiste ziehen oder anklicken">${esc(CMD_NAMES[k] || k)}</span>`).join("") : `<span class="muted">keine</span>`}</div></div>
+        <div class="fm-lycol"><div class="fm-lyh">Ausgeblendet</div><div class="fm-lyhidden">${hid.length ? hid.map(([z, k]) => `<span class="fm-lychip" draggable="true" data-ly="${z}:${esc(k)}" title="Zurückholen: anklicken oder an die gewünschte Stelle ziehen"><small>${ZL[z]}</small> ${esc(lyName(z, k))}</span>`).join("") : `<span class="muted">nichts</span>`}</div></div>
         <div class="fm-lycol"><div class="fm-lyh">Registerkarten</div><div class="fm-lycards">
           <button class="fm-lycard ${LS.get("tabsSide", false) ? "" : "on"}" data-ly-a="tabs-top"><i class="t1"></i>Oben</button>
-          <button class="fm-lycard ${LS.get("tabsSide", false) ? "on" : ""}" data-ly-a="tabs-side"><i class="t2"></i>Links</button></div></div>
-        <div class="fm-lycol"><div class="fm-lyh">Seitenleiste</div>${SIDE.map(([k, l]) => `<button class="fm-vptog" data-ly-a="side" data-k="${k}"><span>${l}</span><i class="fm-sw ${sh.includes(k) ? "" : "on"}"></i></button>`).join("")}</div>
+          <button class="fm-lycard ${LS.get("tabsSide", false) ? "on" : ""}" data-ly-a="tabs-side"><i class="t2"></i>Seitenleiste</button></div></div>
+        <div class="fm-lycol"><div class="fm-lyh">Bereichsleiste</div>
+          <button class="fm-vptog" data-ly-a="ptools"><span>Werkzeuge auch bei einer Spalte</span><i class="fm-sw ${LS.get("paneToolsAlways", false) ? "on" : ""}"></i></button>
+          <button class="fm-vptog" data-ly-a="bars"><span>Füllstand der Laufwerke</span><i class="fm-sw ${lyGet("side").hidden.includes("bars") ? "" : "on"}"></i></button></div>
         <div class="fm-lytrash" data-lytrash="1">${svg("trash", 22)}<span>Zum Ausblenden hier ablegen</span></div>
       </div>`;
     if (!el._wired) {
       el._wired = true;
       el.addEventListener("click", (e) => {
         const a = e.target.closest("[data-ly-a]"); const chip = e.target.closest(".fm-lychip");
-        if (chip) { const L2 = cmdLayout(); L2.hidden = L2.hidden.filter((x) => x !== chip.dataset.ly); const gi = L2.order.indexOf("gap"); if (!L2.order.includes(chip.dataset.ly)) L2.order.splice(gi < 0 ? L2.order.length : gi, 0, chip.dataset.ly); LS.set("cmdLayout", L2); renderAll(); layoutPanel(); return; }
+        if (chip) { const [z, k] = lySplit(chip.dataset.ly); const L = lyGet(z); L.hidden = L.hidden.filter((x) => x !== k); if (!L.order.includes(k)) { const gi = L.order.indexOf("gap"); L.order.splice(z === "cmd" && gi >= 0 ? gi : L.order.length, 0, k); } lySet(z, L); renderAll(); layoutPanel(); return; }
         if (!a) return; const k = a.dataset.lyA;
         if (k === "done") layoutEnd(true); else if (k === "cancel") layoutEnd(false);
-        else if (k === "reset") { LS.set("cmdLayout", null); LS.set("sideHide", []); LS.set("tabsSide", false); renderAll(); layoutPanel(); }
+        else if (k === "reset") { ["cmdLayout", "navLayout", "sideLayout", "sideHide"].forEach((x) => LS.set(x, null)); LS.set("tabsSide", false); LS.set("paneToolsAlways", false); renderAll(); layoutPanel(); }
         else if (k === "tabs-top" || k === "tabs-side") { LS.set("tabsSide", k === "tabs-side"); renderAll(); layoutPanel(); }
-        else if (k === "side") { const h = new Set(LS.get("sideHide", []) || []); h.has(a.dataset.k) ? h.delete(a.dataset.k) : h.add(a.dataset.k); LS.set("sideHide", [...h]); renderSide(); layoutPanel(); }
+        else if (k === "ptools") { LS.set("paneToolsAlways", !LS.get("paneToolsAlways", false)); renderAll(); layoutPanel(); }
+        else if (k === "bars") { const L = lyGet("side"); L.hidden.includes("bars") ? (L.hidden = L.hidden.filter((x) => x !== "bars")) : L.hidden.push("bars"); lySet("side", L); renderSide(); layoutPanel(); }
       });
     }
   }
-  // Ziehen in der Befehlsleiste (nur im Layout-Modus)
+  const lySplit = (v) => { const i = v.indexOf(":"); return [v.slice(0, i), v.slice(i + 1)]; };
+  // Ziehen im Layout-Modus: Befehlsleiste, Bereichsleiste und Seitenleiste – jeweils innerhalb des eigenen Bereichs
   function layoutDnD(R) {
     const $$ = (q, el) => [...(el || document).querySelectorAll(q)];
+    let cur = null;
+    const zoneOf = (el) => el.closest(".fm-cmd") ? "cmd" : el.closest(".fm-nav") ? "nav" : el.closest(".fm-side") ? "side" : null;
+    const clear = () => { $$(".fm-lyi.before, .fm-lyi.after, .fm-lyi.drag", R).forEach((x) => x.classList.remove("before", "after", "drag")); $$(".fm-lytrash", R).forEach((x) => x.classList.remove("on")); };
     R.addEventListener("click", (e) => { if (fm.layoutEdit && e.target.closest && e.target.closest(".fm-lyi")) { e.preventDefault(); e.stopPropagation(); } }, true);
-    const isLy = (e) => fm.layoutEdit && e.dataTransfer && [...e.dataTransfer.types].includes("text/x-rply");
     R.addEventListener("dragstart", (e) => {
       const it = fm.layoutEdit && e.target.closest && e.target.closest("[data-ly]"); if (!it) return;
-      e.stopPropagation(); e.dataTransfer.setData("text/x-rply", it.dataset.ly); e.dataTransfer.effectAllowed = "move"; it.classList.add("drag");
+      e.stopPropagation(); cur = it.dataset.ly; e.dataTransfer.setData("text/x-rply", cur); e.dataTransfer.effectAllowed = "move"; it.classList.add("drag");
     }, true);
     R.addEventListener("dragover", (e) => {
-      if (!isLy(e)) return; e.preventDefault(); e.stopPropagation();
-      $$(".fm-lyi.before, .fm-lyi.after", R).forEach((x) => x.classList.remove("before", "after"));
-      const tr = e.target.closest(".fm-lytrash"); $$(".fm-lytrash", R).forEach((x) => x.classList.toggle("on", !!tr));
-      const it = e.target.closest(".fm-lyi"); if (!it) return;
-      const r = it.getBoundingClientRect(); it.classList.add(e.clientX < r.left + r.width / 2 ? "before" : "after");
+      if (!fm.layoutEdit || !cur) return; e.preventDefault(); e.stopPropagation();
+      clear(); const src = R.querySelector(`[data-ly="${CSS.escape(cur)}"]`); if (src) src.classList.add("drag");
+      if (e.target.closest(".fm-lytrash")) { $$(".fm-lytrash", R).forEach((x) => x.classList.add("on")); return; }
+      const it = e.target.closest(".fm-lyi"); if (!it || lySplit(it.dataset.ly)[0] !== lySplit(cur)[0]) return;
+      const r = it.getBoundingClientRect(); const vert = lySplit(cur)[0] === "side";
+      it.classList.add(vert ? (e.clientY < r.top + r.height / 2 ? "before" : "after") : (e.clientX < r.left + r.width / 2 ? "before" : "after"));
     }, true);
     R.addEventListener("drop", (e) => {
-      if (!isLy(e)) return; e.preventDefault(); e.stopPropagation();
-      const k = e.dataTransfer.getData("text/x-rply"); const L = cmdLayout();
+      if (!fm.layoutEdit || !cur) return; e.preventDefault(); e.stopPropagation();
+      const [z, k] = lySplit(cur); cur = null; clear(); const L = lyGet(z);
       if (e.target.closest(".fm-lytrash")) { L.order = L.order.filter((x) => x !== k); if (!L.hidden.includes(k)) L.hidden.push(k); }
       else {
-        const it = e.target.closest(".fm-lyi"); if (!it && !e.target.closest(".fm-cmd")) return;
+        const it = e.target.closest(".fm-lyi"); const zt = zoneOf(e.target);
+        if (zt !== z) return;
         L.hidden = L.hidden.filter((x) => x !== k); L.order = L.order.filter((x) => x !== k);
-        if (it && it.dataset.ly !== k) { const r = it.getBoundingClientRect(); let j = L.order.indexOf(it.dataset.ly); if (e.clientX >= r.left + r.width / 2) j++; L.order.splice(j, 0, k); }
+        const [, kt] = it ? lySplit(it.dataset.ly) : [null, null];
+        if (it && kt !== k) { const r = it.getBoundingClientRect(); let j = L.order.indexOf(kt); if (z === "side" ? e.clientY >= r.top + r.height / 2 : e.clientX >= r.left + r.width / 2) j++; L.order.splice(j, 0, k); }
         else L.order.push(k);
       }
-      LS.set("cmdLayout", L); renderAll(); layoutPanel();
+      lySet(z, L); renderAll(); layoutPanel();
     }, true);
-    R.addEventListener("dragend", () => { $$(".fm-lyi.before, .fm-lyi.after, .drag", R).forEach((x) => x.classList.remove("before", "after", "drag")); $$(".fm-lytrash", R).forEach((x) => x.classList.remove("on")); }, true);
+    R.addEventListener("dragend", () => { cur = null; clear(); }, true);
   }
   // Handy (Android-App): oben Suche, Pfad als Chips, Filter-Chips – bei Auswahl eine Auswahlleiste
   function phoneTop(i) {
@@ -869,7 +899,9 @@
     const el = $(".fm-side", root()); if (!el) return;
     const t = tab();
     const cur = t ? t.root + "|" + t.path : "";
-    const out = [];
+    const blocks = []; let out = [];
+    const blk = (k) => { out = []; blocks.push([k, out]); };
+    let pcSec = false;
     const node = (rootId, path, label, kind, depth, meta) => {
       const k = rootId + "|" + path;
       const open = fm.treeOpen.has(k);
@@ -884,8 +916,8 @@
       if (open && kids === "loading") out.push(`<div class="fm-tn muted" style="padding-left:${26 + depth * 14}px">…</div>`);
     };
     const tiles = !PHONE();   // wie Arke: Favoriten als kleine Kacheln
-    if (!sideHide("start")) out.push(`<a class="fm-tn fm-start ${cur === PC + "|" ? "on" : ""}" data-a="tree-go" data-root="${PC}" data-path="" title="Übersicht über alle Orte">${svg("home", 15)}<span class="fm-tl">Start</span></a>`);
-    const favsHidden = sideHide("favs");
+    blk("start"); out.push(`<a class="fm-tn fm-start ${cur === PC + "|" ? "on" : ""}" data-a="tree-go" data-root="${PC}" data-path="" title="Übersicht über alle Orte">${svg("home", 15)}<span class="fm-tl">Start</span></a>`);
+    const favsHidden = false; blk("favs");
     if (!favsHidden) out.push(`<div class="fm-favs ${tiles ? "tiles" : ""}" data-drop="fav"><div class="fm-sec">${svg("star", 11)} Favoriten</div>`);
     if (!favsHidden && tiles && fm.favs.length) out.push(`<div class="fm-ftiles">${fm.favs.map((f) => `<a class="fm-ft ${f.root + "|" + f.path === cur ? "on" : ""}" data-a="tree-go" data-root="${esc(f.root)}" data-path="${esc(f.path)}" data-drop="tree" data-fav="${esc(f.root + "|" + f.path)}" draggable="true" title="${esc(f.name)}">
         ${f.path ? folderIco(f.root, f.path, 22, f.name) : winRoot(f.root) ? shellRootIco(f.root, 20, rootIco(rootOf(f.root))) : ico(rootIco(rootOf(f.root)), 22)}<span class="notr">${esc(f.name)}</span><span class="fm-x" data-a="unfav" data-k="${esc(f.root + "|" + f.path)}" title="Von Favoriten lösen">✕</span></a>`).join("")}</div>`);
@@ -893,7 +925,8 @@
         <span class="fm-chev"></span>${f.path ? folderIco(f.root, f.path, 22, f.name) : winRoot(f.root) ? shellRootIco(f.root, 20, rootIco(rootOf(f.root))) : ico(rootIco(rootOf(f.root)), 22)}<span class="fm-tl notr">${esc(f.name)}</span><span class="fm-x" data-a="unfav" data-k="${esc(f.root + "|" + f.path)}" title="Von Favoriten lösen">✕</span></a>`);
     if (!favsHidden && !fm.favs.length) out.push(`<div class="fm-favhint">Ordner hierher ziehen oder per Rechtsklick „An Favoriten anheften“</div>`);
     if (!favsHidden) out.push(`</div>`);
-    if (((!fm.limited && fm.roots.some((r) => r.kind === "pool")) || LOCALBIN()) && !sideHide("trash")) {
+    blk("trash");
+    if ((!fm.limited && fm.roots.some((r) => r.kind === "pool")) || LOCALBIN()) {
       if (!fm._trT || Date.now() - fm._trT > 60000) { fm._trT = Date.now(); loadTrash(false); }
       const T = { total: binTotal() };
       out.push(`<a class="fm-tn fm-binside ${cur === TRASH + "|" ? "on" : ""}" style="padding-left:6px" data-a="tree-go" data-root="${TRASH}" data-path="" data-drop="trash" title="Papierkorb – Gelöschtes zurückholen">
@@ -902,14 +935,16 @@
     const secs = [[window.rpAndroid ? "Dieses Gerät" : "Dieser PC", (r) => r.local && !r.cloud], ["Cloud", (r) => (r.local && r.cloud) || (!r.local && r.kind === "cloud")], ["Meine Freigaben", (r) => !r.local && r.kind === "share"], ["Home Assistant", (r) => !r.local && r.kind === "ha"], ["Pools", (r) => !r.local && r.kind === "pool"], ["Weitere Platten", (r) => !r.local && (r.kind === "disk" || r.kind === "usb")], ["Netzwerk", (r) => !r.local && r.kind === "net"]];
     for (const [title, f] of secs) {
       const rs = fm.roots.filter(f); if (!rs.length) continue;
-      out.push(title === "Dieser PC" || (!window.rpHost && !out.some((x) => x.includes("fm-sec-pc"))) ? `<a class="fm-sec fm-sec-pc" data-a="tree-go" data-root="${PC}" data-path="" title="${esc(pcName())} – alle Orte im Überblick">${title}</a>` : `<div class="fm-sec">${title}</div>`);
+      blk("sec:" + title); const pcHere = title === "Dieser PC" || (!window.rpHost && !pcSec); if (pcHere) pcSec = true;
+      out.push(pcHere ? `<a class="fm-sec fm-sec-pc" data-a="tree-go" data-root="${PC}" data-path="" title="${esc(pcName())} – alle Orte im Überblick">${title}</a>` : `<div class="fm-sec">${title}</div>`);
       for (const r of rs) node(r.id, "", r.name, rootIco(r), 0, r.local && r.cloud ? "dieser PC" : r.total ? fmtBytes(r.free) + " frei" : r.mounted ? (r.kind === "cloud" ? "Server" : "") : "aus");
     }
-    if (!fm.roots.length) out.push(fm.limited
+    if (!fm.roots.length) { blk("empty"); out.push(fm.limited
       ? `<div class="fm-empty">${fm.smbUser ? "Für dich ist noch kein Ordner freigegeben." : "Zu deinem Home-Assistant-Konto gibt es noch keinen Freigabe-Benutzer."}
           <div class="fm-xs" style="margin-top:6px;white-space:normal">${fm.smbUser ? "Ein Administrator kann dir im Reiter „Freigaben“ Zugriff geben." : "Ein Administrator kann ihn im Reiter „Freigaben“ anlegen (gleicher Name wie in Home Assistant, z. B. über „Aus Home Assistant übernehmen“)."}</div></div>`
-      : `<div class="fm-empty">Noch kein Pool und keine Platte eingebunden.</div>`);
+      : `<div class="fm-empty">Noch kein Pool und keine Platte eingebunden.</div>`); }
     if (tabsSide()) {
+      blk("tabs");
       const n = mobile() ? 1 : fm.split;
       out.push(`<div class="fm-sec fm-tabsec">${svg("sidebar", 11)} Registerkarten<span style="flex:1"></span><button class="fm-secb" data-a="tab-new" title="Neuer Tab">${svg("plus", 13)}</button><button class="fm-secb" data-a="tabs-top" title="Registerkarten wieder oben zeigen">${svg("up", 13)}</button></div>`);
       for (let j = 0; j < n; j++) {
@@ -920,10 +955,16 @@
             <span class="fm-chev"></span>${ico(x.path ? "folder" : rootIco(r), 20)}<span class="fm-tl notr">${esc(x.path ? base(x.path) : r.name)}</span>${p.tabs.length > 1 ? `<span class="fm-x" data-a="tab-close" data-k="${k}" title="Tab schließen">✕</span>` : ""}</a>`); });
       }
     }
-    if (!sideHide("view")) out.push(`<div class="fm-sec">Ansicht</div>
+    blk("view"); out.push(`<div class="fm-sec">Ansicht</div>
       <label class="fm-chk"><input type="checkbox" data-a="hidden" ${LS.get("hidden", false) ? "checked" : ""}> Versteckte Dateien zeigen</label>
       <label class="fm-chk fm-vtm">Video-Vorschaubilder <select data-a="vthumb">${[[0, "aus"], [2, "bis 2 GB"], [5, "bis 5 GB"], [10, "bis 10 GB"], [20, "bis 20 GB"], [-1, "alle"]].map(([v, n]) => `<option value="${v}" ${LS.get("vthumbMax", 10) === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>`);
-    el.innerHTML = out.join("");
+    // Reihenfolge und Sichtbarkeit aus „Layout anpassen“
+    fm._sideKeys = blocks.map((b) => b[0]).filter((k) => k !== "empty");
+    const L = lyGet("side"); const ed = fm.layoutEdit && !PHONE();
+    const rank = (k) => { const j = L.order.indexOf(k); return j < 0 ? 1e3 + fm._sideKeys.indexOf(k) : j; };
+    const sorted = blocks.filter(([k, o]) => o.length && !L.hidden.includes(k)).sort((a, b) => rank(a[0]) - rank(b[0]));
+    el.classList.toggle("fm-lyedit", !!ed); if (ed) el.dataset.lylabel = "Seitenleistenbereiche"; else delete el.dataset.lylabel;
+    el.innerHTML = sorted.map(([k, o]) => ed && k !== "empty" ? `<div class="fm-lyi fm-lyside" draggable="true" data-ly="side:${esc(k)}" title="${esc(lyName("side", k))} – ziehen zum Verschieben">${o.join("")}</div>` : o.join("")).join("");
   }
 
   // ------------------------------------------------------------ Bereiche

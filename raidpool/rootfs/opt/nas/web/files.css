@@ -1411,3 +1411,21 @@ html[data-look="windows"] .fm-panes:not(.n1) .fm-pane.active > .fm-tabs .fm-tab.
 .fm-pane.tab-drop { position: relative; }
 .fm-tab.tab-dragging { opacity: .45; }
 html[data-look="windows"] .fm-panes:not(.n1) .fm-pane::after, html[data-look="windows"] .fm-pane.tab-drop::after { inset: 2px; border-radius: 8px; }
+/* Layout anpassen: Bereichsleiste und Seitenleiste */
+.fm-lyi.grow { flex: 1; min-width: 120px; }
+.fm-lyi.grow > .fm-crumbs { flex: 1; }
+.fm-nav.fm-lyedit { outline: 1.5px dashed var(--acc); outline-offset: -2px; border-radius: 8px; gap: 4px; }
+.fm-side.fm-lyedit { outline: 1.5px dashed var(--acc); outline-offset: -3px; }
+.fm-lyi.fm-lyside { display: block; padding: 2px; margin: 3px 2px; border-radius: 8px; }
+.fm-lyi.fm-lyside.before { box-shadow: inset 0 3px 0 var(--acc); }
+.fm-lyi.fm-lyside.after { box-shadow: inset 0 -3px 0 var(--acc); }
+[data-lylabel] { position: relative; }
+.fm-cmd[data-lylabel]::before, .fm-nav[data-lylabel]::before, .fm-side[data-lylabel]::before { content: attr(data-lylabel); position: absolute; z-index: 9; top: -2px; left: 10px; transform: translateY(-50%);
+  background: var(--acc); color: var(--on-acc, #fff); font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
+.fm-side[data-lylabel]::before { top: 8px; left: auto; right: 8px; transform: none; }
+.fm-lychip small { opacity: .6; margin-right: 4px; }
+/* Ansichts-Schnellwahl als zusammengehörige Gruppe */
+.fm-vquick { display: inline-flex; align-items: center; gap: 1px; padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+html[data-look="windows"] .fm-vquick { background: rgba(0,0,0,.28); border: 1px solid var(--L-line, var(--line)); }
+html[data-look="windows"] .fm-vquick .fm-cmdb.on { background: color-mix(in srgb, var(--L-acc, var(--acc)) 22%, transparent); }
+.fm-cmd[data-lylabel]::before { left: auto; right: 14px; top: auto; bottom: -2px; transform: translateY(50%); }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.56.82 – Layout anpassen für alle Leisten
+- „Layout anpassen“ umfasst jetzt alles wie bei Arke: Befehlsleiste, Bereichsleiste (Zurück/Vor, Pfad, Einfügen,
+  Neuer Ordner, Sortieren, Ansicht, Suche) und die Bereiche der Seitenleiste (Start, Favoriten, Papierkorb, Cloud,
+  Pools … , Registerkarten, Ansicht) lassen sich per Ziehen umsortieren und ausblenden; beschriftete Zonen zeigen, was
+  sich anpassen lässt.
+- Registerkarten oben oder in der Seitenleiste, Werkzeuge der Bereichsleiste wahlweise auch bei einer Spalte.
+- Die Ansichts-Schnellwahl ist dunkler hinterlegt und wirkt als zusammengehörige Gruppe.
+- Windows-App 0.11.80, Android-App 0.5.6.
+
 ## 0.56.81 – Aktive Spalte, Registerkarten ziehen
 - Mehrere Spalten: die aktive Spalte ist farbig hinterlegt und umrandet (wie die aktive Registerkarte).
 - Registerkarten verschieben: die ganze Zielspalte färbt sich mit gestrichelter Umrandung (wie bei Arke), passend zur
