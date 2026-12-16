@@ -620,6 +620,9 @@
   }
   const filesOf = (t) => (t.search ? t.search.results : t.items);
   const selItems = (t = tab()) => filesOf(t).filter((x) => t.sel.has(x.rel));
+  // Auswahl für die Leisten – im Layout-Modus wahlweise als Vorschau „Nichts ausgewählt“ / „Dateien ausgewählt“
+  const barSel = (t) => { const pv = fm.layoutEdit && fm.layoutEdit.preview;
+    if (pv === "none") return []; if (pv === "sel" || pv === "all") { const f = filesOf(t); const x = f.find((y) => !y.dir) || f[0]; return x ? [x] : []; } return selItems(t); };
 
   // ------------------------------------------------------------ Darstellung: oben
   // Ein Bereich: Tabs über die volle Breite, darunter Adresse/Suche und Befehlsleiste (wie der Windows-Explorer).
@@ -673,17 +676,17 @@
     const t = tab(i); const { act, pct } = xferSum(); const ed = fm.layoutEdit && !PHONE();
     const tools = (compact || LS.get("paneToolsAlways", false)) && !PHONE();
     const P = paneToolParts(i);
-    const parts = {
+    const parts = Object.assign({}, cmdParts(i), {
       nav: `<div class="fm-seg fm-navb"><button data-a="back" ${t.back.length ? "" : "disabled"} aria-label="Zurück" title="Zurück">‹</button>${compact ? "" : `<button data-a="fwd" ${t.fwd.length ? "" : "disabled"} aria-label="Vor" title="Vor">›</button>`}<button data-a="upd" ${t.path || t.root !== PC ? "" : "disabled"} aria-label="Nach oben" title="Nach oben">↑</button>${compact ? "" : `<button data-a="refresh" aria-label="Aktualisieren" title="Aktualisieren">⟳</button>`}</div>`,
       crumbs: `<div class="fm-crumbs notr">${crumbs(t)}<span style="flex:1"></span>
         <button class="fm-fav ${fm.favs.some((f) => f.root === t.root && f.path === t.path) ? "fav-on" : ""}" data-a="pin" title="Diesen Ordner an Favoriten anheften" aria-label="Favorit">${svg("star", 14)}</button></div>`,
-      paste: tools ? P.paste : "", mkdir: tools ? P.mkdir : "", sort: tools ? P.sort : "", view: tools ? P.view : "",
-      search: `<label class="fm-search">${svg("search", 14)}<input type="search" data-a="search" placeholder="${esc(t.path ? base(t.path) : rootOf(t.root).name || "")} durchsuchen" value="${esc(t.search ? t.search.q : "")}" aria-label="Suchen"></label>`,
-    };
+      paste: tools || navMoved("paste") ? P.paste : "", mkdir: tools || navMoved("mkdir") ? P.mkdir : "", sort: tools || navMoved("sort") ? P.sort : "", view: tools || navMoved("view") ? P.view : "",
+      search: navExtra(i).search,
+    });
     const L = lyGet("nav");
     const body = L.order.filter((k) => !L.hidden.includes(k)).map((k) => !parts[k] ? (ed && ["paste", "mkdir", "sort", "view"].includes(k) ? `<span class="fm-lyi" draggable="true" data-ly="nav:${k}" title="${esc(NAV_NAMES[k])} – erscheint bei mehreren Spalten"><span class="fm-lyph">${esc(NAV_NAMES[k])}</span></span>` : "")
-      : ed ? `<span class="fm-lyi ${k === "crumbs" ? "grow" : ""}" draggable="true" data-ly="nav:${k}" title="${esc(NAV_NAMES[k])} – ziehen zum Verschieben">${parts[k]}</span>` : parts[k]).join("");
-    return `<div class="fm-nav ${ed ? "fm-lyedit" : ""}" ${ed && i === 0 ? 'data-lylabel="Bereichsleiste"' : ""}>
+      : ed ? `<span class="fm-lyi ${k === "crumbs" ? "grow" : k === "gap" ? "gap" : ""}" draggable="true" data-ly="nav:${k}" title="${esc(NAV_NAMES[k] || CMD_NAMES[k] || k)} – ziehen zum Verschieben">${parts[k]}</span>` : parts[k]).join("");
+    return `<div class="fm-nav ${ed ? "fm-lyedit" : ""} ${ed && fm.layoutEdit.preview === "all" ? "fm-lyall" : ""} ${LS.get("hideOff", false) ? "fm-hideoff" : ""}" ${ed && i === 0 ? 'data-lylabel="Bereichsleiste"' : ""}>
       ${!compact && window.SOLO && window.rpNarrow ? `<button class="fm-btn round" data-a="ha-menu" aria-label="Menü">${svg("menu", 16)}</button>` : ""}
       ${!compact ? `<button class="fm-btn round fm-only-mobile" data-a="side" aria-label="Ordner">${svg("menu", 16)}</button>` : ""}
       ${body}
@@ -691,6 +694,16 @@
     </div>`;
   }
   // bei mehreren Bereichen: jeder Bereich hat seine eigenen Werkzeuge (wie bei Arke)
+  const navMoved = (k) => ((LS.get("cmdLayout", null) || {}).moved || []).includes(k);
+  // Teile der Bereichsleiste, die auch in der Befehlsleiste stehen dürfen
+  function navExtra(i) {
+    const t = tab(i);
+    return {
+      search: `<label class="fm-search">${svg("search", 14)}<input type="search" data-a="search" placeholder="${esc(t.path ? base(t.path) : rootOf(t.root).name || "")} durchsuchen" value="${esc(t.search ? t.search.q : "")}" aria-label="Suchen"></label>`,
+      nav: `<div class="fm-seg fm-navb"><button data-a="back" ${t.back.length ? "" : "disabled"} aria-label="Zurück" title="Zurück">‹</button><button data-a="fwd" ${t.fwd.length ? "" : "disabled"} aria-label="Vor" title="Vor">›</button><button data-a="upd" ${t.path || t.root !== PC ? "" : "disabled"} aria-label="Nach oben" title="Nach oben">↑</button><button data-a="refresh" aria-label="Aktualisieren" title="Aktualisieren">⟳</button></div>`,
+      crumbs: `<div class="fm-crumbs notr">${crumbs(t)}<span style="flex:1"></span></div>`,
+    };
+  }
   function paneToolParts(i) {
     const t = tab(i); const w = t.writable && !fm.readOnly; const media = ["photos", "media"].includes(t.view);
     const VI = { details: "vdet", list: "vdet", tiles: "grid4", cols: "cols", photos: "gallery", media: "play" };
@@ -721,17 +734,20 @@
   function lyGet(z) {
     const D = lyDefault(z); const L = LS.get(lyKey(z), null);
     if (z === "side" && !L) { const h = LS.get("sideHide", []) || []; return { order: D.slice(), hidden: h.slice() }; }
-    if (!L || !Array.isArray(L.order)) return { order: D.slice(), hidden: [] };
+    if (!L || !Array.isArray(L.order)) return { order: D.slice(), hidden: [], moved: [] };
     const hidden = (L.hidden || []).slice();
-    const order = z === "side" ? L.order.slice() : L.order.filter((k) => D.includes(k));
-    D.forEach((k) => { if (!order.includes(k) && !hidden.includes(k)) { const at = D.indexOf(k); let j = order.length; for (let q = at + 1; q < D.length; q++) { const o = order.indexOf(D[q]); if (o >= 0) { j = o; break; } } order.splice(j, 0, k); } });
-    return { order, hidden };
+    const ALL = CMD_DEFAULT.concat(NAV_DEFAULT);
+    const order = z === "side" ? L.order.slice() : L.order.filter((k) => ALL.includes(k));
+    // in die andere Leiste verschoben: dort nicht wieder hinzufügen
+    const moved = new Set(L.moved || []);   // aus dieser Leiste in die andere verschoben
+    D.forEach((k) => { if (!order.includes(k) && !hidden.includes(k) && !moved.has(k)) { const at = D.indexOf(k); let j = order.length; for (let q = at + 1; q < D.length; q++) { const o = order.indexOf(D[q]); if (o >= 0) { j = o; break; } } order.splice(j, 0, k); } });
+    return { order, hidden, moved: (L.moved || []).slice() };
   }
   const lySet = (z, L) => LS.set(lyKey(z), L);
   const cmdLayout = () => lyGet("cmd");
   const sideHide = (k) => lyGet("side").hidden.includes(k);
   function cmdParts(i) {
-    const t = tab(i); const s = selItems(t); const w = t.writable && !fm.readOnly; const one = s.length === 1 ? s[0] : null;
+    const t = tab(i); const s = barSel(t); const w = t.writable && !fm.readOnly; const one = s.length === 1 ? s[0] : null;
     const un = window.undoPeek && window.undoPeek();
     const b = (a, icon, label, dis, text, extra = "") => `<button class="fm-cmdb ${text ? "" : "ic"}" data-a="${a}" ${dis ? "disabled" : ""} title="${esc(label)}" aria-label="${esc(label)}" ${extra}>${svg(icon, 15)}${text ? `<span class="fm-hide-narrow">${text}</span>` : ""}</button>`;
     const media = ["photos", "media"].includes(t.view); const multi = !wide() && fm.split > 1;
@@ -756,13 +772,14 @@
     };
   }
   function cmdHtml(i) {
-    const parts = cmdParts(i); const L = cmdLayout(); const ed = fm.layoutEdit;
-    const wrap = (k) => ed ? `<span class="fm-lyi ${k === "gap" ? "gap" : ""}" draggable="true" data-ly="cmd:${k}" title="${esc(CMD_NAMES[k] || k)} – ziehen zum Verschieben">${parts[k] || `<span class="fm-lyph">${esc(CMD_NAMES[k] || k)}</span>`}</span>` : parts[k] || "";
-    return `<div class="fm-cmd ${ed ? "fm-lyedit" : ""}" ${ed ? 'data-lylabel="Befehlsleiste"' : ""}>${L.order.filter((k) => !L.hidden.includes(k)).map(wrap).join("")}</div>`;
+    const parts = Object.assign({}, paneToolParts(i), navExtra(i), cmdParts(i)); const L = cmdLayout(); const ed = fm.layoutEdit;
+    const nm = (k) => CMD_NAMES[k] || NAV_NAMES[k] || k;
+    const wrap = (k) => ed ? `<span class="fm-lyi ${k === "gap" ? "gap" : k === "crumbs" ? "grow" : ""}" draggable="true" data-ly="cmd:${k}" title="${esc(nm(k))} – ziehen zum Verschieben">${parts[k] || `<span class="fm-lyph">${esc(nm(k))}</span>`}</span>` : parts[k] || "";
+    return `<div class="fm-cmd ${ed ? "fm-lyedit" : ""} ${ed && fm.layoutEdit.preview === "all" ? "fm-lyall" : ""} ${LS.get("hideOff", false) ? "fm-hideoff" : ""}" ${ed ? 'data-lylabel="Befehlsleiste"' : ""}>${L.order.filter((k) => !L.hidden.includes(k)).map(wrap).join("")}</div>`;
   }
   // ------------------------------------------------------------ Layout anpassen (wie Arke)
   function layoutStart() {
-    fm.layoutEdit = { snap: Object.fromEntries(["cmdLayout", "navLayout", "sideLayout", "sideHide", "tabsSide", "paneToolsAlways"].map((k) => [k, LS.get(k, null)])) };
+    fm.layoutEdit = { preview: "all", snap: Object.fromEntries(["cmdLayout", "navLayout", "sideLayout", "sideHide", "tabsSide", "paneToolsAlways", "hideOff"].map((k) => [k, LS.get(k, null)])) };
     closeMenu(); renderAll(); layoutPanel();
   }
   function layoutEnd(keep) {
@@ -781,6 +798,8 @@
         <button class="fm-cmdb" data-ly-a="reset">${svg("undo", 14)}<span>Alles zurücksetzen</span></button><button class="fm-btn" data-ly-a="cancel">Abbrechen</button><button class="fm-btn primary" data-ly-a="done">Fertig</button></div>
       <div class="fm-lybody">
         <div class="fm-lycol"><div class="fm-lyh">Ausgeblendet</div><div class="fm-lyhidden">${hid.length ? hid.map(([z, k]) => `<span class="fm-lychip" draggable="true" data-ly="${z}:${esc(k)}" title="Zurückholen: anklicken oder an die gewünschte Stelle ziehen"><small>${ZL[z]}</small> ${esc(lyName(z, k))}</span>`).join("") : `<span class="muted">nichts</span>`}</div></div>
+        <div class="fm-lycol"><div class="fm-lyh">Leisten in der Vorschau</div><div class="fm-lypv">${[["all", "Alle Schaltflächen"], ["none", "Nichts ausgewählt"], ["sel", "Dateien ausgewählt"]].map(([k, l]) => `<button class="fm-lypvb ${(fm.layoutEdit.preview || "all") === k ? "on" : ""}" data-ly-a="pv" data-v="${k}">${l}</button>`).join("")}</div>
+          <button class="fm-vptog" data-ly-a="hideoff"><span>Nicht verfügbare Schaltflächen ausblenden</span><i class="fm-sw ${LS.get("hideOff", false) ? "on" : ""}"></i></button></div>
         <div class="fm-lycol"><div class="fm-lyh">Registerkarten</div><div class="fm-lycards">
           <button class="fm-lycard ${LS.get("tabsSide", false) ? "" : "on"}" data-ly-a="tabs-top"><i class="t1"></i>Oben</button>
           <button class="fm-lycard ${LS.get("tabsSide", false) ? "on" : ""}" data-ly-a="tabs-side"><i class="t2"></i>Seitenleiste</button></div></div>
@@ -796,8 +815,10 @@
         if (chip) { const [z, k] = lySplit(chip.dataset.ly); const L = lyGet(z); L.hidden = L.hidden.filter((x) => x !== k); if (!L.order.includes(k)) { const gi = L.order.indexOf("gap"); L.order.splice(z === "cmd" && gi >= 0 ? gi : L.order.length, 0, k); } lySet(z, L); renderAll(); layoutPanel(); return; }
         if (!a) return; const k = a.dataset.lyA;
         if (k === "done") layoutEnd(true); else if (k === "cancel") layoutEnd(false);
-        else if (k === "reset") { ["cmdLayout", "navLayout", "sideLayout", "sideHide"].forEach((x) => LS.set(x, null)); LS.set("tabsSide", false); LS.set("paneToolsAlways", false); renderAll(); layoutPanel(); }
+        else if (k === "reset") { ["cmdLayout", "navLayout", "sideLayout", "sideHide", "hideOff"].forEach((x) => LS.set(x, null)); LS.set("tabsSide", false); LS.set("paneToolsAlways", false); renderAll(); layoutPanel(); }
         else if (k === "tabs-top" || k === "tabs-side") { LS.set("tabsSide", k === "tabs-side"); renderAll(); layoutPanel(); }
+        else if (k === "pv") { fm.layoutEdit.preview = a.dataset.v; renderAll(); layoutPanel(); }
+        else if (k === "hideoff") { LS.set("hideOff", !LS.get("hideOff", false)); renderAll(); layoutPanel(); }
         else if (k === "ptools") { LS.set("paneToolsAlways", !LS.get("paneToolsAlways", false)); renderAll(); layoutPanel(); }
         else if (k === "bars") { const L = lyGet("side"); L.hidden.includes("bars") ? (L.hidden = L.hidden.filter((x) => x !== "bars")) : L.hidden.push("bars"); lySet("side", L); renderSide(); layoutPanel(); }
       });
@@ -829,11 +850,17 @@
       if (e.target.closest(".fm-lytrash")) { L.order = L.order.filter((x) => x !== k); if (!L.hidden.includes(k)) L.hidden.push(k); }
       else {
         const it = e.target.closest(".fm-lyi"); const zt = zoneOf(e.target);
-        if (zt !== z) return;
+        if (!zt || (zt !== z && (zt === "side" || z === "side"))) return;
         L.hidden = L.hidden.filter((x) => x !== k); L.order = L.order.filter((x) => x !== k);
+        const T = zt === z ? L : lyGet(zt);
+        if (zt !== z) {   // in die andere Leiste: hier merken, dass es verschoben wurde
+          L.moved = [...new Set((L.moved || []).concat(k))]; T.moved = (T.moved || []).filter((x) => x !== k);
+          T.order = T.order.filter((x) => x !== k); T.hidden = T.hidden.filter((x) => x !== k);
+        }
         const [, kt] = it ? lySplit(it.dataset.ly) : [null, null];
-        if (it && kt !== k) { const r = it.getBoundingClientRect(); let j = L.order.indexOf(kt); if (z === "side" ? e.clientY >= r.top + r.height / 2 : e.clientX >= r.left + r.width / 2) j++; L.order.splice(j, 0, k); }
-        else L.order.push(k);
+        if (it && kt !== k) { const r = it.getBoundingClientRect(); let j = T.order.indexOf(kt); if (zt === "side" ? e.clientY >= r.top + r.height / 2 : e.clientX >= r.left + r.width / 2) j++; T.order.splice(j, 0, k); }
+        else T.order.push(k);
+        if (zt !== z) lySet(zt, T);
       }
       lySet(z, L); renderAll(); layoutPanel();
     }, true);

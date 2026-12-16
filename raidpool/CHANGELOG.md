@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.56.83 – Layout: zwischen Leisten verschieben, Vorschau
+- Layout anpassen: Schaltflächen lassen sich zwischen Befehlsleiste und Bereichsleiste verschieben (z. B. „Hochladen“
+  in die Adresszeile oder die Suche nach oben).
+- Vorschau der Leisten wie bei Arke: „Alle Schaltflächen“, „Nichts ausgewählt“, „Dateien ausgewählt“.
+- Neuer Schalter „Nicht verfügbare Schaltflächen ausblenden“: statt ausgegraut erscheinen Schaltflächen nur, wenn sie
+  gerade nutzbar sind (z. B. Kopieren erst mit Auswahl).
+- Windows-App 0.11.81, Android-App 0.5.7.
+
 ## 0.56.82 – Layout anpassen für alle Leisten
 - „Layout anpassen“ umfasst jetzt alles wie bei Arke: Befehlsleiste, Bereichsleiste (Zurück/Vor, Pfad, Einfügen,
   Neuer Ordner, Sortieren, Ansicht, Suche) und die Bereiche der Seitenleiste (Start, Favoriten, Papierkorb, Cloud,

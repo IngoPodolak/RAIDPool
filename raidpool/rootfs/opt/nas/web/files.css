@@ -1429,3 +1429,9 @@ html[data-look="windows"] .fm-panes:not(.n1) .fm-pane::after, html[data-look="wi
 html[data-look="windows"] .fm-vquick { background: rgba(0,0,0,.28); border: 1px solid var(--L-line, var(--line)); }
 html[data-look="windows"] .fm-vquick .fm-cmdb.on { background: color-mix(in srgb, var(--L-acc, var(--acc)) 22%, transparent); }
 .fm-cmd[data-lylabel]::before { left: auto; right: 14px; top: auto; bottom: -2px; transform: translateY(50%); }
+.fm-lypv { display: flex; gap: 6px; flex-wrap: wrap; }
+.fm-lypvb { background: none; color: inherit; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 12.5px; cursor: pointer; }
+.fm-lypvb.on { border-color: var(--acc); color: var(--acc); }
+.fm-lyall .fm-cmdb:disabled, .fm-lyall button:disabled { opacity: 1 !important; }
+.fm-hideoff:not(.fm-lyall) .fm-cmdb:disabled { display: none; }
+.fm-lyedit.fm-hideoff .fm-cmdb:disabled { display: inline-flex; opacity: .3; }

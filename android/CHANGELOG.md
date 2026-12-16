@@ -1,5 +1,12 @@
 # RAIDPool für Android
 
+## 0.5.7 – Layout
+- Layout anpassen: Schaltflächen lassen sich zwischen Befehlsleiste und Bereichsleiste verschieben (z. B. „Hochladen“
+  in die Adresszeile oder die Suche nach oben).
+- Vorschau der Leisten wie bei Arke: „Alle Schaltflächen“, „Nichts ausgewählt“, „Dateien ausgewählt“.
+- Neuer Schalter „Nicht verfügbare Schaltflächen ausblenden“: statt ausgegraut erscheinen Schaltflächen nur, wenn sie
+  gerade nutzbar sind (z. B. Kopieren erst mit Auswahl).
+
 ## 0.5.6 – Layout anpassen
 - „Layout anpassen“ umfasst jetzt alles wie bei Arke: Befehlsleiste, Bereichsleiste (Zurück/Vor, Pfad, Einfügen,
   Neuer Ordner, Sortieren, Ansicht, Suche) und die Bereiche der Seitenleiste (Start, Favoriten, Papierkorb, Cloud,
