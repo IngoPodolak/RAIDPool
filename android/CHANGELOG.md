@@ -1,5 +1,10 @@
 # RAIDPool für Android
 
+## 0.5.10 – Markierfelder
+- Markierfelder: ausgeblendet, nur markierte Einträge zeigen ihr Feld; fährt die Maus über die Spalte der
+  Markierfelder, erscheinen alle (wie im Explorer). Der Schalter im Ansichts-Menü heißt jetzt „Markierfelder immer
+  zeigen“ und ist für alle zurückgesetzt.
+
 ## 0.5.9 – Dokument-Vorschau
 - Vorschaubilder für Dokumente: PDF zeigt die erste Seite, Office- und OpenDocument-Dateien (PowerPoint, Word, Excel,
   LibreOffice) das in der Datei mitgespeicherte Vorschaubild – in „Symbole“, der Handy-Liste und in der Fotos-Ansicht

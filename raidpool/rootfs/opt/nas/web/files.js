@@ -2211,7 +2211,7 @@
       ${["details", "list", "cols", "tiles", "photos"].includes(t.view) ? `<div class="fm-vph">Dichte</div><div class="fm-vpseg">${[["compact", "Kompakt"], ["normal", "Normal"], ["large", "Groß"]].map(([k, l]) => `<button data-vp="d:${k}" class="${dens === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
       ${["tiles", "photos"].includes(t.view) ? `<div class="fm-vph" style="display:flex">${t.view === "tiles" ? "Symbolgröße" : "Bildgröße"}<span style="margin-left:auto">${LS.get("tileSize", 120)} px</span></div><input type="range" class="fm-vprange" data-vp="ts" min="72" max="320" step="8" value="${LS.get("tileSize", 120)}">` : ""}
       <hr>
-      ${sw("checks", LS.get("checks", false), "Auswahlkästchen")}
+      ${sw("checks", LS.get("checksAlways", false), "Markierfelder immer zeigen")}
       ${sw("hid", LS.get("hidden", false), "Ausgeblendete Elemente", "Strg+H")}
       ${sw("ext", LS.get("showExt", true), "Dateiendungen anzeigen")}
       ${sw("loc", !LS.get("locOff", false), "Status (Server/Cloud)")}
@@ -2228,7 +2228,7 @@
     const t = tab(i);
     if (k.startsWith("v:")) { t.view = k.slice(2); t.sel.clear(); renderActbar(); if (!["photos", "media"].includes(t.view)) LS.set("view", t.view); t.media = null; renderPane(i); await load(i, true); saveLast(); renderPane(i); }
     else if (k.startsWith("d:")) { LS.set("density", k.slice(2)); applyDensity(); }
-    else if (k === "checks") { LS.set("checks", !LS.get("checks", false)); applyDensity(); }
+    else if (k === "checks") { LS.set("checksAlways", !LS.get("checksAlways", false)); applyDensity(); }
     else if (k === "hid") { LS.set("hidden", !LS.get("hidden", false)); reloadAll(); }
     else if (k === "ext") { LS.set("showExt", !LS.get("showExt", true)); renderAll(); }
     else if (k === "loc") { LS.set("locOff", !LS.get("locOff", false)); renderAll(); }
@@ -2240,7 +2240,7 @@
   function applyDensity() {
     const el = root(); if (!el) return;
     el.dataset.density = LS.get("density", "normal");
-    el.classList.toggle("checks", !!LS.get("checks", false));
+    el.classList.toggle("checks", !!LS.get("checksAlways", false));
     el.style.setProperty("--tile", LS.get("tileSize", 120) + "px");
     el.classList.toggle("ts", LS.get("tileSize", null) != null);
   }
