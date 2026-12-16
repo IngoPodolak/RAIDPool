@@ -1,5 +1,9 @@
 # RAIDPool für Android
 
+## 0.5.2 – Dateimanager wie Arke
+- Aktuelle Oberfläche des Dateimanagers: Start mit Favoriten und „Zuletzt verwendet“, Papierkorb, neue Ansichten
+  (Spalten, Fotos im echten Bildformat, Symbole mit Ordnervorschau), Schnellsprung, Layout anpassen.
+
 ## 0.5.1 – Diagnose
 - Der Player meldet Start, Puffern und Fehler ins Diagnose-Protokoll des eigenen Servers.
 
