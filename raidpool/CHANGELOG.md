@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.87 – Markierfelder bei Vorschaubildern
+- Markierfelder in Ansichten mit Vorschaubildern (Symbole, Fotos): nur am Eintrag unter der Maus und an bereits
+  markierten Einträgen; alle zusammen nur in Liste/Details beim Fahren über die Markierfeld-Spalte.
+- Windows-App 0.11.85, Android-App 0.5.11.
+
 ## 0.56.86 – Markierfelder
 - Markierfelder: ausgeblendet, nur markierte Einträge zeigen ihr Feld; fährt die Maus über die Spalte der
   Markierfelder, erscheinen alle (wie im Explorer). Der Schalter im Ansichts-Menü heißt jetzt „Markierfelder immer

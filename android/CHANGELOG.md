@@ -1,5 +1,9 @@
 # RAIDPool für Android
 
+## 0.5.11 – Markierfelder
+- Markierfelder in Ansichten mit Vorschaubildern (Symbole, Fotos): nur am Eintrag unter der Maus und an bereits
+  markierten Einträgen; alle zusammen nur in Liste/Details beim Fahren über die Markierfeld-Spalte.
+
 ## 0.5.10 – Markierfelder
 - Markierfelder: ausgeblendet, nur markierte Einträge zeigen ihr Feld; fährt die Maus über die Spalte der
   Markierfelder, erscheinen alle (wie im Explorer). Der Schalter im Ansichts-Menü heißt jetzt „Markierfelder immer
