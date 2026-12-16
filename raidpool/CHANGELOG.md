@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.56.84 – Registerkarten oben, in der Spalte oder seitlich
+- Registerkarten an drei Stellen wählbar (Layout anpassen): „Ganz oben“, „Eigene Zeile“ (in jeder Spalte, die Suche
+  steht dann mittig oben wie bei Arke) oder „Seitenleiste“.
+- Gleicher Aufbau bei einer und mehreren Spalten: Registerkarten, Befehlsleiste, dann je Spalte die Bereichsleiste –
+  beim Umschalten springt nichts mehr.
+- „Ganz oben“ mit mehreren Spalten: die Registerkarten sind je Spalte gruppiert, die Gruppe der aktiven Spalte ist
+  hervorgehoben; Registerkarten lassen sich zwischen den Gruppen ziehen.
+- Windows-App 0.11.82, Android-App 0.5.8.
+
 ## 0.56.83 – Layout: zwischen Leisten verschieben, Vorschau
 - Layout anpassen: Schaltflächen lassen sich zwischen Befehlsleiste und Bereichsleiste verschieben (z. B. „Hochladen“
   in die Adresszeile oder die Suche nach oben).

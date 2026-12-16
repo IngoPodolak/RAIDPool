@@ -1435,3 +1435,17 @@ html[data-look="windows"] .fm-vquick .fm-cmdb.on { background: color-mix(in srgb
 .fm-lyall .fm-cmdb:disabled, .fm-lyall button:disabled { opacity: 1 !important; }
 .fm-hideoff:not(.fm-lyall) .fm-cmdb:disabled { display: none; }
 .fm-lyedit.fm-hideoff .fm-cmdb:disabled { display: inline-flex; opacity: .3; }
+/* Registerkarten ganz oben, bei mehreren Spalten je Spalte gruppiert (wie Arke) */
+.fm-tgrps { gap: 8px !important; }
+.fm-tgrp { display: flex; align-items: flex-end; gap: 2px; padding: 3px 4px 0; border-radius: 12px 12px 0 0; border: 1px solid transparent; border-bottom: 0; min-width: 0; overflow: hidden; }
+.fm-tgrp.on { border-color: color-mix(in srgb, var(--L-acc, var(--acc)) 45%, transparent); background: color-mix(in srgb, var(--L-acc, var(--acc)) 6%, transparent); }
+.fm-tgrp.tab-drop { border: 2px dashed var(--L-acc, var(--acc)); border-bottom: 0; background: color-mix(in srgb, var(--L-acc, var(--acc)) 14%, transparent); }
+html.frameless .fm-top.wide .fm-tabs > .fm-tgrp { app-region: no-drag; }
+.fm-top.wide .fm-tgrp .fm-tab { min-width: 0; }
+/* Registerkarten in eigener Zeile: Suche wandert nach oben (wie Arke) */
+.fm-topsearch { flex: 0 1 460px; margin: 4px 0; display: flex; }
+.fm-topsearch .fm-search { flex: 1; width: auto !important; height: 32px; border-radius: 8px; background: var(--card2); display: flex; align-items: center; gap: 6px; padding: 0 10px; }
+html[data-look="windows"] .fm-topsearch .fm-search { background: var(--L-card2); border: 1px solid var(--L-line); border-radius: 6px; }
+.fm-tabs-none { align-items: center !important; }
+.fm-lycard i.t3::before { content: ""; position: absolute; left: 6px; top: 16px; width: 30px; height: 5px; border-radius: 2px; background: currentColor; opacity: .5; }
+.fm-lycard.on i.t3::before { background: var(--acc); opacity: 1; }

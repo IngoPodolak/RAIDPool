@@ -656,15 +656,27 @@
     }
   }
   const tileIco = () => Math.max(48, Math.min(160, Math.round(LS.get("tileSize", 120) * 0.62)));
-  const tabsSide = () => !PHONE() && !!LS.get("tabsSide", false);   // Registerkarten links in der Seitenleiste statt oben
-  function tabsHtml(i) {
+  // Registerkarten: „top“ = ganz oben (bei mehreren Spalten gruppiert), „pane“ = in jeder Spalte (Suche dann oben), „side“ = Seitenleiste
+  const tabPos = () => PHONE() ? "top" : LS.get("tabPos", null) || (LS.get("tabsSide", false) ? "side" : "top");
+  const tabsSide = () => tabPos() === "side";
+  const tabEnd = () => `<span style="flex:1"></span>${rpBtn()}${trashTop() ? trashHtml() : ""}`;
+  // obere Zeile: Registerkarten (gruppiert je Spalte) bzw. Suche – immer gleich, egal ob eine oder mehrere Spalten
+  function topRow(i) {
+    const pos = tabPos(); const n = mobile() ? 1 : fm.split;
+    if (pos === "top" && n === 1) return tabsHtml(0, true);
+    if (pos === "top") return `<div class="fm-tabs fm-tgrps">${Array.from({ length: n }, (_, j) => `<div class="fm-tgrp ${j === fm.active ? "on" : ""}" data-pane-i="${j}">${tabStrip(j)}</div>`).join("")}${tabEnd()}</div>`;
+    return `<div class="fm-tabs fm-tabs-none">${pos === "pane" ? `<span style="flex:1"></span><span class="fm-topsearch" data-pane-i="${i}">${navExtra(i).search}</span>` : ""}${tabEnd()}</div>`;
+  }
+  function tabsHtml(i, top) {
+    return `<div class="fm-tabs">${tabStrip(i)}${top ? tabEnd() : ""}</div>`;
+  }
+  function tabStrip(i) {
     const p = pane(i);
-    if (tabsSide()) return wide() ? `<div class="fm-tabs fm-tabs-none"><span style="flex:1"></span>${rpBtn()}${trashTop() ? trashHtml() : ""}</div>` : "";
-    return `<div class="fm-tabs">${p.tabs.map((x, k) => { const r = rootOf(x.root);
+    return `${p.tabs.map((x, k) => { const r = rootOf(x.root);
       return `<div class="fm-tab ${k === p.cur ? "on" : ""}" data-a="tab" data-k="${k}" data-drop="tab" draggable="true">
         ${!x.path && r.kind === "cloud" && window.rpLoc ? rpLoc.G(({ onedrive: "onedrive", drive: "drive" })[r.provider] || "onedrive", "full", 16) : ico(x.path ? "folder" : rootIco(r), 20)}<span class="notr">${esc(x.path ? base(x.path) : r.name)}</span>
         ${p.tabs.length > 1 ? `<button class="fm-tx" data-a="tab-close" data-k="${k}" aria-label="Tab schließen">✕</button>` : ""}</div>`; }).join("")}
-      <button class="fm-btn round sm fm-tadd" data-a="tab-new" aria-label="Neuer Tab" title="Neuer Tab">${svg("plus", 14)}</button>${wide() ? `<span style="flex:1"></span>${rpBtn()}${trashTop() ? trashHtml() : ""}` : ""}</div>`;
+      <button class="fm-btn round sm fm-tadd" data-a="tab-new" aria-label="Neuer Tab" title="Neuer Tab">${svg("plus", 14)}</button>`;
   }
   // Papierkorb oben rechts: Klick löscht Markiertes, beim Ziehen groß und rot
   // Windows-App (Dateimanager): dezenter Knopf zur RAIDPool-Verwaltung
@@ -681,7 +693,7 @@
       crumbs: `<div class="fm-crumbs notr">${crumbs(t)}<span style="flex:1"></span>
         <button class="fm-fav ${fm.favs.some((f) => f.root === t.root && f.path === t.path) ? "fav-on" : ""}" data-a="pin" title="Diesen Ordner an Favoriten anheften" aria-label="Favorit">${svg("star", 14)}</button></div>`,
       paste: tools || navMoved("paste") ? P.paste : "", mkdir: tools || navMoved("mkdir") ? P.mkdir : "", sort: tools || navMoved("sort") ? P.sort : "", view: tools || navMoved("view") ? P.view : "",
-      search: navExtra(i).search,
+      search: tabPos() === "pane" ? "" : navExtra(i).search,
     });
     const L = lyGet("nav");
     const body = L.order.filter((k) => !L.hidden.includes(k)).map((k) => !parts[k] ? (ed && ["paste", "mkdir", "sort", "view"].includes(k) ? `<span class="fm-lyi" draggable="true" data-ly="nav:${k}" title="${esc(NAV_NAMES[k])} – erscheint bei mehreren Spalten"><span class="fm-lyph">${esc(NAV_NAMES[k])}</span></span>` : "")
@@ -768,7 +780,7 @@
       split: `<div class="fm-seg fm-hide-mobile">${[[1, "one", "Ein Bereich"], [2, "two", "Zwei nebeneinander"], [3, "three", "Drei nebeneinander"]].map(([n, k, l]) =>
         `<button class="ic ${fm.split === n ? "on" : ""}" data-a="split" data-v="${n}" title="${l}" aria-label="${l}">${svg(k, 14)}</button>`).join("")}</div>`,
       info: `<button class="fm-cmdb fm-hide-mobile ${fm.info ? "on" : ""}" data-a="info" title="Infobereich" aria-label="Infobereich">${svg("info", 15)}<span class="fm-hide-narrow">Infobereich</span></button>`,
-      trash: wide() && trashTop() ? "" : `<span class="fm-vsep"></span>${wide() ? "" : rpBtn()}${trashHtml()}`,
+      trash: trashTop() ? "" : `<span class="fm-vsep"></span>${trashHtml()}`,
     };
   }
   function cmdHtml(i) {
@@ -779,7 +791,7 @@
   }
   // ------------------------------------------------------------ Layout anpassen (wie Arke)
   function layoutStart() {
-    fm.layoutEdit = { preview: "all", snap: Object.fromEntries(["cmdLayout", "navLayout", "sideLayout", "sideHide", "tabsSide", "paneToolsAlways", "hideOff"].map((k) => [k, LS.get(k, null)])) };
+    fm.layoutEdit = { preview: "all", snap: Object.fromEntries(["cmdLayout", "navLayout", "sideLayout", "sideHide", "tabsSide", "tabPos", "paneToolsAlways", "hideOff"].map((k) => [k, LS.get(k, null)])) };
     closeMenu(); renderAll(); layoutPanel();
   }
   function layoutEnd(keep) {
@@ -801,8 +813,9 @@
         <div class="fm-lycol"><div class="fm-lyh">Leisten in der Vorschau</div><div class="fm-lypv">${[["all", "Alle Schaltflächen"], ["none", "Nichts ausgewählt"], ["sel", "Dateien ausgewählt"]].map(([k, l]) => `<button class="fm-lypvb ${(fm.layoutEdit.preview || "all") === k ? "on" : ""}" data-ly-a="pv" data-v="${k}">${l}</button>`).join("")}</div>
           <button class="fm-vptog" data-ly-a="hideoff"><span>Nicht verfügbare Schaltflächen ausblenden</span><i class="fm-sw ${LS.get("hideOff", false) ? "on" : ""}"></i></button></div>
         <div class="fm-lycol"><div class="fm-lyh">Registerkarten</div><div class="fm-lycards">
-          <button class="fm-lycard ${LS.get("tabsSide", false) ? "" : "on"}" data-ly-a="tabs-top"><i class="t1"></i>Oben</button>
-          <button class="fm-lycard ${LS.get("tabsSide", false) ? "on" : ""}" data-ly-a="tabs-side"><i class="t2"></i>Seitenleiste</button></div></div>
+          <button class="fm-lycard ${tabPos() === "top" ? "on" : ""}" data-ly-a="tabpos" data-v="top"><i class="t1"></i>Ganz oben</button>
+          <button class="fm-lycard ${tabPos() === "pane" ? "on" : ""}" data-ly-a="tabpos" data-v="pane"><i class="t3"></i>Eigene Zeile</button>
+          <button class="fm-lycard ${tabPos() === "side" ? "on" : ""}" data-ly-a="tabpos" data-v="side"><i class="t2"></i>Seitenleiste</button></div></div>
         <div class="fm-lycol"><div class="fm-lyh">Bereichsleiste</div>
           <button class="fm-vptog" data-ly-a="ptools"><span>Werkzeuge auch bei einer Spalte</span><i class="fm-sw ${LS.get("paneToolsAlways", false) ? "on" : ""}"></i></button>
           <button class="fm-vptog" data-ly-a="bars"><span>Füllstand der Laufwerke</span><i class="fm-sw ${lyGet("side").hidden.includes("bars") ? "" : "on"}"></i></button></div>
@@ -815,8 +828,8 @@
         if (chip) { const [z, k] = lySplit(chip.dataset.ly); const L = lyGet(z); L.hidden = L.hidden.filter((x) => x !== k); if (!L.order.includes(k)) { const gi = L.order.indexOf("gap"); L.order.splice(z === "cmd" && gi >= 0 ? gi : L.order.length, 0, k); } lySet(z, L); renderAll(); layoutPanel(); return; }
         if (!a) return; const k = a.dataset.lyA;
         if (k === "done") layoutEnd(true); else if (k === "cancel") layoutEnd(false);
-        else if (k === "reset") { ["cmdLayout", "navLayout", "sideLayout", "sideHide", "hideOff"].forEach((x) => LS.set(x, null)); LS.set("tabsSide", false); LS.set("paneToolsAlways", false); renderAll(); layoutPanel(); }
-        else if (k === "tabs-top" || k === "tabs-side") { LS.set("tabsSide", k === "tabs-side"); renderAll(); layoutPanel(); }
+        else if (k === "reset") { ["cmdLayout", "navLayout", "sideLayout", "sideHide", "hideOff"].forEach((x) => LS.set(x, null)); LS.set("tabsSide", false); LS.set("tabPos", null); LS.set("paneToolsAlways", false); renderAll(); layoutPanel(); }
+        else if (k === "tabpos") { LS.set("tabPos", a.dataset.v); LS.set("tabsSide", a.dataset.v === "side"); renderAll(); layoutPanel(); }
         else if (k === "pv") { fm.layoutEdit.preview = a.dataset.v; renderAll(); layoutPanel(); }
         else if (k === "hideoff") { LS.set("hideOff", !LS.get("hideOff", false)); renderAll(); layoutPanel(); }
         else if (k === "ptools") { LS.set("paneToolsAlways", !LS.get("paneToolsAlways", false)); renderAll(); layoutPanel(); }
@@ -893,10 +906,10 @@
     const i = Math.min(fm.active, (mobile() ? 1 : fm.split) - 1);
     const act = document.activeElement; const inSearch = act && act.dataset && act.dataset.a === "search" && el.contains(act);
     const sel = inSearch ? [act.selectionStart, act.selectionEnd] : null;
-    el.classList.toggle("wide", wide());
     root().classList.toggle("phone", PHONE());
     if (PHONE()) { el.innerHTML = phoneTop(0); if (inSearch) { const n = $("input[data-a=search]", el); if (n) { n.focus(); try { n.setSelectionRange(sel[0], sel[1]); } catch (e) { /* egal */ } } } return; }
-    el.innerHTML = wide() ? `${tabsHtml(0)}<div class="fm-chrome">${navHtml(0)}${cmdHtml(0)}</div>` : `<div class="fm-chrome">${cmdHtml(i)}</div>`;
+    el.classList.add("wide");
+    el.innerHTML = `${topRow(i)}<div class="fm-chrome">${cmdHtml(i)}</div>`;
     if (inSearch) { const n = $("input[data-a=search]", el); if (n) { n.focus(); try { n.setSelectionRange(sel[0], sel[1]); } catch (e) { /* egal */ } } }
   }
   function renderCmd() {   // nur die Befehlsleiste (Auswahl geändert) – Suche bleibt unberührt
@@ -1224,14 +1237,14 @@
       .map((x) => [x.className.split(" ")[0], x.scrollTop]);
     t._w = el.clientWidth || (root().clientWidth - 560) / (mobile() ? 1 : fm.split);
     el.innerHTML = `
-      ${wide() ? "" : tabsHtml(i) + navHtml(i, true)}
+      ${PHONE() ? "" : (tabPos() === "pane" ? tabsHtml(i) : "") + navHtml(i, !wide())}
       <div class="fm-body" data-drop="pane" tabindex="0">${body(t, i)}</div>
       <div class="fm-status"><span class="fm-stl">${status(t)}</span>${(wide() ? i === 0 : i === Math.min(fm.split, 3) - 1) ? `<span style="flex:1"></span>
         <button class="fm-stb fm-hide-mobile" data-a="dropmenu" title="Was beim Ziehen und Ablegen passiert">Ziehen: ${{ copy: "Kopieren", move: "Verschieben", ask: "Fragen" }[fm.drop || "ask"]} ▾</button>
         <span class="fm-stz fm-hide-mobile"><button class="fm-stb" data-a="zoom" data-v="-10" aria-label="Kleiner">−</button>${fm.zoom} %<button class="fm-stb" data-a="zoom" data-v="10" aria-label="Größer">+</button></span>` : ""}</div>`;
     if (PHONE() && writable && t.root !== PC && !t.sel.size) el.insertAdjacentHTML("beforeend", `<button class="ph-fab" data-a="newmenu" aria-label="Neu">${svg("plus", 24)}</button>`);
     if (window.rpNavActive && i === fm.active) window.rpNavActive(t.view === "photos" ? "photos" : "files");
-    if (i === fm.active || wide()) renderTop();
+    if (i === fm.active || wide() || tabPos() === "top") renderTop();
     const b = $(".fm-body", el); if (b) b.scrollTop = scroll;
     const cc = $(".fm-cols", el); if (cc) cc.scrollLeft = cc.scrollWidth;
     if (t.view === "tiles") loadPeek(i);
@@ -3511,7 +3524,7 @@
         case "pin": { const k = t.root + "|" + t.path; if (fm.favs.some((f) => f.root + "|" + f.path === k)) fm.favs = fm.favs.filter((f) => f.root + "|" + f.path !== k);
           else fm.favs.push({ root: t.root, path: t.path, name: t.path ? base(t.path) : rootOf(t.root).name }); LS.set("favs", fm.favs); renderSide(); renderPane(i); break; }
         case "unfav": e.preventDefault(); e.stopPropagation(); fm.favs = fm.favs.filter((f) => f.root + "|" + f.path !== el.dataset.k); LS.set("favs", fm.favs); renderSide(); break;
-        case "tabs-top": LS.set("tabsSide", false); renderAll(); break;
+        case "tabs-top": LS.set("tabsSide", false); LS.set("tabPos", "top"); renderAll(); break;
         case "tab": pane(i).cur = Number(el.dataset.k); await load(i, true); saveLast(); renderAll(); loadInfo(); break;
         case "tab-close": { e.stopPropagation(); const p = pane(i); p.tabs.splice(Number(el.dataset.k), 1); p.cur = Math.min(p.cur, p.tabs.length - 1); saveLast(); renderAll(); break; }
         case "tab-new": { const p = pane(i); p.tabs.push(newTab(t.root, t.path)); p.cur = p.tabs.length - 1; await load(i); saveLast(); renderAll(); break; }
@@ -3730,19 +3743,20 @@
     }, true);
     R.addEventListener("dragover", (e) => {
       if (!tabDrag) return;
-      const bar = e.target.closest(".fm-tabs, .fm-pane"); if (!bar) return;
+      const bar = e.target.closest(".fm-tgrp, .fm-tabs, .fm-pane"); if (!bar) return;
       e.preventDefault(); e.stopImmediatePropagation(); e.dataTransfer.dropEffect = "move";
       R.querySelectorAll(".tab-drop, .tab-before, .tab-dragging, .tab-end").forEach((x) => x.classList.remove("tab-drop", "tab-before", "tab-dragging", "tab-end"));
       const tabs = bar.classList.contains("fm-tabs") ? bar : bar.querySelector(".fm-tabs"); if (tabs) tabs.classList.add("tab-drop");
       const src = R.querySelector(`.fm-pane[data-pane="${tabDrag.i}"] .fm-tab[data-k="${tabDrag.k}"]`); if (src) src.classList.add("tab-dragging");
       // Einfügestelle als Strich vor der Ziel-Registerkarte (wie in Windows), sonst am Ende
       // ganze Zielspalte hervorheben (wie bei Arke)
-      const pn = e.target.closest(".fm-pane"); if (pn) pn.classList.add("tab-drop");
+      const gp = e.target.closest(".fm-tgrp"); const pn = gp ? R.querySelector(`.fm-pane[data-pane="${gp.dataset.paneI}"]`) : e.target.closest(".fm-pane");
+      if (pn) pn.classList.add("tab-drop"); if (gp) gp.classList.add("tab-drop");
     }, true);
     R.addEventListener("drop", (e) => {
       if (!tabDrag) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      const pn = e.target.closest(".fm-pane"); const from = tabDrag; tabDrag = null;
+      const gp = e.target.closest(".fm-tgrp"); const pn = gp || e.target.closest(".fm-pane"); const from = tabDrag; tabDrag = null;
       R.querySelectorAll(".tab-drop, .tab-before, .tab-dragging, .tab-end").forEach((x) => x.classList.remove("tab-drop", "tab-before", "tab-dragging", "tab-end"));
       if (!pn) return;
       const to = paneOf(pn); const tgt = e.target.closest(".fm-tab");
