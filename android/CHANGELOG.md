@@ -1,5 +1,8 @@
 # RAIDPool für Android
 
+## 0.5.3 – Markierfelder
+- Markierfelder im Dateimanager wieder nur an ausgewählten Einträgen bzw. unter dem Zeiger.
+
 ## 0.5.2 – Dateimanager wie Arke
 - Aktuelle Oberfläche des Dateimanagers: Start mit Favoriten und „Zuletzt verwendet“, Papierkorb, neue Ansichten
   (Spalten, Fotos im echten Bildformat, Symbole mit Ordnervorschau), Schnellsprung, Layout anpassen.

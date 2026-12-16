@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.79 – Markierfelder nur beim Darüberfahren
+- Die Markierfelder erscheinen wieder nur an der Zeile unter dem Zeiger und an ausgewählten Einträgen – nicht mehr an
+  allen Zeilen, sobald irgendetwas ausgewählt ist (Windows-App 0.11.77, Android-App 0.5.3).
+
 ## 0.56.78 – Layout anpassen
 - Neu im Dateimanager unter „⋯ → Layout anpassen …“ (wie bei Arke): Schaltflächen der Befehlsleiste per Ziehen
   umsortieren oder auf „Zum Ausblenden hier ablegen“ ziehen; ausgeblendete per Klick zurückholen.
