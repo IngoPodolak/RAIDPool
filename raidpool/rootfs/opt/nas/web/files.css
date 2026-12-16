@@ -579,7 +579,7 @@ body.fm-lassoing, body.fm-lassoing * { user-select: none !important; -webkit-use
 .fm-vstripw .fm-vstrip { padding-top: 18px; }   /* Platz für den Pfeil – nicht über der Zeitleiste des Videos */
 .fm-viewer:hover .fm-qhide.b, .fm-qhide.b:focus-visible { opacity: .8; }
 @media (hover: none) { .fm-qhide.b { opacity: .7; } }
-.fm-tabs.tab-drop { outline: 2px dashed var(--acc); outline-offset: 2px; border-radius: 22px; }
+.fm-tabs.tab-drop { background: color-mix(in srgb, var(--acc) 8%, transparent); }
 
 /* Video-Vorschaubilder */
 .fm-vthumb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -1393,3 +1393,21 @@ html[data-look="windows"] .fm-panes:not(.n1) .fm-pane:not(.active) .fm-body { op
 .fm-lypanel .fm-vptog{max-width:260px}
 .fm{position:relative}
 .fm-lypanel .fm-vptog{background:none;border:0;color:inherit;display:flex;justify-content:space-between;align-items:center;width:260px;padding:4px 0;cursor:pointer;font-size:13px}
+/* Fotos: andere Dateien und Ordner als Kacheln */
+.fm-ph.fm-pho { --ar: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--card2); padding: 8px; cursor: default; }
+.fm-pho .fm-phoi { display: flex; }
+.fm-pho .fm-phon { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.fm-phothers { margin-bottom: 6px; }
+/* Diashow/Bildbetrachter: Einpassen, Füllen, Strecken, Original – für Bilder und Videos */
+.fm-vstage.vsc-fit .fm-vimg:not(.zoomed) { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; }
+.fm-vstage.vsc-fill .fm-vimg:not(.zoomed) { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
+.fm-vstage.vsc-stretch .fm-vimg:not(.zoomed) { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: fill; }
+.fm-vstage.vsc-orig .fm-vimg:not(.zoomed) { width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
+.fm-vstage.vsc-stretch video { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: fill; border-radius: 0; }
+/* Registerkarten verschieben: Einfügestrich statt Rahmen (wie Windows/Arke) */
+.fm-tab.tab-dragging { opacity: .45; }
+.fm-tab.tab-before { position: relative; }
+.fm-tab.tab-before::before { content: ""; position: absolute; left: -3px; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--acc); z-index: 3; }
+.fm-tabs.tab-end { position: relative; }
+.fm-tabs.tab-end > .fm-tab:last-of-type::after { content: ""; position: absolute; right: -3px; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--acc); z-index: 3; }
+.fm-tabs.tab-end > .fm-tab:last-of-type { position: relative; }

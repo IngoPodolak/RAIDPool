@@ -135,7 +135,7 @@ namespace RAIDPoolApp
             switch (op)
             {
                 case "open": _ = OpenSafe(m?["root"]?.ToString(), m?["path"]?.ToString(), D("at"), D("vol", 1), B("muted"), (float)D("rate", 1)); break;
-                case "rect": Place(I("x"), I("y"), I("w"), I("h")); break;
+                case "rect": Place(I("x"), I("y"), I("w"), I("h")); Scale(m?["scale"]?.ToString(), I("w"), I("h")); break;
                 case "play": { var p = mp; if (p != null) Bg("play", () => p.Play()); break; }
                 case "pause": { var p = mp; if (p != null) Bg("pause", () => p.SetPause(true)); break; }
                 case "seek": { var p = mp; long t = (long)(D("t") * 1000); if (p != null) Bg("seek", () => { if (p.IsSeekable) p.Time = t; }); break; }
@@ -227,6 +227,21 @@ namespace RAIDPoolApp
                 p.Volume = (int)(vol * 100); p.Mute = muted;
             });
             tick.Start();
+        }
+
+        string lastScale = "";
+        /// <summary>Füllen = Rand abschneiden, Strecken = auf die ganze Fläche verzerren, sonst Seitenverhältnis behalten.</summary>
+        void Scale(string sc, int w, int h)
+        {
+            var p = mp; if (p == null || w < 4 || h < 4) return;
+            string ratio = (sc == "fill" || sc == "stretch") ? w + ":" + h : null;
+            string key = sc + "|" + ratio; if (key == lastScale) return; lastScale = key;
+            try
+            {
+                p.AspectRatio = sc == "stretch" ? ratio : null;
+                p.CropGeometry = sc == "fill" ? ratio : null;
+            }
+            catch { }
         }
 
         void Place(int x, int y, int w, int h)

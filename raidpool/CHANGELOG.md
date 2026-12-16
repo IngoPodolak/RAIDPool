@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.56.80 – Fotos-Ansicht, Diashow-Bildgröße, Registerkarten ziehen
+- Fotos-Ansicht: neuer Schalter „andere Dateien“ zeigt auch Ordner und alle übrigen Dateien als Kacheln (mit
+  Markierfeld, Doppelklick öffnet); standardmäßig nicht mehr gruppiert („Keine Gruppen“).
+- Fotos-Ansicht: Sortier-Knopf in der Befehlsleiste (Neueste/Älteste/Name, Gruppierung).
+- Bildbetrachter und Diashow: Einpassen, Füllen, Strecken und Original jetzt auch für Bilder; „Strecken“ neu für Videos.
+- Registerkarten verschieben: Einfügestrich vor der Zielkarte wie in Windows statt gestricheltem Rahmen.
+- Windows-App 0.11.78, Android-App 0.5.4.
+
 ## 0.56.79 – Markierfelder nur beim Darüberfahren
 - Die Markierfelder erscheinen wieder nur an der Zeile unter dem Zeiger und an ausgewählten Einträgen – nicht mehr an
   allen Zeilen, sobald irgendetwas ausgewählt ist (Windows-App 0.11.77, Android-App 0.5.3).

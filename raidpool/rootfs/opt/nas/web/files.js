@@ -130,7 +130,8 @@
   const fmtDur = (s) => { if (s == null || !isFinite(s)) return "–"; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
   const MEDIA = new Set(["image", "video", "audio"]);
   const archStem = (n) => n.replace(/\.part0*1(?=\.rar$)/i, "").replace(/\.(zip|7z|rar|tar|tgz|tbz2|txz|tar\.gz|tar\.bz2|tar\.xz)$/i, "");
-  const VSCALE = { fit: "Einpassen", fill: "Füllen", orig: "Original" };
+  const VSCALE = { fit: "Einpassen", fill: "Füllen", stretch: "Strecken", orig: "Original" };
+  const VSC = ["fit", "fill", "stretch", "orig"];
   const ARCH = /\.(zip|7z|rar|tar|tgz|tbz2|txz|tar\.gz|tar\.bz2|tar\.xz)$/i;
 
   const COLS = { loc: "Status", kind: "Typ", ext: "Erweiterung", mtime: "Geändert", ctime: "Erstellt", atime: "Letzter Zugriff", size: "Größe",
@@ -719,7 +720,7 @@
       cut: b("c-cut", WINNATIVE() ? "cut" : "move", "Ausschneiden (Strg+X)", !(s.length && w)), copy: b("c-copy", "copy", "Kopieren (Strg+C)", !s.length),
       paste: b("paste", WINNATIVE() ? "paste" : "filep", fm.clip ? `Einfügen (${fm.clip.items.length})` : "Einfügen (Strg+V)", !(fm.clip && w), fm.clip ? `${fm.clip.items.length}` : ""),
       rename: b("c-rename", "ren", "Umbenennen (F2)", !(one && w)), share: b("c-share", "link", "Link teilen", !(one && canShare(t.root))),
-      sort: media || multi ? "" : `<button class="fm-cmdb fm-sortb" data-a="sortmenu" title="Sortieren und gruppieren" aria-label="Sortieren">${svgPlain("sort", 15)}<span class="fm-sortd">${t.sort.d > 0 ? "▴" : "▾"}</span></button>`,
+      sort: t.view === "media" || multi ? "" : `<button class="fm-cmdb fm-sortb" data-a="sortmenu" title="Sortieren und gruppieren" aria-label="Sortieren">${svgPlain("sort", 15)}<span class="fm-sortd">${t.sort.d > 0 ? "▴" : "▾"}</span></button>`,
       views: multi ? "" : `<span class="fm-vquick">${[["details", "vdet", "Details"], ["tiles", "grid4", "Symbole"], ["cols", "cols", "Spalten"], ["photos", "gallery", "Fotos"]].map(([k, ic, l]) =>
         `<button class="fm-cmdb ic ${t.view === k ? "on" : ""}" data-a="view" data-v="${k}" title="${l}" aria-label="${l}">${svgPlain(ic, 15)}</button>`).join("")}<button class="fm-cmdb ic fm-vmore" data-a="viewmenu" title="Weitere Ansichten und Einstellungen" aria-label="Anzeigen">${svgPlain("chevd", 13)}</button></span>`,
       submode: media ? "" : `<div class="fm-seg fm-subseg" title="Begleitdateien (RAW, LRF, XMP, Vorschaubilder …) unter Bildern und Videos">${[["main", "Nur Hauptdateien"], ["all", "Alle Dateien"]].map(([k, l]) =>
@@ -1278,6 +1279,7 @@
   }
 
   // ------------------------------------------------------------ Fotos (Zeitleiste) und Medien
+  const otherBtn = () => `<label class="fm-chk fm-sub"><input type="checkbox" data-a="photoother" ${LS.get("photoOther", false) ? "checked" : ""}> andere Dateien</label>`;
   const subBtn = () => `<label class="fm-chk fm-sub"><input type="checkbox" data-a="mediasub" ${LS.get("mediaSub", false) ? "checked" : ""}> mit Unterordnern</label>`;
   // echtes Seitenverhältnis der Vorschaubilder (Fotos-Ansicht in Zeilen wie bei Arke) – gemerkt, damit nichts springt
   const AR = {};
@@ -1287,21 +1289,26 @@
   function photosView(t) {
     if (!t.media) return `<div class="fm-empty">Lädt …</div>`;
     const ord = LS.get("photoSort", "new");
-    const by = LS.get("photoGroup", "month");
+    const by = LS.get("photoGroup2", "none");
+    const other = LS.get("photoOther", false);
+    const others = other ? (t.items || []).filter((x) => x.dir || !["image", "video"].includes(x.kind)).sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name, undefined, { numeric: true })) : [];
     pairUp(t.media, (x) => x.path);
     const items = t.media.filter((x) => !x._rawOf).sort((a, b) => (ord === "new" ? b.taken - a.taken : ord === "old" ? a.taken - b.taken : a.name.localeCompare(b.name, undefined, { numeric: true })));
-    if (!items.length) return `<div class="fm-empty">Keine Fotos oder Videos in diesem Ordner${LS.get("mediaSub", false) ? " (auch nicht in Unterordnern)" : ""}.</div>${subBtn()}`;
+    const otherHtml = others.length ? `<div class="fm-photos just fm-phothers">${others.map((x) => `<div class="fm-ph fm-pho ${t.sel.has(x.rel) ? "sel" : ""}" data-rel="${esc(x.rel)}" draggable="true" ${x.dir ? 'data-drop="item"' : ""} title="${esc(x.name)}">
+        <span class="fm-phoi">${fico(x, 46)}</span><span class="fm-phon notr">${esc(x.name)}</span><span class="fm-cb" data-a="cb" data-rel="${esc(x.rel)}"></span></div>`).join("")}</div>` : "";
+    if (!items.length && !others.length) return `<div class="fm-empty">Keine Fotos oder Videos in diesem Ordner${LS.get("mediaSub", false) ? " (auch nicht in Unterordnern)" : ""}.</div>${subBtn()}${otherBtn()}`;
     const key = (x) => { const d = new Date(x.taken * 1000); return by === "day" ? d.toLocaleDateString(undefined, { dateStyle: "full" }) : by === "year" ? String(d.getFullYear()) : by === "folder" ? parent(x.path) || "/" : d.toLocaleDateString(undefined, { month: "long", year: "numeric" }); };
     const groups = new Map();
-    for (const x of items) { const k = ord === "name" && by !== "folder" ? "" : key(x); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
+    for (const x of items) { const k = by === "none" || (ord === "name" && by !== "folder") ? "" : key(x); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
     let n = 0;
     const out = [`<div class="fm-phbar">
       <div class="fm-seg">${[["new", "Neueste zuerst"], ["old", "Älteste zuerst"], ["name", "Name"]].map(([k, l]) => `<button data-a="psort" data-v="${k}" class="${ord === k ? "on" : ""}">${l}</button>`).join("")}</div>
-      <div class="fm-seg">${[["day", "Tag"], ["month", "Monat"], ["year", "Jahr"], ["folder", "Ordner"]].map(([k, l]) => `<button data-a="pgroup" data-v="${k}" class="${by === k ? "on" : ""}">${l}</button>`).join("")}</div>
-      <span class="muted">${fmtNum(items.length)} Fotos und Videos</span>${subBtn()}
+      <div class="fm-seg" title="Gruppieren">${[["none", "Keine Gruppen"], ["day", "Tag"], ["month", "Monat"], ["year", "Jahr"], ["folder", "Ordner"]].map(([k, l]) => `<button data-a="pgroup" data-v="${k}" class="${by === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      <span class="muted">${fmtNum(items.length)} Fotos und Videos</span>${subBtn()}${otherBtn()}
       <button class="fm-btn soft" data-a="slideshow">${svg("play", 13)} Diashow</button></div>`];
     t._mediaOrder = items;
     t._groups = [];
+    out.push(otherHtml);
     for (const [g, xs] of groups) {
       if (g) { const gi = t._groups.push(xs.map((x) => x.path)) - 1; out.push(`<div class="fm-gh big notr">${grpChk(t, gi)}${esc(g)} <span>${xs.length}</span></div>`); }
       out.push(`<div class="fm-photos just">${xs.map((x) => `<div class="fm-ph ${t.sel.has(x.path) ? "sel" : ""}" data-a="ph" data-i="${n++}" data-rel="${esc(x.path)}" draggable="true" ${AR[t.root + "|" + x.path] ? `style="--ar:${AR[t.root + "|" + x.path]}"` : ""}>
@@ -2366,6 +2373,14 @@
   function selectAll(i = fm.active) { const t = tab(i); t.sel = new Set(filesOf(t).map((x) => x.rel)); updateSel(i); }
   async function sortMenu(e, i) {
     const t = tab(i);
+    if (t.view === "photos") {
+      const ord = LS.get("photoSort", "new"), by = LS.get("photoGroup2", "none");
+      const mk = (k, l, cur, pre) => [pre + k, cur === k ? "check" : "list", l];
+      const v = await menu(e.clientX, e.clientY, [mk("new", "Neueste zuerst", ord, "s:"), mk("old", "Älteste zuerst", ord, "s:"), mk("name", "Name", ord, "s:"), "-",
+        mk("none", "Nicht gruppieren", by, "g:"), mk("day", "Nach Tag", by, "g:"), mk("month", "Nach Monat", by, "g:"), mk("year", "Nach Jahr", by, "g:"), mk("folder", "Nach Ordner", by, "g:")]);
+      if (!v) return;
+      LS.set(v.startsWith("s:") ? "photoSort" : "photoGroup2", v.slice(2)); renderPane(i); return;
+    }
     const ent = [["s:name", "list", "Name"], ["s:mtime", "list", "Geändert"], ["s:size", "list", "Größe"], ["s:kind", "list", "Typ"], ["s:ext", "list", "Erweiterung"], "-",
       ["d", t.sort.d > 0 ? "down" : "up", t.sort.d > 0 ? "Absteigend" : "Aufsteigend"], "-",
       ["g:", "x", "Nicht gruppieren"], ["g:kind", "folder", "Gruppieren nach Typ"], ["g:date", "folder", "Gruppieren nach Datum"], ["g:size", "folder", "Gruppieren nach Größe"], ["g:letter", "folder", "Gruppieren nach Anfangsbuchstabe"]]
@@ -2554,7 +2569,7 @@
         ${player ? `<button class="fm-btn round ${V.shuffle ? "on" : ""}" data-a="v-shuffle" title="Zufällig" aria-label="Zufällig">${svg("shuffle", 15)}</button><button class="fm-btn round ${V.repeat ? "on" : ""}" data-a="v-repeat" title="Wiederholen" aria-label="Wiederholen">${svg("repeat", 15)}</button>
         <button class="fm-btn round" data-a="v-mini" title="Verkleinern" aria-label="Verkleinern">${svg("mini", 15)}</button>` : ""}
         <a class="fm-btn round" href="${rawUrl(x.root, x.path, true)}" download title="Herunterladen" aria-label="Herunterladen">${svg("down", 15)}</a>
-        ${x.kind === "video" && !x.asImage ? `<button class="fm-btn soft" data-a="v-scale" title="Videogröße: Einpassen (so groß wie möglich) → Füllen (Rand abschneiden) → Original">${svg("winfull", 14)} <span class="lbl">${VSCALE[LS.get("vscale", "fit")]}</span></button>` : ""}
+        ${(x.kind === "video" || x.kind === "image" || x.asImage) ? `<button class="fm-btn soft" data-a="v-scale" title="Bildgröße: Einpassen (so groß wie möglich) → Füllen (Rand abschneiden) → Strecken (ganze Fläche, verzerrt) → Original">${svg("winfull", 14)} <span class="lbl">${VSCALE[LS.get("vscale", "fit")]}</span></button>` : ""}
         <span class="fm-vzoom" hidden title="Doppelklick ins Bild: zurück zur Gesamtansicht"></span>
         ${queue || strip ? `<button class="fm-btn round ${qShown() ? "on" : ""}" data-a="v-q" title="${player ? "Warteschlange" : "Vorschauleiste"} ein-/ausblenden (Q)" aria-label="Liste ein-/ausblenden">${svg(player ? "stripr" : "stripb", 15)}</button>` : ""}
         <button class="fm-btn round ${V.win ? "on" : ""}" data-a="v-win" title="Browserfenster füllen (W) – der Rest des Bildschirms bleibt frei" aria-label="Browserfenster füllen">${svg("winfull", 15)}</button>
@@ -2564,7 +2579,7 @@
         <button class="fm-btn xs" data-a="v-rawshow">${x.showRaw ? "Bild zeigen" : "RAW ansehen"}</button><a class="fm-btn xs" href="${rawUrl(x.root, x.raw.path, true)}" download>${svg("down", 11)} RAW herunterladen</a></div>` : ""}
       <div class="fm-vmain ${player ? "with-q" : ""}">
         <button class="fm-vnav l" data-a="v-prev" aria-label="Vorheriges" ${V.i > 0 || V.repeat ? "" : "disabled"}>‹</button>
-        <div class="fm-vstage ${x.kind === "video" && !x.asImage ? "vsc-" + LS.get("vscale", "fit") : ""}">${stageHtml(x)}</div>
+        <div class="fm-vstage ${x.kind === "video" || x.kind === "image" || x.asImage ? "vsc-" + LS.get("vscale", "fit") : ""}">${stageHtml(x)}</div>
         <button class="fm-vnav r" data-a="v-next" aria-label="Nächstes" ${V.i < V.list.length - 1 || V.repeat ? "" : "disabled"}>›</button>
         ${queue}
       </div>
@@ -2797,7 +2812,7 @@
     }
     const rates = [0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => chip("r", r, Math.abs(m.playbackRate - r) < 0.01, String(r).replace(".", ",") + "×"));
     const sc = LS.get("vscale", "fit");
-    const scale = [["fit", "Einpassen"], ["fill", "Füllen"], ["orig", "Original"]].map(([k, l]) => chip("z", k, sc === k, l));
+    const scale = VSC.map((k) => chip("z", k, sc === k, VSCALE[k]));
     return sec("Tonspur", aud) + sec("Untertitel", sub) + sec("Tempo", rates) + (narrow ? sec("Bild", scale) : "");
   }
   // Bedienleiste an ein Medium (Video-Element oder VLC) hängen
@@ -2837,7 +2852,7 @@
       if (!m.vlc && vid) { const E = vid.getBoundingClientRect(); R2 = { x: E.left - A.left, y: E.top - A.top, w: E.width, h: E.height }; }
       else R2 = { x: 0, y: 0, w: A.width, h: A.height - bh };
       let w = R2.w, h = R2.h;
-      if (sc !== "fill") { const s = Math.min(R2.w / vw, R2.h / vh, sc === "orig" && m.vlc ? 1 / (window.devicePixelRatio || 1) : Infinity); w = vw * s; h = vh * s; }
+      if (sc !== "fill" && sc !== "stretch") { const s = Math.min(R2.w / vw, R2.h / vh, sc === "orig" && m.vlc ? 1 / (window.devicePixelRatio || 1) : Infinity); w = vw * s; h = vh * s; }
       const px = R2.x + (R2.w - w) / 2, py = R2.y + (R2.h - h) / 2;
       Object.assign(box.style, { left: px + "px", top: py + "px", width: w + "px", height: h + bh + "px" });
       box.classList.toggle("narrow", w < 560);
@@ -2934,7 +2949,7 @@
     m.addEventListener("tracks", refreshMenu);
     const pickMenu = (k, v) => {
       if (k === "r") { m.playbackRate = +v; V.rate = +v; refreshMenu(); return; }
-      if (k === "z") { LS.set("vscale", v); const st = $(".fm-vstage", el); if (st) { st.classList.remove("vsc-fit", "vsc-fill", "vsc-orig"); st.classList.add("vsc-" + v); } const tb = $("[data-a=v-scale] span", el); if (tb) tb.textContent = VSCALE[v]; layout(); refreshMenu(); return; }
+      if (k === "z") { LS.set("vscale", v); const st = $(".fm-vstage", el); if (st) { st.classList.remove(...VSC.map((k) => "vsc-" + k)); st.classList.add("vsc-" + v); } const tb = $("[data-a=v-scale] span", el); if (tb) tb.textContent = VSCALE[v]; layout(); refreshMenu(); return; }
       if (m.vlc) { const id = +v; if (k === "a") { vlcCmd("audio", { id }); m.tracks.a = id; } else { vlcCmd("sub", { id }); m.tracks.s = id; } refreshMenu(); return; }
       if (k === "a") { const i = +v; if (i === (x.aidx != null ? x.aidx : x.plan && x.plan.audio_index)) return; const t = m.currentTime || 0; x.aidx = i; x.plan = null; x.stream = true; closeMenu(); showItem(t); return; }
       if (k === "s") {
@@ -3499,7 +3514,8 @@
         case "hidden": LS.set("hidden", el.checked); reloadAll(); break;
         case "mediasub": LS.set("mediaSub", el.checked); t.media = null; renderPane(i); await load(i, true); renderPane(i); break;
         case "psort": LS.set("photoSort", el.dataset.v); renderPane(i); break;
-        case "pgroup": LS.set("photoGroup", el.dataset.v); renderPane(i); break;
+        case "pgroup": LS.set("photoGroup2", el.dataset.v); renderPane(i); break;
+        case "photoother": LS.set("photoOther", el.checked); renderPane(i); break;
         case "slideshow": { const list = (t._mediaOrder || []).filter((x) => x.kind === "image"); if (list.length) viewer(list.map((x) => Object.assign({ root: t.root, path: x.path, name: x.name, kind: x.kind }, x._raw ? { raw: { path: x._raw.path, name: x._raw.name } } : {})), 0, { slide: true }); break; }
         case "m-all": case "m-shuffle": case "pl-folder": { const list = t._mediaOrder || []; if (list.length) viewer(list.map((x) => ({ root: t.root, path: x.path, name: x.name, kind: x.kind })), 0, { shuffle: a === "m-shuffle", mode: "player" }); break; }
         case "m-queue": { e.stopPropagation(); const x = (t._mediaOrder || [])[Number(el.dataset.i)]; if (!x) break; const it = { root: t.root, path: x.path, name: x.name, kind: x.kind };
@@ -3567,9 +3583,9 @@
         case "undo": if (window.undoLast) window.undoLast(); break;
         case "v-q": toggleQ(); break;
         case "v-scale": {
-          const order = ["fit", "fill", "orig"]; const cur = LS.get("vscale", "fit");
-          const nx = order[(order.indexOf(cur) + 1) % order.length]; LS.set("vscale", nx);
-          const st = $(".fm-viewer .fm-vstage", R); if (st) { st.classList.remove("vsc-fit", "vsc-fill", "vsc-orig"); st.classList.add("vsc-" + nx); }
+          const cur = LS.get("vscale", "fit");
+          const nx = VSC[(VSC.indexOf(cur) + 1) % VSC.length]; LS.set("vscale", nx);
+          const st = $(".fm-viewer .fm-vstage", R); if (st) { st.classList.remove(...VSC.map((k) => "vsc-" + k)); st.classList.add("vsc-" + nx); }
           el.querySelector("span").textContent = VSCALE[nx]; break;
         }
         case "v-full": playerFull(); break;
@@ -3648,14 +3664,17 @@
       if (!tabDrag) return;
       const bar = e.target.closest(".fm-tabs, .fm-pane"); if (!bar) return;
       e.preventDefault(); e.stopImmediatePropagation(); e.dataTransfer.dropEffect = "move";
-      R.querySelectorAll(".fm-tabs.tab-drop").forEach((x) => x.classList.remove("tab-drop"));
+      R.querySelectorAll(".tab-drop, .tab-before, .tab-dragging, .tab-end").forEach((x) => x.classList.remove("tab-drop", "tab-before", "tab-dragging", "tab-end"));
       const tabs = bar.classList.contains("fm-tabs") ? bar : bar.querySelector(".fm-tabs"); if (tabs) tabs.classList.add("tab-drop");
+      const src = R.querySelector(`.fm-pane[data-pane="${tabDrag.i}"] .fm-tab[data-k="${tabDrag.k}"]`); if (src) src.classList.add("tab-dragging");
+      // Einfügestelle als Strich vor der Ziel-Registerkarte (wie in Windows), sonst am Ende
+      const tg = e.target.closest(".fm-tab[data-k]"); if (tg && tg !== src) tg.classList.add("tab-before"); else if (tabs && !tg) tabs.classList.add("tab-end");
     }, true);
     R.addEventListener("drop", (e) => {
       if (!tabDrag) return;
       e.preventDefault(); e.stopImmediatePropagation();
       const pn = e.target.closest(".fm-pane"); const from = tabDrag; tabDrag = null;
-      R.querySelectorAll(".fm-tabs.tab-drop").forEach((x) => x.classList.remove("tab-drop"));
+      R.querySelectorAll(".tab-drop, .tab-before, .tab-dragging, .tab-end").forEach((x) => x.classList.remove("tab-drop", "tab-before", "tab-dragging", "tab-end"));
       if (!pn) return;
       const to = paneOf(pn); const tgt = e.target.closest(".fm-tab");
       const src = pane(from.i), dst = pane(to);
@@ -3668,7 +3687,7 @@
       src.cur = Math.min(src.cur, src.tabs.length - 1);
       fm.active = to; saveLast(); renderAll(); loadInfo();
     }, true);
-    R.addEventListener("dragend", () => { if (tabDrag) { tabDrag = null; R.querySelectorAll(".fm-tabs.tab-drop").forEach((x) => x.classList.remove("tab-drop")); } }, true);
+    R.addEventListener("dragend", () => { if (tabDrag) { tabDrag = null; R.querySelectorAll(".tab-drop, .tab-before, .tab-dragging, .tab-end").forEach((x) => x.classList.remove("tab-drop", "tab-before", "tab-dragging", "tab-end")); } }, true);
     let colDrag = null;
     R.addEventListener("dragstart", (e) => {
       const hc = e.target.closest && e.target.closest(".fm-hc[draggable]");

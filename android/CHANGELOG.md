@@ -1,5 +1,12 @@
 # RAIDPool für Android
 
+## 0.5.4 – Fotos-Ansicht und Diashow
+- Fotos-Ansicht: neuer Schalter „andere Dateien“ zeigt auch Ordner und alle übrigen Dateien als Kacheln (mit
+  Markierfeld, Doppelklick öffnet); standardmäßig nicht mehr gruppiert („Keine Gruppen“).
+- Fotos-Ansicht: Sortier-Knopf in der Befehlsleiste (Neueste/Älteste/Name, Gruppierung).
+- Bildbetrachter und Diashow: Einpassen, Füllen, Strecken und Original jetzt auch für Bilder; „Strecken“ neu für Videos.
+- Registerkarten verschieben: Einfügestrich vor der Zielkarte wie in Windows statt gestricheltem Rahmen.
+
 ## 0.5.3 – Markierfelder
 - Markierfelder im Dateimanager wieder nur an ausgewählten Einträgen bzw. unter dem Zeiger.
 

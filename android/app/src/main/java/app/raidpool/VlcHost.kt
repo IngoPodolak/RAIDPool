@@ -99,7 +99,7 @@ class VlcHost(private val act: BaseActivity) {
         val lp = (l.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(w, hh)
         lp.width = w; lp.height = hh; lp.leftMargin = x; lp.topMargin = y
         l.layoutParams = lp
-        mp?.setVideoScale(if (scale == "fill") MediaPlayer.ScaleType.SURFACE_FIT_SCREEN else MediaPlayer.ScaleType.SURFACE_BEST_FIT)
+        mp?.setVideoScale(if (scale == "fill") MediaPlayer.ScaleType.SURFACE_FIT_SCREEN else if (scale == "stretch") MediaPlayer.ScaleType.SURFACE_FILL else MediaPlayer.ScaleType.SURFACE_BEST_FIT)
         mp?.updateVideoSurfaces()
     }
 
