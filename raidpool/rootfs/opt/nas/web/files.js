@@ -631,8 +631,13 @@
   // Symbolgröße in der Ansicht „Symbole“ folgt dem Regler (wie bei Arke)
   // Kachel-Inhalt: mit Vorschaubild → Bild im echten Format und kleines Symbol oben rechts (Markierfeld bleibt frei);
   // ohne → großes Symbol mittig; Ordner mit Bildern → kleine Vorschaubilder auf dem Ordner (wie bei Arke)
+  // Dokumente mit Vorschaubild: PDF (erste Seite), Office/OpenDocument (mitgespeichertes Bild); in der Windows-App
+  // liefert Windows selbst die Vorschau für alles, wofür es eine hat
+  const DOCTH = /\.(pdf|docx|docm|dotx|xlsx|xlsm|pptx|pptm|ppsx|potx|odt|ods|odp|odg|ott|otp)$/i;
+  const LOCALDOCTH = /\.(pdf|docx?|xlsx?|pptx?|ppsx|odt|ods|odp|rtf|psd|ai|eps|svg|stl|3mf|obj|epub|txt|md)$/i;
+  const hasTh = (t, x) => !x.dir && (x.kind === "image" || (x.kind === "video" && vOk(x)) || DOCTH.test(x.name) || (String(t.root || "").startsWith("local:") && LOCALDOCTH.test(x.name)));
   function tileTh(t, x) {
-    const th = x.kind === "image" || (x.kind === "video" && vOk(x));
+    const th = hasTh(t, x);
     if (th) return `<div class="fm-th hasimg"><img loading="lazy" decoding="async" src="${thumbUrl(t.root, x.rel)}" alt="" onerror="this.parentNode.classList.remove('hasimg');this.remove()"><span class="fm-thico">${fico(x, tileIco())}</span><span class="fm-tbadge">${fico(x, 16)}</span>`;
     if (x.dir) {
       const pk = (fm.peek || {})[t.root + "|" + x.rel];
@@ -1315,7 +1320,7 @@
     if (PHONE() && (t.view === "list" || t.view === "details")) {
       const cl = (x) => (x.dev ? `<span class="ph-st dev" title="Offline auf diesem Gerät">${window.rpLoc ? rpLoc.D(x.dev, 14) : svg("check", 13)}</span>`
         : x.cloud === "online" || x.online ? `<span class="ph-st">${svg("cloud", 13)}</span>` : x.cloud ? `<span class="ph-st ok">${svg("check", 13)}</span>` : `<span class="ph-st">${svg("cloud", 13)}</span>`);
-      const thumbOk = (x) => !x.dir && (x.kind === "image" || (x.kind === "video" && vOk(x)));
+      const thumbOk = (x) => hasTh(t, x);
       return `<div class="fm-list ph-list">${shown.map((x) => x.head ? head(x) : `<div class="fm-li ph-li${selC(x)}" ${attrs(x)}>${t.sel.size ? chk(x) : ""}${x._of ? '<span class="fm-pairln">↳</span>' : ""}
         <span class="ph-ic">${fico(x, 40)}${thumbOk(x) ? `<img loading="lazy" decoding="async" src="${thumbUrl(t.root, x.rel, 160)}" alt="" onerror="this.remove()">` : ""}</span>
         <span class="ph-t"><span class="fm-name fm-dn notr">${esc(dname(x))}</span><span class="ph-s">${cl(x)}${x.dir ? (x.mtime ? fmtDay(x.mtime) : "Ordner") : `${fmtBytes(x.size)} · ${fmtDay(x.mtime)}`}${rawTag(x)}</span></span>
@@ -1376,7 +1381,7 @@
     pairUp(t.media, (x) => x.path);
     const items = t.media.filter((x) => !x._rawOf).sort((a, b) => (ord === "new" ? b.taken - a.taken : ord === "old" ? a.taken - b.taken : a.name.localeCompare(b.name, undefined, { numeric: true })));
     const otherHtml = others.length ? `<div class="fm-photos just fm-phothers">${others.map((x) => `<div class="fm-ph fm-pho ${t.sel.has(x.rel) ? "sel" : ""}" data-rel="${esc(x.rel)}" draggable="true" ${x.dir ? 'data-drop="item"' : ""} title="${esc(x.name)}">
-        <span class="fm-phoi">${fico(x, 46)}</span><span class="fm-phon notr">${esc(x.name)}</span><span class="fm-cb" data-a="cb" data-rel="${esc(x.rel)}"></span></div>`).join("")}</div>` : "";
+        ${hasTh(t, x) ? `<img class="fm-phoimg" loading="lazy" decoding="async" src="${thumbUrl(t.root, x.rel)}" alt="" onload="fmAR(this,'${esc(jsq(t.root + "|" + x.rel))}');this.parentNode.classList.add('hasimg')" onerror="this.remove()">` : ""}<span class="fm-phoi">${fico(x, 46)}</span><span class="fm-phon notr">${esc(x.name)}</span><span class="fm-cb" data-a="cb" data-rel="${esc(x.rel)}"></span></div>`).join("")}</div>` : "";
     if (!items.length && !others.length) return `<div class="fm-empty">Keine Fotos oder Videos in diesem Ordner${LS.get("mediaSub", false) ? " (auch nicht in Unterordnern)" : ""}.</div>${subBtn()}${otherBtn()}`;
     const key = (x) => { const d = new Date(x.taken * 1000); return by === "day" ? d.toLocaleDateString(undefined, { dateStyle: "full" }) : by === "year" ? String(d.getFullYear()) : by === "folder" ? parent(x.path) || "/" : d.toLocaleDateString(undefined, { month: "long", year: "numeric" }); };
     const groups = new Map();

@@ -1,5 +1,11 @@
 # RAIDPool für Android
 
+## 0.5.9 – Dokument-Vorschau
+- Vorschaubilder für Dokumente: PDF zeigt die erste Seite, Office- und OpenDocument-Dateien (PowerPoint, Word, Excel,
+  LibreOffice) das in der Datei mitgespeicherte Vorschaubild – in „Symbole“, der Handy-Liste und in der Fotos-Ansicht
+  bei „andere Dateien“.
+- Windows-App: für Dateien auf dem PC liefert Windows die Vorschau (wie im Explorer), auch für weitere Formate.
+
 ## 0.5.8 – Registerkarten
 - Registerkarten an drei Stellen wählbar (Layout anpassen): „Ganz oben“, „Eigene Zeile“ (in jeder Spalte, die Suche
   steht dann mittig oben wie bei Arke) oder „Seitenleiste“.

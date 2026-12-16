@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.56.85 – Vorschaubilder für Dokumente
+- Vorschaubilder für Dokumente: PDF zeigt die erste Seite, Office- und OpenDocument-Dateien (PowerPoint, Word, Excel,
+  LibreOffice) das in der Datei mitgespeicherte Vorschaubild – in „Symbole“, der Handy-Liste und in der Fotos-Ansicht
+  bei „andere Dateien“.
+- Windows-App: für Dateien auf dem PC liefert Windows die Vorschau (wie im Explorer), auch für weitere Formate.
+- Windows-App 0.11.83, Android-App 0.5.9.
+
 ## 0.56.84 – Registerkarten oben, in der Spalte oder seitlich
 - Registerkarten an drei Stellen wählbar (Layout anpassen): „Ganz oben“, „Eigene Zeile“ (in jeder Spalte, die Suche
   steht dann mittig oben wie bei Arke) oder „Seitenleiste“.

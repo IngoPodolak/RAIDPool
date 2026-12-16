@@ -52,6 +52,10 @@ def ha_area_path(area):
     return None
 
 
+DOC_THUMB_EXT = {".docx", ".docm", ".dotx", ".xlsx", ".xlsm", ".pptx", ".pptm", ".ppsx", ".potx",
+                 ".odt", ".ods", ".odp", ".odg", ".ott", ".otp"}
+
+
 def kind_of(name, is_dir=False):
     if is_dir:
         return "folder"
@@ -867,6 +871,9 @@ class FileManager:
         os.makedirs(os.path.dirname(out), exist_ok=True)
         if video:
             return self._video_thumb(full, out, size)
+        ext = os.path.splitext(full)[1].lower()
+        if ext == ".pdf" or ext in DOC_THUMB_EXT:
+            return self._doc_thumb(full, out, size, ext)
         from PIL import Image, ImageOps  # noqa: PLC0415
         Image.MAX_IMAGE_PIXELS = 300_000_000
         try:
@@ -876,6 +883,57 @@ class FileManager:
             raise ValueError("Keine Vorschau möglich") from err
 
     _vsem = threading.BoundedSemaphore(2)   # höchstens 2 Videos gleichzeitig auslesen
+    _dsem = threading.BoundedSemaphore(2)   # höchstens 2 Dokumente gleichzeitig
+
+    def _doc_thumb(self, full, out, size, ext):
+        """Vorschaubild für Dokumente: PDF = erste Seite (pdftoppm), Office/OpenDocument = das in der Datei
+        mitgespeicherte Vorschaubild (PowerPoint, LibreOffice; Word/Excel nur, wenn beim Speichern aktiviert)."""
+        from PIL import Image, ImageOps  # noqa: PLC0415
+        if not self._dsem.acquire(timeout=20):
+            raise ValueError("Vorschau gerade ausgelastet")
+        try:
+            if os.path.exists(out):
+                return out
+            tmp = out + f".{os.getpid()}.{threading.get_ident()}.tmp"
+            try:
+                if ext == ".pdf":
+                    exe = shutil.which("pdftoppm")
+                    if not exe:
+                        raise ValueError("Keine Vorschau möglich")
+                    r = subprocess.run([exe, "-f", "1", "-l", "1", "-singlefile", "-jpeg", "-jpegopt", "quality=82",
+                                        "-scale-to", str(size), full, tmp], capture_output=True, timeout=40)
+                    if r.returncode or not os.path.exists(tmp + ".jpg"):
+                        raise ValueError("Keine Vorschau möglich")
+                    os.replace(tmp + ".jpg", out)
+                    return out
+                import io, zipfile  # noqa: E401, PLC0415
+                with zipfile.ZipFile(full) as z:
+                    names = {n.lower(): n for n in z.namelist()}
+                    pick = next((names[n] for n in ("docprops/thumbnail.jpeg", "docprops/thumbnail.jpg", "docprops/thumbnail.png",
+                                                    "thumbnails/thumbnail.png") if n in names), None)
+                    if not pick:
+                        raise ValueError("Kein Vorschaubild in der Datei")
+                    data = z.read(pick)
+                with Image.open(io.BytesIO(data)) as im:
+                    im = ImageOps.exif_transpose(im).convert("RGB")
+                    if max(im.size) < size:   # eingebettete Bilder sind klein – nicht künstlich aufblasen über 2×
+                        f = min(2.0, size / max(im.size)); im = im.resize((int(im.width * f), int(im.height * f)), Image.LANCZOS)
+                    im.thumbnail((size, size))
+                    im.save(tmp + ".jpg", "JPEG", quality=85)
+                os.replace(tmp + ".jpg", out)
+                return out
+            except subprocess.TimeoutExpired as err:
+                raise ValueError("Vorschau dauert zu lange") from err
+            except Exception as err:  # noqa: BLE001
+                for f in (tmp + ".jpg",):
+                    try:
+                        os.remove(f)
+                    except OSError:
+                        pass
+                open(out + ".bad", "w").close()
+                raise ValueError("Keine Vorschau möglich") from err
+        finally:
+            self._dsem.release()
 
     def _video_thumb(self, full, out, size):
         """Ein Standbild aus dem Video (bei ~10 % der Länge, repräsentatives Bild statt Schwarzbild) – einmalig, danach aus dem Zwischenspeicher."""
