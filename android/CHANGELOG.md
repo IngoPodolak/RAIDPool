@@ -1,5 +1,11 @@
 # RAIDPool für Android
 
+## 0.5.5 – Aktive Spalte
+- Mehrere Spalten: die aktive Spalte ist farbig hinterlegt und umrandet (wie die aktive Registerkarte).
+- Registerkarten verschieben: die ganze Zielspalte färbt sich mit gestrichelter Umrandung (wie bei Arke), passend zur
+  jeweiligen Optik.
+- Schmale Spalten: das Suchfeld ragt nicht mehr in die Nachbarspalte.
+
 ## 0.5.4 – Fotos-Ansicht und Diashow
 - Fotos-Ansicht: neuer Schalter „andere Dateien“ zeigt auch Ordner und alle übrigen Dateien als Kacheln (mit
   Markierfeld, Doppelklick öffnet); standardmäßig nicht mehr gruppiert („Keine Gruppen“).

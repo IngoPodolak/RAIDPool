@@ -3668,7 +3668,8 @@
       const tabs = bar.classList.contains("fm-tabs") ? bar : bar.querySelector(".fm-tabs"); if (tabs) tabs.classList.add("tab-drop");
       const src = R.querySelector(`.fm-pane[data-pane="${tabDrag.i}"] .fm-tab[data-k="${tabDrag.k}"]`); if (src) src.classList.add("tab-dragging");
       // Einfügestelle als Strich vor der Ziel-Registerkarte (wie in Windows), sonst am Ende
-      const tg = e.target.closest(".fm-tab[data-k]"); if (tg && tg !== src) tg.classList.add("tab-before"); else if (tabs && !tg) tabs.classList.add("tab-end");
+      // ganze Zielspalte hervorheben (wie bei Arke)
+      const pn = e.target.closest(".fm-pane"); if (pn) pn.classList.add("tab-drop");
     }, true);
     R.addEventListener("drop", (e) => {
       if (!tabDrag) return;

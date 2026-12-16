@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.56.81 – Aktive Spalte, Registerkarten ziehen
+- Mehrere Spalten: die aktive Spalte ist farbig hinterlegt und umrandet (wie die aktive Registerkarte).
+- Registerkarten verschieben: die ganze Zielspalte färbt sich mit gestrichelter Umrandung (wie bei Arke), passend zur
+  jeweiligen Optik.
+- Schmale Spalten: das Suchfeld ragt nicht mehr in die Nachbarspalte.
+- Windows-App 0.11.79, Android-App 0.5.5.
+
 ## 0.56.80 – Fotos-Ansicht, Diashow-Bildgröße, Registerkarten ziehen
 - Fotos-Ansicht: neuer Schalter „andere Dateien“ zeigt auch Ordner und alle übrigen Dateien als Kacheln (mit
   Markierfeld, Doppelklick öffnet); standardmäßig nicht mehr gruppiert („Keine Gruppen“).
