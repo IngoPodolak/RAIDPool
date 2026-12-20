@@ -68,3 +68,28 @@ def theme():
             if "zorin" in th and k in th:
                 accent = v
     return {"dark": dark, "accent": accent}
+
+
+AUTOSTART = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "autostart", "raidpool.desktop")
+
+
+def autostart_enabled():
+    try:
+        return "Hidden=true" not in open(AUTOSTART, encoding="utf-8").read()
+    except OSError:
+        return False
+
+
+def set_autostart(on):
+    """Beim Anmelden im Hintergrund starten (Abgleich der offline verfügbaren Ordner, Symbol oben rechts)."""
+    if on:
+        os.makedirs(os.path.dirname(AUTOSTART), exist_ok=True)
+        with open(AUTOSTART, "w", encoding="utf-8") as fh:
+            fh.write("[Desktop Entry]\nType=Application\nName=RAIDPool\nComment=Abgleich der offline verfügbaren Ordner\n"
+                     "Exec=raidpool --background\nIcon=raidpool\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
+                     "X-GNOME-Autostart-Delay=5\n")
+    else:
+        try:
+            os.remove(AUTOSTART)
+        except OSError:
+            pass

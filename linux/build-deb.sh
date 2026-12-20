@@ -23,8 +23,8 @@ Section: utils
 Priority: optional
 Architecture: all
 Installed-Size: $SIZE
-Depends: python3 (>= 3.8), python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1 | gir1.2-webkit2-4.0, python3-pil, xdg-utils
-Recommends: ffmpegthumbnailer, poppler-utils, libglib2.0-bin, policykit-1 | pkexec
+Depends: python3 (>= 3.8), python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1 | gir1.2-webkit2-4.0, python3-pil, xdg-utils, python3-vlc, vlc-plugin-base
+Recommends: ffmpegthumbnailer, poppler-utils, libglib2.0-bin, policykit-1 | pkexec, gir1.2-ayatanaappindicator3-0.1, vlc-plugin-video-output
 Suggests: libimage-exiftool-perl
 Maintainer: Ingo Podolak <noreply@github.com>
 Homepage: https://github.com/IngoPodolak/RAIDPool

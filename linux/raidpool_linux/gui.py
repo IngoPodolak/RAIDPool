@@ -16,7 +16,8 @@ from gi.repository import Gio, GLib, Gtk, WebKit2  # noqa: E402
 
 from . import VERSION, desktop, jobs  # noqa: E402
 from .conn import Server, Settings  # noqa: E402
-from .gui_shim import SHIM  # noqa: E402
+from .gui_shim import shim  # noqa: E402
+from . import vlchost  # noqa: E402
 from .host import Host, path_to_target  # noqa: E402
 from .httpd import App  # noqa: E402
 from .offline import Offline  # noqa: E402
@@ -60,6 +61,13 @@ class RpApp(Gtk.Application):
         self.ctx = WebKit2.WebContext.new_with_website_data_manager(mgr)
         self.ctx.connect("download-started", self._download)
         threading.Thread(target=self._check_update, daemon=True).start()
+        if self.settings.get("autostart") is None and not os.environ.get("RAIDPOOL_SMOKE"):
+            desktop.set_autostart(True)   # Standard: beim Anmelden starten, damit der Abgleich weiterläuft
+            self.settings.set(autostart=True)
+        self.held = False
+        self.tray = None
+        self.web.on_autostart = lambda on: GLib.idle_add(self._background, on)
+        self._background(desktop.autostart_enabled())
         try:   # Hell/Dunkel des Systems übernehmen, auch wenn es sich ändert
             gs = Gio.Settings.new("org.gnome.desktop.interface")
             gs.connect("changed", lambda *_: self.push_theme())
@@ -70,6 +78,12 @@ class RpApp(Gtk.Application):
     def do_command_line(self, cl):
         self._start()
         args = cl.get_arguments()[1:]
+        if "--background" in args:
+            self._background(True)
+            return 0
+        if "--quit" in args:
+            self.quit()
+            return 0
         if "--admin" in args:
             self.open_window("/web/index.html?app=admin")
             return 0
@@ -87,6 +101,53 @@ class RpApp(Gtk.Application):
         if not opened:
             self.open_files(None, None)
         return 0
+
+    # ------------------------------------------------------------ Im Hintergrund weiterlaufen (Autostart, Symbol)
+    def _background(self, on):
+        if on and not self.held:
+            self.hold()   # Fenster zu → Programm läuft weiter (Abgleich)
+            self.held = True
+        elif not on and self.held:
+            self.release()
+            self.held = False
+        self._tray(on)
+        return False
+
+    def _tray(self, on):
+        if not on:
+            if self.tray:
+                self.tray.set_status(self._ind.IndicatorStatus.PASSIVE)
+            return
+        if self.tray:
+            self.tray.set_status(self._ind.IndicatorStatus.ACTIVE)
+            return
+        ind = None
+        for name in ("AyatanaAppIndicator3", "AppIndicator3"):
+            try:
+                gi.require_version(name, "0.1")
+                ind = __import__("gi.repository." + name, fromlist=[name])
+                break
+            except (ValueError, ImportError):
+                continue
+        if ind is None:
+            return   # ohne Erweiterung für Symbole oben rechts: läuft unsichtbar weiter
+        self._ind = ind
+        t = ind.Indicator.new("raidpool", "raidpool", ind.IndicatorCategory.APPLICATION_STATUS)
+        t.set_status(ind.IndicatorStatus.ACTIVE)
+        t.set_title("RAIDPool")
+        menu = Gtk.Menu()
+        for label, fn in (("Dateimanager öffnen", lambda *_: self.open_files()),
+                          ("RAIDPool verwalten", lambda *_: self.open_window("/web/index.html?app=admin")),
+                          ("Offline-Ordner jetzt abgleichen", lambda *_: threading.Thread(target=self.offline.sync, daemon=True).start()),
+                          ("Einstellungen und Koppeln …", lambda *_: self.open_window("/setup")),
+                          (None, None), ("Beenden", lambda *_: self.quit())):
+            it = Gtk.SeparatorMenuItem() if label is None else Gtk.MenuItem(label=label)
+            if fn:
+                it.connect("activate", fn)
+            menu.append(it)
+        menu.show_all()
+        t.set_menu(menu)
+        self.tray = t
 
     # ------------------------------------------------------------ Aktualisieren
     def _check_update(self):
@@ -134,11 +195,12 @@ class RpApp(Gtk.Application):
 
     def open_window(self, path="/"):
         ucm = WebKit2.UserContentManager()
-        ucm.add_script(WebKit2.UserScript.new(SHIM, WebKit2.UserContentInjectedFrames.TOP_FRAME,
+        vlc_ok = vlchost.available()
+        ucm.add_script(WebKit2.UserScript.new(shim(vlc_ok), WebKit2.UserContentInjectedFrames.TOP_FRAME,
                                               WebKit2.UserScriptInjectionTime.START, None, None))
         ucm.register_script_message_handler("rp")
-        ucm.connect("script-message-received::rp", self._msg)
         wv = WebKit2.WebView(web_context=self.ctx, user_content_manager=ucm)
+        ucm.connect("script-message-received::rp", lambda u, r: self._msg(u, r, wv))
         s = wv.get_settings()
         s.set_enable_developer_extras(True)
         s.set_media_playback_requires_user_gesture(False)
@@ -157,32 +219,53 @@ class RpApp(Gtk.Application):
         win.set_default_size(1400, 900)
         win.set_icon_name("raidpool")
         win.set_title("Dateimanager" if "solo=files" in path else "RAIDPool")
-        win.add(wv)
+        ov = Gtk.Overlay()
+        ov.add(wv)
+        win.add(ov)
+        wv._rp_overlay = ov
+        wv._rp_vlc = None
         wv.connect("notify::title", lambda v, _p: win.set_title(self._title(v.get_title(), path)))
         wv.connect("load-changed", self._loaded)
         wv.connect("decide-policy", self._policy)
         wv.connect("create", self._create)
-        win.connect("destroy", lambda *_: self.windows.remove((win, wv)) if (win, wv) in self.windows else None)
+        win.connect("destroy", lambda *_: self._closed(win, wv))
         self.windows.append((win, wv))
         wv.load_uri(self.web.url(path))
         win.show_all()
         win.present()
         return win
 
+    def _closed(self, win, wv):
+        if wv._rp_vlc:
+            wv._rp_vlc.stop()
+        if (win, wv) in self.windows:
+            self.windows.remove((win, wv))
+
+    def _vlc(self, wv):
+        if wv._rp_vlc is None:
+            wv._rp_vlc = vlchost.VlcHost(wv._rp_overlay, wv, self, vlchost.js_send(lambda c: self._js(wv, c)))
+        return wv._rp_vlc
+
     @staticmethod
     def _title(t, path):
         app = "Dateimanager" if "solo=files" in path else "RAIDPool"
         return app if not t or t == "RAIDPool" else f"{t} – {app}"
 
-    def _msg(self, _ucm, res):
+    def _msg(self, _ucm, res, wv):
         try:
             v = res.get_js_value() if hasattr(res, "get_js_value") else res
             m = json.loads(v.to_string())
         except Exception:  # noqa: BLE001
             return
+        if m.get("cmd") == "vlc":
+            if vlchost.available():
+                self._vlc(wv).handle(m)
+            return
         self.host.handle(m)
 
     def _loaded(self, wv, ev):
+        if ev == WebKit2.LoadEvent.STARTED and wv._rp_vlc:
+            wv._rp_vlc.stop()
         if ev == WebKit2.LoadEvent.FINISHED and os.environ.get("RAIDPOOL_SMOKE") and not getattr(self, "_smoked", False):
             self._smoked = True
             GLib.timeout_add(5000, self._smoke, wv)
@@ -267,14 +350,31 @@ class RpApp(Gtk.Application):
                     out = v.run_javascript_finish(res).get_js_value().to_string()
             except Exception as err:  # noqa: BLE001
                 out = json.dumps({"error": str(err)})
-            with open(os.environ["RAIDPOOL_SMOKE"], "w", encoding="utf-8") as fh:
-                fh.write(out)
-            self.quit()
+            res_ = json.loads(out) if out.startswith("{") else {"raw": out}
+            res_["vlc"] = vlchost.available()
+            test = os.path.join(os.path.expanduser("~"), "Musik", "rp-test.wav")
+            if res_["vlc"] and os.path.exists(test):   # VLC wirklich abspielen lassen
+                self._vlc(wv).handle({"cmd": "vlc", "op": "open", "root": "local:music", "path": "rp-test.wav", "vol": 0})
+
+                def check():
+                    mp = wv._rp_vlc.mp
+                    res_["vlc_playing"] = bool(mp and mp.is_playing())
+                    res_["vlc_len"] = mp.get_length() if mp else 0
+                    self._smoke_write(res_)
+                    return False
+                GLib.timeout_add(4000, check)
+            else:
+                self._smoke_write(res_)
         if hasattr(wv, "evaluate_javascript"):
             wv.evaluate_javascript(code, -1, None, None, None, done, None)
         else:
             wv.run_javascript(code, None, done, None)
         return False
+
+    def _smoke_write(self, res):
+        with open(os.environ["RAIDPOOL_SMOKE"], "w", encoding="utf-8") as fh:
+            json.dump(res, fh)
+        self.quit()
 
     @staticmethod
     def _js(wv, code):

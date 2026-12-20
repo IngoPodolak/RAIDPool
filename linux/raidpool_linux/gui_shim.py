@@ -11,5 +11,9 @@ window.chrome.webview = {
     fetch('/host', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(m)}); } },
   addEventListener() {}, removeEventListener() {}
 };
-window.rpNativePlayer = null;
-""" % json.dumps(VERSION)
+window.rpNativePlayer = %s;
+"""
+
+
+def shim(vlc_ok=False):
+    return SHIM % (json.dumps(VERSION), "{vlc: true}" if vlc_ok else "null")

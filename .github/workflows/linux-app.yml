@@ -35,10 +35,12 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ./out/*.deb xvfb dbus-x11 >/dev/null
+          mkdir -p ~/Musik
+          python3 -c "import wave,struct,math,os;w=wave.open(os.path.expanduser('~/Musik/rp-test.wav'),'w');w.setnchannels(1);w.setsampwidth(2);w.setframerate(22050);w.writeframes(b''.join(struct.pack('<h',int(8000*math.sin(i/10))) for i in range(22050*8)));w.close()"
           export RAIDPOOL_SMOKE=$RUNNER_TEMP/smoke.json
           timeout 60 dbus-run-session -- xvfb-run -a raidpool || true
           echo "Ergebnis:"; cat "$RAIDPOOL_SMOKE"
-          python3 -c "import json,os;d=json.load(open(os.environ['RAIDPOOL_SMOKE']));assert d.get('fm') and d.get('linux') and d.get('places',0)>0, d"
+          python3 -c "import json,os;d=json.load(open(os.environ['RAIDPOOL_SMOKE']));assert d.get('fm') and d.get('linux') and d.get('places',0)>0 and d.get('vlc') and d.get('vlc_len',0)>0, d"
 
       - uses: actions/upload-artifact@v4
         with:

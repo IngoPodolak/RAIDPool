@@ -32,6 +32,7 @@ button{font:inherit;font-size:15px;padding:11px 16px;border-radius:12px;border:0
   <label for="name">Name dieses Geräts</label>
   <input type="text" id="name">
   <div class="row"><input type="checkbox" id="def"><label for="def" style="margin:0;color:var(--fg)">RAIDPool als Dateimanager verwenden (Ordner öffnen sich hier)</label></div>
+  <div class="row" style="margin-top:8px"><input type="checkbox" id="auto"><label for="auto" style="margin:0;color:var(--fg)">Beim Anmelden starten (Offline-Ordner bleiben abgeglichen)</label></div>
   <button class="pri" id="go">Koppeln</button>
   <div class="e" id="e"></div>
   <div class="foot"><button class="sec" id="skip">Ohne Server nutzen</button><button class="sec" id="redo">Erneut suchen</button></div>
@@ -41,7 +42,7 @@ const $ = (s) => document.querySelector(s);
 const j = async (u, b) => { const r = await fetch(u, b ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) } : {}); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || r.status); return d; };
 async function state() {
   const s = await j("/setup/state");
-  $("#name").value ||= s.name; $("#def").checked = s.default_fm;
+  $("#name").value ||= s.name; $("#def").checked = s.default_fm; $("#auto").checked = s.autostart;
   if (s.paired) $("#state").innerHTML = `Gekoppelt mit <b>${s.server || s.local}</b> – ${s.online ? '<span class="ok">verbunden</span>' : "gerade nicht erreichbar"}. Hier kannst du neu koppeln.`;
 }
 async function find() {
@@ -62,10 +63,11 @@ $("#go").onclick = async () => {
   try {
     await j("/setup/pair", { url: $("#url").value, code: $("#code").value, name: $("#name").value });
     await j("/setup/default", { on: $("#def").checked }).catch(() => {});
+    await j("/setup/autostart", { on: $("#auto").checked }).catch(() => {});
     location.href = "/web/index.html?solo=files";
   } catch (x) { $("#e").textContent = x.message; } finally { $("#go").disabled = false; }
 };
-$("#skip").onclick = async () => { await j("/setup/default", { on: $("#def").checked }).catch(() => {}); await j("/setup/skip", {}).catch(() => {}); location.href = "/web/index.html?solo=files"; };
+$("#skip").onclick = async () => { await j("/setup/default", { on: $("#def").checked }).catch(() => {}); await j("/setup/autostart", { on: $("#auto").checked }).catch(() => {}); await j("/setup/skip", {}).catch(() => {}); location.href = "/web/index.html?solo=files"; };
 $("#redo").onclick = find;
 $("#code").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#go").click(); });
 state(); find();

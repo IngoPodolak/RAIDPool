@@ -35,6 +35,7 @@ class App:
         self.s, self.server, self.off = settings, server, offline
         self.key = secrets.token_urlsafe(18)
         self.web = web_dir()
+        self.on_autostart = None  # f(bool) – Fenster/Symbol anpassen
         self.host = None          # f(dict) – Nachrichten der Oberfläche (Öffnen, Fenster, Offline …)
         self.port = 0
 
@@ -68,6 +69,8 @@ class Handler(BaseHTTPRequestHandler):
         q = urllib.parse.parse_qs(u.query)
         if (q.get("k") or [""])[0] == self.A.key:
             return "set"
+        if (q.get("vk") or [""])[0] and secrets.compare_digest((q.get("vk") or [""])[0], self.A.key):
+            return True   # VLC (ohne Cookie) holt Videos über diese Adresse
         for part in (self.headers.get("Cookie") or "").split(";"):
             k, _, v = part.strip().partition("=")
             if k == "rpk" and secrets.compare_digest(v, self.A.key):
@@ -211,7 +214,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"paired": self.A.s.paired, "local": self.A.s.get("local") or "",
                                     "public": self.A.s.get("public") or "", "server": self.A.s.get("server") or "",
                                     "version": VERSION, "online": bool(self.A.server.resolve(force=True)),
-                                    "default_fm": desktop.is_default(), "name": socket.gethostname()})
+                                    "default_fm": desktop.is_default(), "autostart": desktop.autostart_enabled(),
+                                    "name": socket.gethostname()})
         if p == "/setup/discover":
             return self._json(200, {"found": discover()})
         if p == "/setup/pair" and method == "POST":
@@ -229,6 +233,14 @@ class Handler(BaseHTTPRequestHandler):
             b = json.loads(self._body() or b"{}")
             desktop.set_default(bool(b.get("on")))
             return self._json(200, {"ok": True, "default_fm": desktop.is_default()})
+        if p == "/setup/autostart" and method == "POST":
+            from . import desktop  # noqa: PLC0415
+            on = bool(json.loads(self._body() or b"{}").get("on"))
+            desktop.set_autostart(on)
+            self.A.s.set(autostart=on)
+            if self.A.on_autostart:
+                self.A.on_autostart(on)
+            return self._json(200, {"ok": True, "autostart": on})
         if p == "/setup/skip" and method == "POST":
             self.A.s.set(skip_setup=True)
             return self._json(200, {"ok": True})

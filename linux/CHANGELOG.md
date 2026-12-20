@@ -1,5 +1,13 @@
 # RAIDPool für Linux
 
+## 0.2.0 – VLC und Autostart
+- VLC als Unterbau des Players (wie in der Windows-App): MKV, AVI, HEVC, DTS, AC3 … spielen direkt – Dateien auf
+  diesem PC, offline verfügbare Kopien und Videos vom Server, auch ohne dass der Server umwandeln muss. Die
+  Bedienleiste bleibt die von RAIDPool; unter „Video-Unterbau“ im Player-Menü wählbar (Automatisch/VLC/Server).
+- Startet beim Anmelden im Hintergrund (abschaltbar beim Einrichten): Offline-Ordner bleiben abgeglichen, auch wenn
+  kein Fenster offen ist. Symbol oben rechts mit Dateimanager, Verwaltung, „Jetzt abgleichen“ und Beenden.
+- Fenster schließen beendet das Programm nicht mehr, solange der Autostart an ist.
+
 ## 0.1.0 – Erste Version
 - Dateimanager mit derselben Oberfläche wie die Windows-App: Orte dieses PCs (Persönlicher Ordner, Schreibtisch,
   Dokumente, Downloads, Bilder, Musik, Videos, USB-Laufwerke, ganzes System) und alle Orte des RAIDPool-Servers.
