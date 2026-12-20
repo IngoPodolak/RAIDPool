@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.88 – Vorschaubilder werden erneut versucht
+- Konnte für eine Datei einmal keine Vorschau erzeugt werden (z. B. weil der Speicher kurz nicht erreichbar war oder
+  eine ältere Version das Format noch nicht kannte), blieb sie bisher für immer ohne Vorschau. Jetzt wird es nach einem
+  Tag bzw. nach jedem Update erneut versucht – betrifft vor allem RAW-Fotos (CR2 usw.).
+
 ## 0.56.87 – Markierfelder bei Vorschaubildern
 - Markierfelder in Ansichten mit Vorschaubildern (Symbole, Fotos): nur am Eintrag unter der Maus und an bereits
   markierten Einträgen; alle zusammen nur in Liste/Details beim Fahren über die Markierfeld-Spalte.

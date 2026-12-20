@@ -56,6 +56,43 @@ DOC_THUMB_EXT = {".docx", ".docm", ".dotx", ".xlsx", ".xlsm", ".pptx", ".pptm", 
                  ".odt", ".ods", ".odp", ".odg", ".ott", ".otp"}
 
 
+def _bad_mark(out):
+    """Merken, dass für diese Datei keine Vorschau ging – mit Programmversion, damit neue Versionen es erneut versuchen."""
+    try:
+        with open(out + ".bad", "w") as fh:
+            fh.write(_ver())
+    except OSError:
+        pass
+
+
+def _ver():
+    import sys  # noqa: PLC0415
+    m = sys.modules.get("__main__")
+    return str(getattr(m, "VERSION", "?"))
+
+
+def _bad_fresh(out):
+    """Gilt die Merkung „keine Vorschau“ noch? Nur für dieselbe Version und höchstens einen Tag – ein Fehler kann
+    vorübergehend gewesen sein (Platte beschäftigt, Netzwerkspeicher kurz weg) oder in einer alten Version liegen."""
+    b = out + ".bad"
+    try:
+        st = os.stat(b)
+    except OSError:
+        return False
+    try:
+        with open(b) as fh:
+            same = fh.read().strip() == _ver()
+    except OSError:
+        same = False
+    if same and time.time() - st.st_mtime < 86400:
+        return True
+    try:
+        os.remove(b)
+    except OSError:
+        pass
+    return False
+
+
 def kind_of(name, is_dir=False):
     if is_dir:
         return "folder"
@@ -866,7 +903,7 @@ class FileManager:
         out = os.path.join(THUMB_DIR, key[:2], key + ".jpg")
         if os.path.exists(out):
             return out
-        if os.path.exists(out + ".bad"):
+        if _bad_fresh(out):
             raise ValueError("Keine Vorschau möglich")
         os.makedirs(os.path.dirname(out), exist_ok=True)
         if video:
@@ -879,7 +916,7 @@ class FileManager:
         try:
             return self._make_thumb(full, out, size, Image, ImageOps)
         except Exception as err:  # noqa: BLE001
-            open(out + ".bad", "w").close()
+            _bad_mark(out)
             raise ValueError("Keine Vorschau möglich") from err
 
     _vsem = threading.BoundedSemaphore(2)   # höchstens 2 Videos gleichzeitig auslesen
@@ -930,7 +967,7 @@ class FileManager:
                         os.remove(f)
                     except OSError:
                         pass
-                open(out + ".bad", "w").close()
+                _bad_mark(out)
                 raise ValueError("Keine Vorschau möglich") from err
         finally:
             self._dsem.release()
@@ -972,7 +1009,7 @@ class FileManager:
                     os.remove(tmp)
                 except OSError:
                     pass
-                open(out + ".bad", "w").close()
+                _bad_mark(out)
                 raise ValueError("Keine Vorschau möglich")
             os.replace(tmp, out)
             return out
