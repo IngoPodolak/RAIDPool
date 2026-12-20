@@ -91,6 +91,9 @@ window.renderHa = async function () {
       : '<div class="muted small" style="margin-top:8px">Noch kein Netzwerkspeicher, der auf RAIDPool zeigt.</div>'}
   </div>
 
+  <h2 class="ih" style="margin-top:8px">${bico("photo", "#f2994a", true)} Fotos mit Immich</h2>
+  <div class="card" id="imm-card"><div class="muted small">Lädt …</div></div>
+
   <h2 class="ih" style="margin-top:8px">${bico("lang", "#a875e8", true)} Sprache</h2>
   <div class="card row spread"><div class="small">Sprache für Meldungen in Home Assistant, Push-Nachrichten, den Wochenbericht und die Namen der Entitäten.
     <div class="muted">Die Sprache dieser Oberfläche wählst du oben rechts (wird im Browser gespeichert).</div></div>
@@ -122,7 +125,7 @@ window.renderHa = async function () {
       <span class="muted">${d.ok ? fmtTime(d.time) : d.error ? esc(d.error) : "noch nicht geschrieben"}</span>`).join("<br>")}</div>`
       : '<div class="muted small">Noch kein Pool – nichts zu sichern.</div>'}
     <div class="muted small" style="margin-top:6px">Wird bei jeder Änderung automatisch auf jede Pool-Platte geschrieben (Ordner <code>.raidpool</code>).</div>
-  </div>`;
+  </div>`;  immCard();
 };
 
 window.haFiles = (o) => act(() => api("ha/files", o), "Gespeichert");
@@ -201,3 +204,32 @@ function compCard(cp) {
   </div>`;
 }
 window.compSave = (b) => act(() => api("companions/config", b), "Gespeichert").then(renderHa);
+
+// Immich: Alben, Personen, Orte und Zeitachse als Ordner im Dateimanager
+async function immCard() {
+  const el = $("#imm-card"); if (!el) return;
+  let s; try { s = await api("immich/status"); } catch (e) { el.innerHTML = `<div class="muted small">${esc(e.message)}</div>`; return; }
+  const badge = s.off ? '<span class="badge">ausgeschaltet</span>' : !s.enabled ? '<span class="badge warn">nicht eingerichtet</span>'
+    : s.ok ? `<span class="badge ok">verbunden${s.version ? " · Immich " + esc(s.version) : ""}</span>` : '<span class="badge warn">nicht erreichbar</span>';
+  el.innerHTML = `<div class="row spread"><div><b>Immich im Dateimanager</b> ${badge}
+      <div class="muted small">Alben, Personen, Orte, Zeitachse, Favoriten und Papierkorb erscheinen als Ordner unter „Fotos (Immich)“.
+        Löschen, Album umbenennen und Fotos in ein anderes Album ziehen laufen über Immich – so bleibt dessen Datenbank stimmig.</div></div>
+      <label class="fm-switch"><input type="checkbox" ${s.off ? "" : "checked"} onchange="act(()=>api('immich/config',{off:!this.checked}),'Gespeichert').then(immCard)"><i></i></label></div>
+    ${s.auto ? `<div class="muted small" style="margin-top:6px">Automatisch gefunden: Immich-App in Home Assistant (Schlüssel aus deren Einstellungsordner).</div>` : ""}
+    ${s.enabled ? `<div class="muted small" style="margin-top:4px">${s.assets ? `${fmtNum(s.assets)} Fotos und Videos abgeglichen${s.synced ? " · " + fmtTime(s.synced) : ""}` : "Noch nicht abgeglichen"}
+      ${s.libs && s.libs.length ? ` · Bibliothek im Pool: ${s.libs.map((l) => `<span class="mono">${esc(l.path || "/")}</span>`).join(", ")}` : ""}</div>` : ""}
+    ${s.error ? `<div class="banner warn" style="margin:8px 0 0">${esc(s.error)}</div>` : ""}
+    <details style="margin-top:10px"><summary class="small">Eigene Adresse und API-Schlüssel</summary>
+      <div class="settings-grid" style="margin-top:8px">
+        <div class="field"><label>Adresse</label><input type="text" id="imm-url" placeholder="http://immich:2283" value="${esc(s.auto ? "" : s.url)}"></div>
+        <div class="field"><label>API-Schlüssel</label><input type="password" id="imm-key" placeholder="${s.has_key ? "gespeichert – leer lassen zum Behalten" : "in Immich unter Kontoeinstellungen → API-Schlüssel"}"></div>
+      </div>
+      <div class="row spread"><span class="muted small">Leer lassen, wenn Immich als App in Home Assistant läuft – dann findet RAIDPool es selbst.</span>
+        <button class="btn primary" onclick="immSave()">Speichern</button></div></details>
+    ${s.enabled ? `<div class="bc-actions"><button class="btn" onclick="act(()=>api('immich/sync',{}),'Abgleich gestartet').then(()=>setTimeout(immCard,4000))">Jetzt abgleichen</button></div>` : ""}`;
+}
+window.immSave = async function () {
+  const url = $("#imm-url").value.trim(), key = $("#imm-key").value.trim();
+  const body = { url }; if (key) body.key = key;
+  await act(() => api("immich/config", body), "Gespeichert"); immCard();
+};

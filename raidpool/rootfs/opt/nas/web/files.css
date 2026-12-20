@@ -1456,3 +1456,34 @@ html[data-look="windows"] .fm-topsearch .fm-search { background: var(--L-card2);
 .fm-pho.hasimg .fm-phon { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: 14px 8px 6px; background: linear-gradient(transparent, #000a); color: #fff; }
 .fm-th.hasimg img:not(.fm-sico) { background: transparent; }
 .fm-cb::after { pointer-events: none; } .fm-list .fm-cb::before, .fm-det .fm-cb::before { content: ""; position: absolute; inset: -8px -10px; }
+
+/* ---------------------------------------------------------------- Immich */
+.fm-th.fm-thcover img, .fm-th.fm-thface img { object-fit: cover; width: 100%; height: 100%; }
+.fm-th.fm-thface { background: transparent; }
+.fm-th.fm-thface img { height: 92%; width: auto; max-width: 92%; aspect-ratio: 1; border-radius: 50%; margin: auto; display: block;
+  box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+.fm-th.fm-thface { display: flex; align-items: center; justify-content: center; }
+.fm-immcnt { position: absolute; right: 6px; bottom: 6px; font-size: 11px; padding: 1px 7px; border-radius: 10px;
+  background: rgba(0,0,0,.55); color: #fff; pointer-events: none; }
+.fm-thface .fm-immcnt { display: none; }
+.fm-immhead { display: flex; align-items: center; gap: 14px; padding: 10px 4px 14px; }
+.fm-immface { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
+.fm-immcov { width: 86px; height: 64px; border-radius: 10px; object-fit: cover; }
+.fm-immtitle { font-size: 20px; font-weight: 600; }
+.fm-immbox { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding-top: 10px;
+  border-top: 1px solid var(--line, rgba(128,128,128,.25)); }
+.fm-immbox > div { display: block !important; }
+.fm-immhd { display: flex !important; align-items: center; gap: 6px; font-weight: 600; }
+.fm-immhd .fm-btn.on { color: #e6b400; }
+.fm-immrow > span { display: block; font-size: 11px; opacity: .65; margin-bottom: 3px; }
+.fm-immchips { display: flex; flex-wrap: wrap; gap: 5px; }
+.fm-immchip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 3px; border-radius: 14px;
+  background: rgba(128,128,128,.14); font-size: 12px; cursor: pointer; text-decoration: none; color: inherit; }
+span.fm-immchip { cursor: default; padding-left: 9px; }
+.fm-immchip img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+span.fm-immchip:has(img) { padding-left: 3px; }
+.fm-immchip:hover { background: rgba(128,128,128,.26); }
+.fm-immmap { width: 100%; height: 150px; border: 0; border-radius: 10px; }
+.fm-immstars { color: #e6b400; letter-spacing: 1px; }
+.fm-immnote { padding: 8px 10px; border-radius: 8px; background: rgba(79,142,247,.12); }
+.fm-snipimg { opacity: .8; }

@@ -408,6 +408,10 @@ class FileManager:
             out += self.app.cloud.roots()
         except Exception:  # noqa: BLE001
             pass
+        imm = getattr(self.app, "immich", None)
+        if imm and imm.enabled():
+            out.append({"id": "immich", "name": "Immich", "kind": "immich", "mounted": True, "free": None,
+                        "total": None, "writable": False, "libs": imm.libraries()})
         return {"roots": out, "read_only": bool(self.app.options.get("read_only"))}
 
     def _base(self, root):
@@ -468,6 +472,14 @@ class FileManager:
             raise ValueError("Ungültiger Pfad")
         if self.limited() and not (root or "").startswith("share:"):
             raise ValueError("Kein Zugriff")
+        if root == "immich":   # virtuelle Ordner von Immich: Dateien liegen im Pool
+            if self.imm_is_file(path):
+                pid, rel, _aid = self.app.immich.resolve(path)
+                b2, full, _ = self.resolve("pool:" + pid, rel, must_exist)
+                return b2, full, path
+            if allow_top:
+                return None, None, path
+            raise ValueError("Bitte ein Foto aus Immich öffnen")
         if root == "ha":
             if not self.ha_allowed():
                 raise ValueError("Der Zugriff auf Home Assistant ist nur für Administratoren")
@@ -489,6 +501,48 @@ class FileManager:
         if must_exist and not os.path.lexists(full):
             raise ValueError("Nicht gefunden")
         return base, full, path
+
+    # ------------------------------------------------------------ Immich
+    def imm_is_file(self, path):
+        imm = getattr(self.app, "immich", None)
+        parent, _, name = (path or "").strip("/").rpartition("/")
+        if not imm or not name or "/" not in (path or "").strip("/"):
+            return False
+        if parent not in imm.views:
+            try:
+                parts = parent.split("/")
+                if parts[0] in ("Alben", "Personen") and len(parts) == 2 or parts[0] == "Orte" and len(parts) == 3 \
+                        or parts[0] in ("Zeitachse", "Suche") and len(parts) == 2 or parts[0] in ("Favoriten", "Papierkorb"):
+                    imm.list(parent)
+            except ValueError:
+                return False
+        return name in (imm.views.get(parent) or {})
+
+    def _immloc(self, root, rel):
+        """Pool-Ort (Pool-ID, Pfad im Pool) für Immich-Abgleich, sonst None."""
+        imm = getattr(self.app, "immich", None)
+        if not imm or not imm.enabled():
+            return None
+        kind, _, rid = (root or "").partition(":")
+        if kind == "pool":
+            return rid, (rel or "").strip("/")
+        if kind == "share":
+            try:
+                sh, _ = self._share(rid)
+            except ValueError:
+                return None
+            return sh["pool"], "/".join(x for x in ((sh.get("path") or "").strip("/"), (rel or "").strip("/")) if x)
+        return None
+
+    def _imm_assets(self, root, rel, full):
+        """Immich-Fotos unter diesem Pfad (Datei oder Ordner) – [] wenn er nicht zur Immich-Bibliothek gehört."""
+        loc = self._immloc(root, rel)
+        if not loc or not self.app.immich.to_immich(*loc):
+            return []
+        if os.path.isdir(full):
+            return [a for a in self.app.immich.assets_under(*loc) if not a["trash"]]
+        a = self.app.immich.asset_at(*loc)
+        return [a] if a and not a["trash"] else []
 
     def _need_write(self, root):
         if not self._writable(root):
@@ -535,12 +589,12 @@ class FileManager:
 
     def is_top(self, root, rel):
         """Oberste Ebene eines Orts – darf nicht umbenannt, gelöscht oder verschoben werden."""
-        return not rel or (root == "ha" and "/" not in rel)
+        return not rel or (root == "ha" and "/" not in rel) or root == "immich"
 
     def in_archive(self, root, path):
         """Pfad zeigt in ein Archiv hinein (oder auf ein Archiv) → (Archivdatei, innerer Pfad), sonst None."""
         from . import archview  # noqa: PLC0415
-        if root == "ha":
+        if root in ("ha", "immich"):
             return None
         base, _, _ = self.resolve(root, "", allow_top=True)   # gleiche Zugriffsprüfung wie überall
         if not base:
@@ -548,6 +602,27 @@ class FileManager:
         return archview.split(base, path)
 
     def list(self, root, path, hidden=False):
+        if root == "immich":
+            if self.limited():
+                raise ValueError("Kein Zugriff")
+            path = (path or "").strip("/")
+            items = self.app.immich.list(path)
+            top = path.split("/")[0] if path else ""
+            assets = any(not i["dir"] for i in items)
+            info = {"top": top, "assets": assets, "del": assets and top != "Papierkorb",
+                    "rename": top == "Alben" and path.count("/") == 0, "drop": top == "Alben" and path.count("/") == 1}
+            parts = path.split("/")
+            if len(parts) == 2 and top in ("Alben", "Personen"):
+                head = {"kind": "Album" if top == "Alben" else "Person"}
+                try:
+                    for d in self.app.immich.list(top):
+                        if d["name"] == parts[1]:
+                            head.update(cover=d.get("cover"), face=d.get("face"), sub=d.get("sub"))
+                except ValueError:
+                    pass
+                info["head"] = head
+            return {"root": root, "path": path, "items": items, "immich": info,
+                    "writable": bool(info["del"] or info["rename"] or info["drop"])}
         arch = self.in_archive(root, path) if not self._exists_dir(root, path) else None
         if arch:   # Archiv wie einen Ordner ansehen (nur lesen)
             from . import archview  # noqa: PLC0415
@@ -569,6 +644,11 @@ class FileManager:
                     items.append(self._entry(e, e.stat(follow_symlinks=False)))
                 except OSError:
                     continue
+        loc = self._immloc(root, path)
+        if loc and self.app.immich.to_immich(*loc):   # Fotos im Immich-Papierkorb ausblenden
+            gone = self.app.immich.hidden_names(*loc)
+            if gone:
+                items = [i for i in items if i["dir"] or i["name"] not in gone]
         minfo = None
         if (root or "").split(":")[0] in ("pool", "share"):
             try:   # Speicherorte (Server/Clouds) und Dateien, die nur online liegen
@@ -585,6 +665,11 @@ class FileManager:
             return True   # Fehler wie gewohnt in list() melden
 
     def tree(self, root, path):
+        if root == "immich":
+            items = self.app.immich.list((path or "").strip("/"))
+            p = (path or "").strip("/")
+            return {"root": root, "path": p, "dirs": [{"name": i["name"], "path": f"{p}/{i['name']}".strip("/")}
+                                                      for i in items if i["dir"]]}
         _, full, path = self.resolve(root, path, allow_top=True)
         if root == "ha" and full is None:
             return {"root": root, "path": "", "dirs": [{"name": a, "path": a} for a, _, _ in self.ha_areas()]}
@@ -605,6 +690,26 @@ class FileManager:
         return {"root": root, "path": path, "dirs": out}
 
     def info(self, root, path):
+        if root == "immich" and not self.imm_is_file(path):
+            p = (path or "").strip("/")
+            return {"root": root, "path": p, "name": p.rsplit("/", 1)[-1] or "Immich", "dir": True, "kind": "folder",
+                    "size": 0, "files": None, "dirs": None, "mtime": 0, "ctime": 0, "atime": 0, "writable": False}
+        out = self._info(root, path)
+        try:
+            aid = None
+            if root == "immich":
+                aid = self.app.immich.resolve(path)[2]
+            elif not out.get("dir"):
+                loc = self._immloc(root, path)
+                a = self.app.immich.asset_at(*loc) if loc else None
+                aid = a and a["id"]
+            if aid:
+                out["immich"] = self.app.immich.info(aid)
+        except Exception as err:  # noqa: BLE001
+            log.debug("Immich-Infos: %s", err)
+        return out
+
+    def _info(self, root, path):
         base, full, path = self.resolve(root, path, allow_top=True)
         if root == "ha" and full is None:
             return {"root": root, "path": "", "name": "Home Assistant", "dir": True, "kind": "folder", "size": 0,
@@ -698,6 +803,32 @@ class FileManager:
                         "kind": kind_of(rp, False), "snippet": h["snippet"], "hit": "content"})
         return out
 
+    def _imm_hits(self, root, path, q):
+        """Treffer der Immich-Suche nach Bildinhalt, wenn hier Immich-Fotos liegen (z. B. „Hund am Strand“)."""
+        loc = self._immloc(root, path)
+        imm = getattr(self.app, "immich", None)
+        if not loc or not imm:
+            return []
+        libs = [m for m in imm._maps() if m["pool"] == loc[0]]
+        if not any(not m["path"] or (loc[1] + "/").startswith(m["path"] + "/") or (m["path"] + "/").startswith(loc[1] + "/")
+                   for m in libs):
+            return []
+        try:
+            hits = imm.smart_hits(q, loc[0], loc[1])[:60]
+        except Exception as err:  # noqa: BLE001
+            log.debug("Immich-Suche: %s", err)
+            return []
+        strip = loc[1][:len(loc[1]) - len(path.strip("/"))].strip("/") if root.startswith("share:") else ""
+        if root.startswith("share:"):
+            sh, _ = self._share(root[6:])
+            strip = (sh.get("path") or "").strip("/")
+        out = []
+        for h in hits:
+            rp = h["path"][len(strip):].lstrip("/") if strip else h["path"]
+            out.append({"path": rp, "name": h["name"], "dir": False, "size": h["size"], "mtime": h["mtime"],
+                        "kind": h["kind"], "hit": "image"})
+        return out
+
     def search(self, root, path, q, limit=500):
         words = [w.casefold() for w in (q or "").split() if w.strip()][:6]
         if not words:
@@ -708,9 +839,16 @@ class FileManager:
                 r = self.search(root, a, q, limit)
                 res += r["results"]
             return {"results": res[:limit], "source": "live"}
+        if root == "immich":   # Suche nach Bildinhalt (Immich)
+            q = " ".join(words)
+            items = self.app.immich.list("Suche/" + q)
+            return {"results": [{"path": f"Suche/{q}/{i['name']}", "name": i["name"], "dir": False, "size": i["size"],
+                                 "mtime": i["mtime"], "kind": i["kind"], "hit": "image", "imm": i["imm"]} for i in items],
+                    "source": "immich"}
         base, full, path = self.resolve(root, path)
         kind, _, rid = root.partition(":")
         res = []
+        imgs = self._imm_hits(root, path, q)
         if kind == "share":
             sh, _ = self._share(rid)
             pre = (sh.get("path") or "").strip("/")
@@ -722,8 +860,10 @@ class FileManager:
                             "size": r.get("size") if not r["dir"] else None, "mtime": r.get("mtime"),
                             "kind": kind_of(rp, r["dir"])})
             ct = self._content_hits(sh["pool"], "/".join(x for x in (pre, path) if x), q, {(pre + "/" + x["path"]).strip("/") for x in res}, strip=pre)
-            if res or ct:
-                return {"results": res + ct, "source": "index", "content": len(ct)}
+            seen = {x["path"] for x in res + ct}
+            imgs = [x for x in imgs if x["path"] not in seen]
+            if res or ct or imgs:
+                return {"results": res + ct + imgs, "source": "index", "content": len(ct), "image": len(imgs)}
         if kind == "pool":
             for r in self.app.index.search([rid], q, prefix=path, limit=limit):
                 if any(x in HIDDEN for x in r["path"].split("/")):
@@ -732,8 +872,10 @@ class FileManager:
                             "size": r.get("size") if not r["dir"] else None, "mtime": r.get("mtime"),
                             "kind": kind_of(r["path"], r["dir"])})
             ct = self._content_hits(rid, path, q, {x["path"] for x in res})
-            if res or ct:
-                return {"results": res + ct, "source": "index", "content": len(ct)}
+            seen = {x["path"] for x in res + ct}
+            imgs = [x for x in imgs if x["path"] not in seen]
+            if res or ct or imgs:
+                return {"results": res + ct + imgs, "source": "index", "content": len(ct), "image": len(imgs)}
         deadline = time.time() + 5
         for dp, dirs, files in os.walk(full):
             dirs[:] = [d for d in dirs if d not in HIDDEN and not d.startswith(".")]
@@ -756,6 +898,12 @@ class FileManager:
 
     # ------------------------------------------------------------ Fotos/Medien mit Aufnahmedatum
     def media(self, root, path, recursive=True, kinds=("image", "video")):
+        if root == "immich":   # Aufnahmedaten kommen direkt aus Immich
+            path = (path or "").strip("/")
+            items = [dict(path=f"{path}/{i['name']}", name=i["name"], kind=i["kind"], size=i["size"], mtime=i["mtime"],
+                          taken=i["taken"], w=i.get("w"), h=i.get("h"), camera=i.get("camera"), imm=i["imm"])
+                     for i in self.app.immich.list(path) if not i["dir"] and i["kind"] in kinds]
+            return {"root": root, "path": path, "items": items, "pending": 0}
         base, full, path = self.resolve(root, path)
         items, missing, t0 = [], [], time.time()
         with self.dblock:
@@ -899,7 +1047,41 @@ class FileManager:
             self.filling = False
 
     # ------------------------------------------------------------ Vorschaubilder
+    def _pool_of(self, full):
+        for p in self.settings.data["pools"]:
+            if self.app.pools.is_mounted(p):
+                mp = os.path.realpath(self.app.pools.mountpoint(p))
+                if full.startswith(mp + os.sep):
+                    return "pool:" + p["id"], os.path.relpath(full, mp)
+        return None
+
+    def imm_thumb(self, aid=None, person=None, size=320):
+        """Vorschaubild aus Immich (Cover, Gesichter, Fotos außerhalb der Pools) – zwischengespeichert."""
+        if not aid and not person:
+            raise ValueError("Kein Bild")
+        size = 640 if size > 320 else 320
+        key = hashlib.sha1(f"imm|{aid}|{person}|{size}".encode()).hexdigest()
+        out = os.path.join(THUMB_DIR, key[:2], key + ".img")
+        try:
+            if os.path.exists(out) and (aid or time.time() - os.path.getmtime(out) < 86400):
+                return out
+        except OSError:
+            pass
+        body, _ct = self.app.immich.thumb(aid, person, size)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out + ".tmp", "wb") as fh:
+            fh.write(body)
+        os.replace(out + ".tmp", out)
+        return out
+
     def thumb(self, root, path, size=320):
+        if root == "immich":
+            try:
+                _, full, _ = self.resolve(root, path)
+            except ValueError:
+                return self.imm_thumb(self.app.immich.resolve(path)[2] if self.imm_is_file(path) else None, None, size)
+            return self.thumb(*self._pool_of(full), size) if self._pool_of(full) else self.imm_thumb(
+                self.app.immich.resolve(path)[2], None, size)
         _, full, _ = self.resolve(root, path)
         if os.path.isdir(full):
             raise ValueError("Kein Bild")
@@ -1071,9 +1253,26 @@ class FileManager:
         return name
 
     def rename(self, root, path, new):
+        if root == "immich":
+            parts = (path or "").strip("/").split("/")
+            if len(parts) == 2 and parts[0] == "Alben":
+                self.app.immich.rename_album(self.app.immich._name_id("Alben", parts[1]), self._clean_name(new))
+                self.app.immich.names.pop("Alben", None)
+                return {"ok": True, "immich": True}
+            raise ValueError("In Immich können nur Alben umbenannt werden")
         self._need_write(root)
         new = self._clean_name(new)
         _, full, rel = self.resolve(root, path)
+        imm = self._imm_assets(root, rel, full)
+        if imm:
+            if not os.path.isdir(full):
+                raise ValueError("Fotos in der Immich-Bibliothek benennt Immich selbst – bitte nicht umbenennen")
+            al = self.app.immich.album_of_folder(*self._immloc(root, rel))
+            if not al:
+                raise ValueError("Zu diesem Ordner gibt es kein Album in Immich")
+            self.app.immich.rename_album(al["id"], new)
+            return {"ok": True, "immich": True,
+                    "msg": f"Album in Immich umbenannt – Immich verschiebt die Dateien gleich nach „{new}“"}
         if self.is_top(root, rel):
             raise ValueError("Der Hauptordner kann nicht umbenannt werden")
         target = os.path.join(os.path.dirname(full), new)
@@ -1084,11 +1283,21 @@ class FileManager:
         return {"ok": True, "undo": self._undo_add(f"Umbenennen in „{new}“", [(target, full)])}
 
     def delete(self, root, paths, permanent=False):
+        if root == "immich":   # aus den virtuellen Ordnern: in den Papierkorb von Immich
+            ids = [self.app.immich.resolve(p)[2] for p in paths]
+            self.app.immich.trash(ids)
+            return {"ok": True, "deleted": len(ids), "immich": len(ids)}
         self._need_write(root)
         done = 0
         ops = []
+        imm_ids = []
         for p in paths:
             base, full, rel = self.resolve(root, p)
+            imm = self._imm_assets(root, rel, full) if not self.is_top(root, rel) else []
+            if imm:   # gehört zu Immich: dort in den Papierkorb, die Datei bleibt bis Immich ihn leert
+                imm_ids += [a["id"] for a in imm]
+                done += 1
+                continue
             if self.is_top(root, rel):
                 raise ValueError("Der Hauptordner kann nicht gelöscht werden")
             if root == "ha":   # HA-Ordner: Papierkorb im Add-on statt im Konfigurationsordner
@@ -1117,8 +1326,12 @@ class FileManager:
                 self._trash_log(os.path.join(base, RECYCLE), dst, rel)
             self._notify("delete", full)
             done += 1
+        if imm_ids:
+            self.app.immich.trash(imm_ids)
         self._trash_memo = None
         res = {"ok": True, "deleted": done, "permanent": permanent}
+        if imm_ids:
+            res["immich"] = len(imm_ids)
         if ops:
             res["undo"] = self._undo_add(f"{done} Element(e) gelöscht", ops)
         return res
@@ -1374,6 +1587,55 @@ class FileManager:
                 names.append(name)
         return names
 
+    def _imm_transfer(self, op, items, dest, keep):
+        """Fotos der Immich-Bibliothek in ein anderes Album(-Ordner) → Album in Immich ändern statt Dateien bewegen."""
+        imm = getattr(self.app, "immich", None)
+        if not imm or not imm.enabled():
+            return None
+        droot, dpath = dest.get("root"), (dest.get("path") or "").strip("/")
+        dalbum = None
+        if droot == "immich":
+            parts = dpath.split("/")
+            if len(parts) != 2 or parts[0] != "Alben":
+                raise ValueError("In Immich kann nur in ein Album eingefügt werden")
+            dalbum = imm._name_id("Alben", parts[1])
+        ids, src_album = [], None
+        for it in items:
+            if it.get("root") == "immich":
+                ids.append(imm.resolve(it.get("path"))[2])
+                ps = (it.get("path") or "").split("/")
+                if ps[0] == "Alben" and len(ps) == 3:
+                    src_album = imm._name_id("Alben", ps[1])
+                continue
+            _, full, rel = self.resolve(it.get("root"), it.get("path"))
+            a = self._imm_assets(it.get("root"), rel, full)
+            if not a:
+                if dalbum:
+                    raise ValueError("Nur Fotos, die schon in Immich sind, können einem Album hinzugefügt werden")
+                return None
+            ids += [x["id"] for x in a]
+            if src_album is None and not os.path.isdir(full):
+                loc = self._immloc(it.get("root"), os.path.dirname(rel))
+                al = imm.album_of_folder(*loc) if loc else None
+                src_album = al["id"] if al else None
+        if not dalbum:
+            loc = self._immloc(droot, dpath)
+            if not loc or not imm.to_immich(*loc):
+                if any(x.get("root") == "immich" for x in items):
+                    return None   # aus Immich heraus kopieren: ganz normal
+                if op == "move":
+                    raise ValueError("Fotos aus der Immich-Bibliothek bitte kopieren statt verschieben – "
+                                     "oder in Immich löschen")
+                return None
+            al = imm.album_of_folder(*loc)
+            if not al:
+                raise ValueError("Zu diesem Ordner gibt es kein Album in Immich")
+            dalbum = al["id"]
+        imm.move_to_album(ids, dalbum, src_album, keep=keep or op == "copy")
+        imm.names.pop("Alben", None)
+        return {"ok": True, "immich": len(ids), "msg": f"{len(ids)} Foto(s) {'zum' if keep or op == 'copy' else 'ins'} "
+                "Album in Immich – die Dateien legt Immich selbst um"}
+
     def transfer(self, body):
         op = body.get("op")
         if op not in ("copy", "move"):
@@ -1382,6 +1644,9 @@ class FileManager:
         dest = body.get("dest") or {}
         if not items:
             raise ValueError("Nichts ausgewählt")
+        r = self._imm_transfer(op, items, dest, bool(body.get("keep")))
+        if r:
+            return r
         self._need_write(dest.get("root"))
         _, dfull, dpath = self.resolve(dest.get("root"), dest.get("path"))
         if not os.path.isdir(dfull):

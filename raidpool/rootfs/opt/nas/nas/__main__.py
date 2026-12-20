@@ -30,7 +30,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.89"
+VERSION = "0.56.90"
 
 log = logging.getLogger("nas")
 
@@ -116,6 +116,8 @@ class App:
         self.sorter = Sorter(self)
         from .cloud import Cloud
         self.cloud = Cloud(self)
+        from .immich import Immich
+        self.immich = Immich(self)
         from .report import Report
         self.report = Report(self)
         from .webdav import WebDav
@@ -508,6 +510,9 @@ class App:
                     "pools": self.pool_states(), "candidates": self.drivepool_candidates()}
         if path == "companions/status":
             return self.companions.status()
+        if path == "immich/status":
+            self._need_admin()
+            return self.immich.status()
         if path == "fulltext/status":
             return self.fulltext.status()
         if path == "mcp/status":
@@ -904,6 +909,18 @@ class App:
             return {"ok": True}
         if path == "companions/config":
             return self.companions.save_cfg(body)
+        if path == "immich/config":
+            self._need_admin()
+            return self.immich.set_config(body)
+        if path == "immich/fav":
+            if self.fm.limited():
+                raise ValueError("Kein Zugriff")
+            return self.immich.favorite(body.get("id"), body.get("on"))
+        if path == "immich/sync":
+            self._need_admin()
+            self.immich.synced = 0
+            threading.Thread(target=self.immich.sync, daemon=True).start()
+            return {"ok": True}
         if path == "fulltext/config":
             return self.fulltext.set_cfg(body)
         if path == "mcp/pair_ha":
@@ -1334,6 +1351,11 @@ def make_handler(app):
                 if kind == "thumb":
                     full = app.fm.thumb(g("root"), g("path"), int(g("size", "320") or 320))
                     ctype, disp = "image/jpeg", None
+                elif kind == "immthumb":   # Cover/Gesichter aus Immich
+                    if app.fm.limited():
+                        raise ValueError("Kein Zugriff")
+                    full = app.fm.imm_thumb(g("id") or None, g("person") or None, int(g("size", "320") or 320))
+                    ctype, disp = "image/jpeg", None
                 else:
                     arch = app.fm.in_archive(g("root"), g("path")) if kind == "raw" else None
                     if arch and kind == "raw" and arch[1]:   # Datei in einem Archiv: nur diese eine herausholen
@@ -1548,7 +1570,7 @@ def make_handler(app):
                 return None
             if p == "/api/fs/download":
                 return self._download(parse_qs(u.query))
-            if p in ("/api/fm/raw", "/api/fm/thumb", "/api/fm/zip", "/api/fm/converted"):
+            if p in ("/api/fm/raw", "/api/fm/thumb", "/api/fm/zip", "/api/fm/converted", "/api/fm/immthumb"):
                 return self._fm_stream(p[8:], parse_qs(u.query))
             if p == "/api/fm/stream":
                 qq = parse_qs(u.query)

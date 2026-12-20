@@ -108,7 +108,7 @@
     const b = Math.max(10, Math.round(size * 0.55));
     return `<span class="fm-fwrap" style="width:${size}px;height:${size}px">${baseIco}<i class="fm-fbadge" style="--b:${ty.c};width:${b}px;height:${b}px">${svgPlain(ty.g, Math.round(b * 0.66))}</i></span>`;
   };
-  const rootIco = (r) => (r.kind === "cloud" ? ({ onedrive: "onedrive", drive: "gdrive" }[r.provider] || "cloud") : r.kind);
+  const rootIco = (r) => (r.kind === "immich" ? "image" : r.kind === "cloud" ? ({ onedrive: "onedrive", drive: "gdrive" }[r.provider] || "cloud") : r.kind);
   const join = (a, b) => (a ? a + "/" + b : b);
   const parent = (p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
   const base = (p) => (p.includes("/") ? p.slice(p.lastIndexOf("/") + 1) : p);
@@ -120,9 +120,15 @@
   const rawUrl = (root, path, dl) => !dl && window.rpLocalHosts && window.rpLocalHosts[root] ? window.rpLocalHosts[root] + String(path || "").split("/").map(encodeURIComponent).join("/")
     : (dl ? "" : mbase(root)) + "api/fm/raw?" + q({ root, path, dl: dl ? 1 : null });
   const thumbUrl = (root, path, size = 320) => mbase(root) + "api/fm/thumb?" + q({ root, path, size });
+  // Immich: Cover und Gesichter
+  const immUrl = (id, person, size = 320) => mbase("immich") + "api/fm/immthumb?" + q({ id, person, size });
+  // gehört dieser Ort zur Immich-Bibliothek? (dann löschen/umbenennen/verschieben über Immich)
+  const immLib = (root, rel) => { const r = (fm.roots || []).find((x) => x.kind === "immich"); return !!r && (r.libs || []).some((l) => l.root === root && (!l.path || rel === l.path || String(rel || "").startsWith(l.path + "/"))); };
+  // virtuelle Immich-Ordner mit Fotos (sonst Ordner wie Alben, Personen …)
+  const immAssets = (path) => { const p = String(path || "").split("/").filter(Boolean); return (["Alben", "Personen", "Zeitachse", "Suche"].includes(p[0]) && p.length === 2) || (p[0] === "Orte" && p.length === 3) || ["Favoriten", "Papierkorb"].includes(p[0]); };
   // Video-Vorschaubilder: Grenze in GB (0 = aus, -1 = alle), pro Browser
   // Treffer aus der Inhaltssuche: Textstelle mit markierten Suchwörtern
-  const snip = (x) => x.snippet ? `<span class="fm-snip notr" title="${esc(x.snippet.replace(/\[\[|\]\]/g, ""))}"><b>Inhalt:</b> ${esc(x.snippet.replace(/\s+/g, " ")).replace(/\[\[/g, "<mark>").replace(/\]\]/g, "</mark>")}</span>` : "";
+  const snip = (x) => x.hit === "image" ? `<span class="fm-snip fm-snipimg">${svg("image", 11)} Bildinhalt (Immich)</span>` : x.snippet ? `<span class="fm-snip notr" title="${esc(x.snippet.replace(/\[\[|\]\]/g, ""))}"><b>Inhalt:</b> ${esc(x.snippet.replace(/\s+/g, " ")).replace(/\[\[/g, "<mark>").replace(/\]\]/g, "</mark>")}</span>` : "";
   const vOk = (x) => { const g = LS.get("vthumbMax", 10); return g < 0 || (g > 0 && (x.size == null || x.size <= g * 1e9)); };
   const DTF = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }), DF = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
   const fmtDate = (t) => (t ? DTF.format(new Date(t * 1000)) : "–");
@@ -303,7 +309,7 @@
         if (r.pending && t.view === "photos") { clearTimeout(t._pend); t._pend = setTimeout(() => { if (tab(i) === t && t.view === "photos") load(i, true).then(() => renderPane(i)); }, 4000); }
       }
       const r = await api("fm/list?" + q({ root: t.root, path: t.path, hidden: LS.get("hidden", false) ? 1 : null }));
-      t.archive = !!r.archive;
+      t.archive = !!r.archive; t.imm = r.immich || null;
       t.items = r.items.map((x) => Object.assign(x, { rel: join(t.path, x.name), _root: t.root })).filter((x) => !isGhost(t.root, x.rel));
       t.writable = r.writable;
       t.mirror = r.mirror || null;
@@ -414,6 +420,8 @@
       if (ty && ty.view && !["photos", "media"].includes(t.view)) { t.view = ty.view; t._ftView = true; }
       else if (t._ftView) { t.view = LS.get("view", "details"); t._ftView = false; }
     }
+    if (root === "immich") { t.view = immAssets(path) ? "photos" : "tiles"; t._immView = true; t.media = null; }
+    else if (t._immView) { t.view = LS.get("view", "details"); t._immView = false; t.media = null; }
     fm.active = i; fm._navAt = Date.now();
     if (root && root !== PC && root !== TRASH && !mobile()) { openTreeTo(root, path + "/x"); }   // Baum links bis zum Ziel aufklappen
     if (root && root !== PC && root !== TRASH && moved) {   // zuletzt besuchte Ordner für den Schnellsprung (Strg+P)
@@ -640,6 +648,7 @@
   const LOCALDOCTH = /\.(pdf|docx?|xlsx?|pptx?|ppsx|odt|ods|odp|rtf|psd|ai|eps|svg|stl|3mf|obj|epub|txt|md)$/i;
   const hasTh = (t, x) => !x.dir && (x.kind === "image" || (x.kind === "video" && vOk(x)) || DOCTH.test(x.name) || (String(t.root || "").startsWith("local:") && LOCALDOCTH.test(x.name)));
   function tileTh(t, x) {
+    if (t.root === "immich" && x.dir && (x.cover || x.face)) return `<div class="fm-th hasimg ${x.face ? "fm-thface" : "fm-thcover"}"><img loading="lazy" decoding="async" src="${x.face ? immUrl(null, x.face) : immUrl(x.cover, null)}" alt="" onerror="this.parentNode.classList.remove('hasimg');this.remove()"><span class="fm-thico">${fico(x, tileIco())}</span>${x.count != null || x.sub ? `<span class="fm-immcnt">${[x.sub, x.count != null ? fmtNum(x.count) : ""].filter(Boolean).join(" · ")}</span>` : ""}`;
     const th = hasTh(t, x);
     if (th) return `<div class="fm-th hasimg"><img loading="lazy" decoding="async" src="${thumbUrl(t.root, x.rel)}" alt="" onerror="this.parentNode.classList.remove('hasimg');this.remove()"><span class="fm-thico">${fico(x, tileIco())}</span><span class="fm-tbadge">${fico(x, 16)}</span>`;
     if (x.dir) {
@@ -650,7 +659,7 @@
   }
   const peekHtml = (rootId, pk) => `<span class="fm-peek n${pk.length}">${pk.slice(0, 3).map((y) => `<img loading="lazy" decoding="async" src="${thumbUrl(rootId, y.rel, 160)}" alt="" onerror="this.remove()">`).join("")}</span>`;
   async function loadPeek(i) {
-    const t = tab(i); if (!t || t.view !== "tiles" || !t.root || t.root === PC || t.root === TRASH) return;
+    const t = tab(i); if (!t || t.view !== "tiles" || !t.root || t.root === PC || t.root === TRASH || t.root === "immich") return;
     const P2 = fm.peek || (fm.peek = {});
     const want = (t.items || []).filter((x) => x.dir && !x.online && P2[t.root + "|" + x.rel] === undefined).map((x) => x.rel).slice(0, 150);
     if (!want.length) return;
@@ -980,7 +989,7 @@
       out.push(`<a class="fm-tn fm-binside ${cur === TRASH + "|" ? "on" : ""}" style="padding-left:6px" data-a="tree-go" data-root="${TRASH}" data-path="" data-drop="trash" title="Papierkorb – Gelöschtes zurückholen">
         <span class="fm-chev"></span>${svg("trash", 16)}<span class="fm-tl">Papierkorb</span>${T && T.total ? `<span class="fm-tm">${fmtBytes(T.total)}</span>` : ""}</a>`);
     }
-    const secs = [[window.rpAndroid ? "Dieses Gerät" : "Dieser PC", (r) => r.local && !r.cloud], ["Cloud", (r) => (r.local && r.cloud) || (!r.local && r.kind === "cloud")], ["Meine Freigaben", (r) => !r.local && r.kind === "share"], ["Home Assistant", (r) => !r.local && r.kind === "ha"], ["Pools", (r) => !r.local && r.kind === "pool"], ["Weitere Platten", (r) => !r.local && (r.kind === "disk" || r.kind === "usb")], ["Netzwerk", (r) => !r.local && r.kind === "net"]];
+    const secs = [[window.rpAndroid ? "Dieses Gerät" : "Dieser PC", (r) => r.local && !r.cloud], ["Cloud", (r) => (r.local && r.cloud) || (!r.local && r.kind === "cloud")], ["Meine Freigaben", (r) => !r.local && r.kind === "share"], ["Home Assistant", (r) => !r.local && r.kind === "ha"], ["Fotos (Immich)", (r) => r.kind === "immich"], ["Pools", (r) => !r.local && r.kind === "pool"], ["Weitere Platten", (r) => !r.local && (r.kind === "disk" || r.kind === "usb")], ["Netzwerk", (r) => !r.local && r.kind === "net"]];
     for (const [title, f] of secs) {
       const rs = fm.roots.filter(f); if (!rs.length) continue;
       blk("sec:" + title); const pcHere = title === "Dieser PC" || (!window.rpHost && !pcSec); if (pcHere) pcSec = true;
@@ -1285,7 +1294,7 @@
     if (t.root === TRASH) { const n = (fm.trashSel || new Set()).size; return `${fmtNum(binCount())} Elemente · ${fmtBytes(binTotal())}${n ? ` · ${fmtNum(n)} ausgewählt` : ""}`; }
     const all = filesOf(t), s = selItems(t);
     const size = s.reduce((a, x) => a + (x.size || 0), 0);
-    return `${fmtNum(all.length)} Elemente${t.search ? ` gefunden${t.search.content ? ` (davon ${fmtNum(t.search.content)} im Inhalt)` : ""}${t.search.source === "index" ? " (Index)" : ""}${t.search.partial ? " – Suche abgebrochen, zu viele Ordner" : ""}` : ""}` +
+    return `${fmtNum(all.length)} Elemente${t.search ? ` gefunden${t.search.content ? ` (davon ${fmtNum(t.search.content)} im Inhalt)` : ""}${t.search.image ? ` (${fmtNum(t.search.image)} über den Bildinhalt)` : ""}${t.search.source === "immich" ? " – Suche nach Bildinhalt in Immich" : ""}${t.search.source === "index" ? " (Index)" : ""}${t.search.partial ? " – Suche abgebrochen, zu viele Ordner" : ""}` : ""}` +
       (s.length ? ` · ${fmtNum(s.length)} ausgewählt${size ? " · " + fmtBytes(size) : ""}` : "") + (t.writable === false || fm.readOnly ? ` · <span class="fm-ro">nur lesen</span>` : "");
   }
   function body(t, i) {
@@ -1375,10 +1384,18 @@
   const jsq = (v) => String(v).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
   window.fmAR = (img, k) => { const w = img.naturalWidth, h = img.naturalHeight; if (!w || !h) return; const r = Math.max(0.4, Math.min(3, w / h)).toFixed(3);
     AR[k] = r; const p = img.closest(".fm-ph"); if (p) p.style.setProperty("--ar", r); };
+  const pgTl = (t) => t && t.root === "immich" && /^Zeitachse\//.test(t.path);
+  const pgKey = (t) => pgTl(t) ? "photoGroupTl" : "photoGroup2";
+  const pgDef = (t) => pgTl(t) ? "month" : "none";
+  function immHead(t) {
+    const h = t.imm && t.imm.head; if (!h) return "";
+    return `<div class="fm-immhead">${h.face ? `<img class="fm-immface" src="${immUrl(null, h.face, 320)}" alt="">` : h.cover ? `<img class="fm-immcov" src="${immUrl(h.cover, null, 320)}" alt="">` : ""}
+      <div><div class="fm-immtitle notr">${esc(base(t.path))}</div><div class="muted">${[h.kind, fmtNum((t.media || []).length) + " Fotos und Videos", h.sub].filter(Boolean).join(" · ")}</div></div></div>`;
+  }
   function photosView(t) {
     if (!t.media) return `<div class="fm-empty">Lädt …</div>`;
     const ord = LS.get("photoSort", "new");
-    const by = LS.get("photoGroup2", "none");
+    const by = LS.get(pgKey(t), pgDef(t));
     const other = LS.get("photoOther", false);
     const others = other ? (t.items || []).filter((x) => x.dir || !["image", "video"].includes(x.kind)).sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name, undefined, { numeric: true })) : [];
     pairUp(t.media, (x) => x.path);
@@ -1390,7 +1407,7 @@
     const groups = new Map();
     for (const x of items) { const k = by === "none" || (ord === "name" && by !== "folder") ? "" : key(x); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
     let n = 0;
-    const out = [`<div class="fm-phbar">
+    const out = [immHead(t) + `<div class="fm-phbar">
       <div class="fm-seg">${[["new", "Neueste zuerst"], ["old", "Älteste zuerst"], ["name", "Name"]].map(([k, l]) => `<button data-a="psort" data-v="${k}" class="${ord === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="fm-seg" title="Gruppieren">${[["none", "Keine Gruppen"], ["day", "Tag"], ["month", "Monat"], ["year", "Jahr"], ["folder", "Ordner"]].map(([k, l]) => `<button data-a="pgroup" data-v="${k}" class="${by === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <span class="muted">${fmtNum(items.length)} Fotos und Videos</span>${subBtn()}${otherBtn()}
@@ -1491,6 +1508,7 @@
         after: () => { fm.infoData = null; loadInfo(); } }));
       if (d.ft && window.ftBtn) kv("Inhaltssuche", window.ftBtn({ pool: d.ft.pool, path: d.path, own: d.ft.own ?? null, inh: d.ft.inherited,
         after: () => { fm.infoData = null; loadInfo(); } }));
+      if (d.immich) rows.push(immInfo(d.immich));
       { const it0 = filesOf(t).find((y) => y.rel === d.path); if (it0 && it0._raw) kv("RAW dazu", `<span class="notr">${esc(it0._raw.name)}</span>`); if (it0 && it0._rawOf) kv("Gehört zu", `<span class="notr">${esc(it0._rawOf.name)}</span>`); }
     } else if (fm.itab === "details") {
       if (d.dir) { kv("Dateien", fmtNum(d.files)); kv("Unterordner", fmtNum(d.dirs)); kv("Größe gesamt", fmtBytes(d.size)); }
@@ -1522,6 +1540,24 @@
       <div class="fm-kv">${rows.join("")}</div><div style="flex:1"></div>
       <div class="fm-quick">${quick.map(([k, l, a]) => `<button class="fm-btn round lg" data-a="q-${a}" title="${l}" aria-label="${l}">${svg(k, 16)}</button>`).join("")}</div>`;
     void t;
+  }
+  // Angaben aus Immich: Personen, Ort mit Karte, Erkanntes, Favorit/Bewertung, Alben
+  function immInfo(m) {
+    const chip = (path, label, img) => `<a class="fm-immchip" data-a="tree-go" data-root="immich" data-path="${esc(path)}">${img || ""}<span class="notr">${esc(label)}</span></a>`;
+    const place = [m.city, m.state, m.country].filter(Boolean);
+    const map = m.lat != null && m.lon != null ? (() => { const d = 0.02; const bb = [m.lon - d, m.lat - d / 2, m.lon + d, m.lat + d / 2].map((v) => v.toFixed(5)).join(",");
+      return `<iframe class="fm-immmap" loading="lazy" referrerpolicy="no-referrer" src="https://www.openstreetmap.org/export/embed.html?${q({ bbox: bb, layer: "mapnik", marker: m.lat.toFixed(5) + "," + m.lon.toFixed(5) })}"></iframe>`; })() : "";
+    const stars = m.rating ? "★".repeat(Math.max(0, Math.min(5, m.rating))) + "☆".repeat(5 - Math.max(0, Math.min(5, m.rating))) : "";
+    return `<div class="fm-immbox"><div class="fm-immhd">${svg("image", 13)} Immich<span style="flex:1"></span>
+        <button class="fm-btn xs soft ${m.fav ? "on" : ""}" data-a="imm-fav" data-id="${esc(m.id)}" data-on="${m.fav ? 0 : 1}" title="${m.fav ? "Aus den Favoriten nehmen" : "Als Favorit markieren"}">${m.fav ? "★ Favorit" : "☆ Favorit"}</button></div>
+      ${m.trash ? `<div class="small" style="color:#a8650e">liegt im Papierkorb von Immich</div>` : ""}
+      ${m.people.length ? `<div class="fm-immrow"><span>Personen</span><div class="fm-immchips">${m.people.map((p) => p.name ? chip("Personen/" + p.name, p.name, `<img src="${immUrl(null, p.id, 160)}" alt="">`) : `<span class="fm-immchip"><img src="${immUrl(null, p.id, 160)}" alt=""><span>Unbenannt</span></span>`).join("")}</div></div>` : ""}
+      ${place.length ? `<div class="fm-immrow"><span>Ort</span><div>${m.country && m.city ? chip("Orte/" + m.country + "/" + m.city, place.join(", ")) : `<span class="notr">${esc(place.join(", "))}</span>`}</div></div>` : ""}
+      ${map}
+      ${m.tags.length ? `<div class="fm-immrow"><span>Schlagwörter</span><div class="fm-immchips">${m.tags.map((x) => `<span class="fm-immchip"><span class="notr">${esc(x)}</span></span>`).join("")}</div></div>` : ""}
+      ${stars ? `<div class="fm-immrow"><span>Bewertung</span><div class="fm-immstars">${stars}</div></div>` : ""}
+      ${m.albums.length ? `<div class="fm-immrow"><span>Alben</span><div class="fm-immchips">${m.albums.map((a) => chip("Alben/" + a, a)).join("")}</div></div>` : ""}
+      ${m.desc ? `<div class="fm-immrow"><span>Beschreibung</span><div class="notr">${esc(m.desc)}</div></div>` : ""}</div>`;
   }
   async function loadVersionsInfo(d) {
     if (d._vload) return; d._vload = true;
@@ -1713,15 +1749,22 @@
     const zipname = items.length === 1 ? items[0].name : (dir ? base(dir) : rootOf(rootId).name);
     location.href = "api/fm/zip?" + q({ root: rootId, path: dir, names: names.join("\n"), zipname });
   }
-  async function transfer(op, items, dest, conflict = "ask") {
+  async function transfer(op, items, dest, conflict = "ask", keep) {
     if (!items.length) return;
     try {
-      const r = await api("fm/transfer", { op, items, dest, conflict });
+      if (keep === undefined && op === "move" && (dest.root === "immich" || immLib(dest.root, dest.path)) && items.every((x) => x.root === "immich" || immLib(x.root, x.path))) {
+        const a = await modal(`<h3>In anderes Album</h3><p class="muted">Die Fotos gehören zu Immich. RAIDPool ändert das Album in Immich – Immich legt die Dateien danach selbst in den passenden Ordner.</p>
+          <div class="fm-mact col"><button class="fm-btn primary" data-r="move">Ins neue Album verschieben</button><button class="fm-btn" data-r="keep">Auch im bisherigen Album lassen</button><button class="fm-btn" data-r="cancel">Abbrechen</button></div>`);
+        if (!a) return;
+        keep = a.v === "keep";
+      }
+      const r = await api("fm/transfer", { op, items, dest, conflict, keep: !!keep });
+      if (r.immich) { toast(r.msg || "In Immich geändert"); if (op === "move" && fm.clip && fm.clip.op === "move") fm.clip = null; setTimeout(() => { for (let j = 0; j < fm.split; j++) if (tab(j)) load(j, true).then(() => renderPane(j)); }, 800); return; }
       if (r.conflicts) {
         const a = await modal(`<h3>Schon vorhanden</h3><p>Im Ziel gibt es bereits: <b class="notr">${r.conflicts.slice(0, 5).map(esc).join(", ")}${r.conflicts.length > 5 ? " …" : ""}</b></p><p class="muted">Was soll passieren?</p>
           <div class="fm-mact col"><button class="fm-btn primary" data-r="rename">Beide behalten (umbenennen)</button><button class="fm-btn" data-r="overwrite">Ersetzen</button><button class="fm-btn" data-r="skip">Überspringen</button><button class="fm-btn" data-r="cancel">Abbrechen</button></div>`);
         if (!a) return;
-        return transfer(op, items, dest, a.v);
+        return transfer(op, items, dest, a.v, keep);
       }
       if (r.queued) { if (op === "move" && fm.clip && fm.clip.op === "move") fm.clip = null; fm.xferMin = false; toast(op === "copy" ? "Kopieren gestartet" : "Verschieben gestartet"); return; }
       if (r.native) return;
@@ -1861,20 +1904,22 @@
     if (a === "rename" && one) {
       const n = await askText("Umbenennen", one.name, "Umbenennen");
       if (!n || n === one.name) return;
-      try { const x = await api("fm/rename", { root: t.root, path: one.rel, name: n }); toast("Umbenannt"); forget(t.root, [one.rel]); const su = await renameSubs(t, one, n); fmUndo([x.undo, ...su], `„${one.name}“ umbenannt${su.length ? ` (+${su.length})` : ""}`); } catch (e) { toast("Fehler: " + e.message); }
+      try { const x = await api("fm/rename", { root: t.root, path: one.rel, name: n }); toast(x.msg || (x.immich ? "Album in Immich umbenannt" : "Umbenannt")); forget(t.root, [one.rel]); const su = await renameSubs(t, one, n); fmUndo([x.undo, ...su], `„${one.name}“ umbenannt${su.length ? ` (+${su.length})` : ""}`); } catch (e) { toast("Fehler: " + e.message); }
       return settle();
     }
     if (a === "del") {
       const items = withSubs(t, s.length ? s : one ? [one] : []); if (!items.length) return;
+      const imm = t.root === "immich" || items.some((y) => immLib(t.root, y.rel));
       const r = await modal(`<h3>${items.length === 1 ? `„<span class="notr">${esc(items[0].name)}</span>“ löschen?` : `${items.length} Elemente löschen?`}</h3>
-        ${window.rpAndroid && t.root.startsWith("local:") ? `<p class="muted">Auf diesem Gerät gibt es keinen Papierkorb – das Löschen lässt sich nicht rückgängig machen.</p>`
+        ${imm ? `<p class="fm-immnote">${svg("image", 14)} Diese Fotos gehören zu Immich. Sie kommen in den <b>Papierkorb von Immich</b> und verschwinden hier und in Immich – dort lassen sie sich zurückholen, bis Immich den Papierkorb leert (Standard: nach 30 Tagen).</p>` : ""}
+        ${imm ? "" : window.rpAndroid && t.root.startsWith("local:") ? `<p class="muted">Auf diesem Gerät gibt es keinen Papierkorb – das Löschen lässt sich nicht rückgängig machen.</p>`
           : `<p class="muted">Gelöschtes landet im Papierkorb des Pools (Ordner .nas-recycle) und kann von dort zurückgeholt werden.</p>
         <label class="fm-chk"><input type="checkbox" name="perm"> Endgültig löschen, nicht in den Papierkorb</label>`}
         <div class="fm-mact"><button class="fm-btn" data-r="cancel">Abbrechen</button><button class="fm-btn danger primary" data-r="ok">Löschen</button></div>`);
       if (!r) return;
       try {
         const x = await api("fm/delete", { root: t.root, paths: items.map((y) => y.rel), permanent: r.form.perm });
-        toast(x.permanent ? "Endgültig gelöscht" : "In den Papierkorb verschoben"); fm._trT = 0;
+        toast(x.immich && x.immich >= x.deleted ? "In den Papierkorb von Immich verschoben" : x.permanent ? "Endgültig gelöscht" : "In den Papierkorb verschoben"); fm._trT = 0;
         forget(t.root, items.map((y) => y.rel));
         if (x.undo) fmUndo(x.undo, items.length === 1 ? `„${items[0].name}“ gelöscht` : `${items.length} Elemente gelöscht`);
       } catch (e) { toast("Fehler: " + e.message); }
@@ -2463,12 +2508,12 @@
   async function sortMenu(e, i) {
     const t = tab(i);
     if (t.view === "photos") {
-      const ord = LS.get("photoSort", "new"), by = LS.get("photoGroup2", "none");
+      const ord = LS.get("photoSort", "new"), by = LS.get(pgKey(t), pgDef(t));
       const mk = (k, l, cur, pre) => [pre + k, cur === k ? "check" : "list", l];
       const v = await menu(e.clientX, e.clientY, [mk("new", "Neueste zuerst", ord, "s:"), mk("old", "Älteste zuerst", ord, "s:"), mk("name", "Name", ord, "s:"), "-",
         mk("none", "Nicht gruppieren", by, "g:"), mk("day", "Nach Tag", by, "g:"), mk("month", "Nach Monat", by, "g:"), mk("year", "Nach Jahr", by, "g:"), mk("folder", "Nach Ordner", by, "g:")]);
       if (!v) return;
-      LS.set(v.startsWith("s:") ? "photoSort" : "photoGroup2", v.slice(2)); renderPane(i); return;
+      LS.set(v.startsWith("s:") ? "photoSort" : pgKey(t), v.slice(2)); renderPane(i); return;
     }
     const ent = [["s:name", "list", "Name"], ["s:mtime", "list", "Geändert"], ["s:size", "list", "Größe"], ["s:kind", "list", "Typ"], ["s:ext", "list", "Erweiterung"], "-",
       ["d", t.sort.d > 0 ? "down" : "up", t.sort.d > 0 ? "Absteigend" : "Aufsteigend"], "-",
@@ -3603,7 +3648,8 @@
         case "hidden": LS.set("hidden", el.checked); reloadAll(); break;
         case "mediasub": LS.set("mediaSub", el.checked); t.media = null; renderPane(i); await load(i, true); renderPane(i); break;
         case "psort": LS.set("photoSort", el.dataset.v); renderPane(i); break;
-        case "pgroup": LS.set("photoGroup2", el.dataset.v); renderPane(i); break;
+        case "pgroup": LS.set(pgKey(t), el.dataset.v); renderPane(i); break;
+        case "imm-fav": try { await api("immich/fav", { id: el.dataset.id, on: el.dataset.on === "1" }); if (fm.infoData && fm.infoData.immich) fm.infoData.immich.fav = el.dataset.on === "1"; renderInfo(); toast(el.dataset.on === "1" ? "Als Favorit markiert" : "Kein Favorit mehr"); } catch (e) { toast("Fehler: " + e.message); } break;
         case "photoother": LS.set("photoOther", el.checked); renderPane(i); break;
         case "slideshow": { const list = (t._mediaOrder || []).filter((x) => x.kind === "image"); if (list.length) viewer(list.map((x) => Object.assign({ root: t.root, path: x.path, name: x.name, kind: x.kind }, x._raw ? { raw: { path: x._raw.path, name: x._raw.name } } : {})), 0, { slide: true }); break; }
         case "m-all": case "m-shuffle": case "pl-folder": { const list = t._mediaOrder || []; if (list.length) viewer(list.map((x) => ({ root: t.root, path: x.path, name: x.name, kind: x.kind })), 0, { shuffle: a === "m-shuffle", mode: "player" }); break; }

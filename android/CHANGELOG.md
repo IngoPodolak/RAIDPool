@@ -1,5 +1,20 @@
 # RAIDPool für Android
 
+## 0.5.13 – Immich im Dateimanager
+- Neuer Bereich „Fotos (Immich)“ in der Seitenleiste: Alben (mit Titelbild und Anzahl), Personen (runde Gesichter),
+  Orte (Land › Stadt), Zeitachse (Jahre, nach Monaten gruppiert), Favoriten und Papierkorb erscheinen als Ordner.
+  Die Fotos bleiben, wo sie liegen – RAIDPool zeigt die echten Dateien aus dem Pool.
+- Infobereich bei Fotos aus der Immich-Bibliothek: Personen, Ort mit kleiner Karte, Schlagwörter, Bewertung, Alben und
+  Favorit (per Klick umschaltbar); Personen, Orte und Alben führen direkt zum passenden Ordner.
+- Suche nach Bildinhalt: In der Immich-Bibliothek findet die Suche auch Fotos über das, was darauf zu sehen ist
+  (z. B. „Hund am Strand“), markiert mit „Bildinhalt (Immich)“.
+- Schutz der Immich-Bibliothek: Löschen legt Fotos in den Papierkorb von Immich (dort zurückholbar), ein Albumordner
+  umbenennen benennt das Album in Immich um, Verschieben in einen anderen Albumordner ändert das Album in Immich
+  (wahlweise auch im bisherigen Album lassen) – Immich legt die Dateien danach selbst um. Einzelne Fotos dort
+  umbenennen ist gesperrt, damit Immichs Datenbank stimmig bleibt.
+- Läuft Immich als App in Home Assistant, findet RAIDPool es samt API-Schlüssel selbst; sonst Adresse und Schlüssel im
+  Reiter „Home Assistant“ unter „Fotos mit Immich“ eintragen.
+
 ## 0.5.12 – Ordnergrößen
 - Spalte „Größe“ zeigt in Pools und Freigaben auch die Größe von Ordnern – aus dem Datei-Index, ohne die Platten jedes
   Mal zu durchsuchen (Stand des letzten Abgleichs; Anzahl der Dateien im Tooltip). Nach Größe sortieren berücksichtigt

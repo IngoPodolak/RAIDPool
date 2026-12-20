@@ -105,6 +105,7 @@ function chartLegend(segs, total) {
 }
 // Bubble-Bausteine
 const BICO = {
+  photo: "M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01",
   pool: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
   disk: "M3 12h18v7H3zM5 12l2-7h10l2 7M7 16h.01", ssd: "M4 7h16v10H4zM8 11h.01M12 11h4", net: "M12 3v6M5 21h14M12 9a6 6 0 0 0-6 6h12a6 6 0 0 0-6-6z",
   folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", copy: "M8 8h12v12H8zM4 16V4h12",
