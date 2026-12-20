@@ -388,6 +388,7 @@
     const want = [];
     if (fm.cols.some((c) => META_MEDIA.includes(c))) want.push("media");
     if (fm.cols.some((c) => META_POOL.includes(c)) && /^(pool|share):/.test(t.root)) want.push("copies");
+    if (fm.cols.includes("size") && /^(pool|share):/.test(t.root)) want.push("dirsize");   // Ordnergrößen aus dem Index
     if (!want.length) return;
     const key = t.root + "|" + t.path;
     try {
@@ -510,11 +511,13 @@
   }
 
   // ------------------------------------------------------------ Sortieren / Gruppieren
+  // Ordnergröße aus dem Index (ohne die Platten zu durchsuchen); Stand des letzten Abgleichs
+  const dirSize = (t, x) => { const m = metaOf(t, x); return m.dsize != null ? `<span title="${m.dfiles != null ? fmtNum(m.dfiles) + " Dateien – " : ""}Stand des Index">${fmtBytes(m.dsize)}</span>` : ""; };
   function sorted(t, items) {
     const { k, d } = t.sort;
     const mv = (x) => { const m = metaOf(t, x); return k === "dims" ? (m.w || 0) * (m.h || 0) : k === "disks" ? (m.disks || []).join(",") : k === "camera" ? (m.camera || "") : (m[k] ?? 0); };
     const val = (x) => (k === "name" ? x.name.toLocaleLowerCase() : k === "ext" ? ext(x.name) : k === "kind" ? (KIND_TXT[x.kind] || "")
-      : META_MEDIA.includes(k) || META_POOL.includes(k) ? mv(x) : (x[k] ?? 0));
+      : META_MEDIA.includes(k) || META_POOL.includes(k) ? mv(x) : k === "size" && x.dir ? (metaOf(t, x).dsize ?? 0) : (x[k] ?? 0));
     return items.slice().sort((a, b) => (b.dir - a.dir) || (val(a) < val(b) ? -d : val(a) > val(b) ? d : a.name.localeCompare(b.name, undefined, { numeric: true })));
   }
   function groupKey(t, x) {
@@ -1353,7 +1356,7 @@
       if (c === "disks") return `<span class="notr" title="${esc((m.disks || []).join(", "))}">${esc((m.disks || []).join(", "))}</span>`;
       return "<span></span>"; };
     t._locCol = cols.includes("loc");
-    const cell = (x, c) => c === "loc" ? `<span class="fm-locc">${window.rpLoc ? rpLoc.html(srvRoot && !x.loc && !x.online && !x.cloud ? Object.assign({}, x, { loc: { s: "full", c: [] } }) : x) : ""}</span>` : META_MEDIA.includes(c) || META_POOL.includes(c) ? cellM(x, c) : c === "atime" ? `<span>${fmtDate(x.atime)}</span>` : c === "size" ? `<span class="r">${x.dir ? "" : fmtBytes(x.size)}</span>` : c === "kind" ? `<span>${x.label ? esc(x.label) : KIND_TXT[x.kind] || ""}</span>` :
+    const cell = (x, c) => c === "loc" ? `<span class="fm-locc">${window.rpLoc ? rpLoc.html(srvRoot && !x.loc && !x.online && !x.cloud ? Object.assign({}, x, { loc: { s: "full", c: [] } }) : x) : ""}</span>` : META_MEDIA.includes(c) || META_POOL.includes(c) ? cellM(x, c) : c === "atime" ? `<span>${fmtDate(x.atime)}</span>` : c === "size" ? `<span class="r">${x.dir ? dirSize(t, x) : fmtBytes(x.size)}</span>` : c === "kind" ? `<span>${x.label ? esc(x.label) : KIND_TXT[x.kind] || ""}</span>` :
       c === "ext" ? `<span>${x.dir ? "" : esc(ext(x.name))}</span>` : c === "path" ? `<span class="notr" title="${esc(parent(x.rel))}">${esc(parent(x.rel) || "/")}</span>` : `<span>${fmtDate(x[c])}</span>`;
     const sortable = { name: "name", mtime: "mtime", ctime: "ctime", atime: "atime", size: "size", kind: "kind", ext: "ext",
       taken: "taken", dims: "dims", dur: "dur", camera: "camera", copies: "copies", disks: "disks" };

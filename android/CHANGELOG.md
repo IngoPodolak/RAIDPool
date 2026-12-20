@@ -1,5 +1,10 @@
 # RAIDPool für Android
 
+## 0.5.12 – Ordnergrößen
+- Spalte „Größe“ zeigt in Pools und Freigaben auch die Größe von Ordnern – aus dem Datei-Index, ohne die Platten jedes
+  Mal zu durchsuchen (Stand des letzten Abgleichs; Anzahl der Dateien im Tooltip). Nach Größe sortieren berücksichtigt
+  die Ordnergröße.
+
 ## 0.5.11 – Markierfelder
 - Markierfelder in Ansichten mit Vorschaubildern (Symbole, Fotos): nur am Eintrag unter der Maus und an bereits
   markierten Einträgen; alle zusammen nur in Liste/Details beim Fahren über die Markierfeld-Spalte.

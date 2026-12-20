@@ -833,6 +833,18 @@ class FileManager:
             if missing and not self.filling:
                 threading.Thread(target=self._fill, args=(missing,), daemon=True, name="fm-exif").start()
         kind, _, rid = (root or "").partition(":")
+        if "dirsize" in want and kind in ("pool", "share"):   # Ordnergrößen aus dem Index – kein Durchsuchen der Platten
+            pid, prefix = rid, rel
+            if kind == "share":
+                sh, _ = self._share(rid)
+                pid = sh["pool"]
+                prefix = "/".join(x for x in ((sh.get("path") or "").strip("/"), rel) if x)
+            try:
+                for f in self.app.index.children(pid, prefix):
+                    d = out.setdefault(f["name"], {})
+                    d["dsize"], d["dfiles"], d["dir"] = f.get("bytes") or 0, f.get("files") or 0, True
+            except Exception as err:  # noqa: BLE001
+                log.debug("Ordnergrößen: %s", err)
         if "copies" in want and kind in ("pool", "share"):
             pid, prefix = rid, rel
             if kind == "share":

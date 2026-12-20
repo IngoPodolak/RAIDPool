@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.56.89 – Ordnergrößen
+- Spalte „Größe“ zeigt in Pools und Freigaben auch die Größe von Ordnern – aus dem Datei-Index, ohne die Platten jedes
+  Mal zu durchsuchen (Stand des letzten Abgleichs; Anzahl der Dateien im Tooltip). Nach Größe sortieren berücksichtigt
+  die Ordnergröße.
+- Windows-App 0.11.86, Android-App 0.5.12.
+
 ## 0.56.88 – Vorschaubilder werden erneut versucht
 - Konnte für eine Datei einmal keine Vorschau erzeugt werden (z. B. weil der Speicher kurz nicht erreichbar war oder
   eine ältere Version das Format noch nicht kannte), blieb sie bisher für immer ohne Vorschau. Jetzt wird es nach einem
