@@ -1,0 +1,55 @@
+name: Linux-App bauen
+
+on:
+  push:
+    paths:
+      - "linux/**"
+      - "raidpool/rootfs/opt/nas/web/**"
+      - ".github/workflows/linux-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04   # Grundlage von Zorin OS 17 / Mint 21
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version lesen
+        id: v
+        run: |
+          v=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' linux/raidpool_linux/__init__.py)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "linux-v$v" >/dev/null 2>&1; then echo "exists=1" >> "$GITHUB_OUTPUT"; else echo "exists=0" >> "$GITHUB_OUTPUT"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Paket bauen
+        run: |
+          python3 -m py_compile linux/raidpool_linux/*.py
+          linux/build-deb.sh out
+
+      - name: Installieren und Selbsttest (Fenster ohne Bildschirm)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ./out/*.deb xvfb dbus-x11 >/dev/null
+          export RAIDPOOL_SMOKE=$RUNNER_TEMP/smoke.json
+          timeout 60 dbus-run-session -- xvfb-run -a raidpool || true
+          echo "Ergebnis:"; cat "$RAIDPOOL_SMOKE"
+          python3 -c "import json,os;d=json.load(open(os.environ['RAIDPOOL_SMOKE']));assert d.get('fm') and d.get('linux') and d.get('places',0)>0, d"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAIDPool-Linux-${{ steps.v.outputs.version }}
+          path: out/
+
+      - name: Release
+        if: steps.v.outputs.exists == '0' && !contains(github.event.head_commit.message, '[kein-release]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${{ steps.v.outputs.version }}
+          awk "/^## $v/{f=1;next} /^## /{f=0} f" linux/CHANGELOG.md > notes.md
+          gh release create "linux-v$v" out/*.deb --title "RAIDPool für Linux $v" --notes-file notes.md --latest=false

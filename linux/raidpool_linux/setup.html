@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAIDPool einrichten</title>
+<style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1d1f23;--mu:#6b7280;--line:#e2e5ea;--acc:#3d9df3}
+@media (prefers-color-scheme:dark){:root{--bg:#16181c;--card:#22252b;--fg:#eceef1;--mu:#9aa1ab;--line:#33373e}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Cantarell","Ubuntu",sans-serif;background:var(--bg);color:var(--fg);display:grid;place-items:center;min-height:100vh}
+.c{background:var(--card);border-radius:22px;padding:30px 32px;width:min(520px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.12)}
+h1{font-size:22px;margin:0 0 4px;display:flex;align-items:center;gap:10px}p{color:var(--mu);font-size:14px;line-height:1.5;margin:6px 0 14px}
+label{display:block;font-size:13px;color:var(--mu);margin:14px 0 5px}
+input[type=text]{width:100%;font:inherit;font-size:15px;padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--fg)}
+input:focus{outline:2px solid var(--acc);border-color:transparent}
+.code{letter-spacing:8px;font-size:22px!important;text-align:center}
+button{font:inherit;font-size:15px;padding:11px 16px;border-radius:12px;border:0;cursor:pointer}
+.pri{background:var(--acc);color:#fff;font-weight:600;width:100%;margin-top:18px}.sec{background:transparent;color:var(--acc);padding:8px 4px}
+.found{display:flex;flex-direction:column;gap:6px}.srv{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;text-align:left;background:transparent;color:var(--fg)}
+.srv.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}.srv small{color:var(--mu);display:block}
+.e{color:#e5484d;font-size:14px;min-height:18px;margin-top:10px}.ok{color:#2e9e5b}
+.row{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:14px}.row input{width:18px;height:18px}
+.foot{display:flex;justify-content:space-between;margin-top:10px}.muted{color:var(--mu);font-size:13px}
+</style></head>
+<body><div class="c">
+  <h1><svg width="30" height="30" viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="11" fill="#3d9df3"/><rect x="12" y="13" width="24" height="9" rx="3" fill="#fff"/><rect x="12" y="26" width="24" height="9" rx="3" fill="#fff" opacity=".85"/></svg>RAIDPool für Linux</h1>
+  <p id="intro">Dieses Gerät mit deinem RAIDPool koppeln. In RAIDPool unter <b>Freigaben → Windows-App und Handy</b> auf <b>„Gerät koppeln“</b> tippen – dort steht der Code.</p>
+  <div id="state" class="muted"></div>
+  <label>Server im Heimnetz</label>
+  <div class="found" id="found"><div class="muted">Suche …</div></div>
+  <label for="url">Adresse</label>
+  <input type="text" id="url" placeholder="z. B. 192.168.1.20 oder nas.example.com" spellcheck="false">
+  <label for="code">Code aus RAIDPool</label>
+  <input type="text" id="code" class="code" maxlength="6" inputmode="numeric" placeholder="······">
+  <label for="name">Name dieses Geräts</label>
+  <input type="text" id="name">
+  <div class="row"><input type="checkbox" id="def"><label for="def" style="margin:0;color:var(--fg)">RAIDPool als Dateimanager verwenden (Ordner öffnen sich hier)</label></div>
+  <button class="pri" id="go">Koppeln</button>
+  <div class="e" id="e"></div>
+  <div class="foot"><button class="sec" id="skip">Ohne Server nutzen</button><button class="sec" id="redo">Erneut suchen</button></div>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const j = async (u, b) => { const r = await fetch(u, b ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) } : {}); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || r.status); return d; };
+async function state() {
+  const s = await j("/setup/state");
+  $("#name").value ||= s.name; $("#def").checked = s.default_fm;
+  if (s.paired) $("#state").innerHTML = `Gekoppelt mit <b>${s.server || s.local}</b> – ${s.online ? '<span class="ok">verbunden</span>' : "gerade nicht erreichbar"}. Hier kannst du neu koppeln.`;
+}
+async function find() {
+  $("#found").innerHTML = '<div class="muted">Suche …</div>';
+  const r = await j("/setup/discover").catch(() => ({ found: [] }));
+  if (!r.found.length) { $("#found").innerHTML = '<div class="muted">Nichts gefunden – Adresse unten eintragen.</div>'; return; }
+  $("#found").innerHTML = "";
+  for (const f of r.found) {
+    const b = document.createElement("button"); b.className = "srv";
+    b.innerHTML = `<div><b></b><small></small></div>`; b.querySelector("b").textContent = f.name || "RAIDPool"; b.querySelector("small").textContent = f.url + (f.version ? " · Version " + f.version : "");
+    b.onclick = () => { document.querySelectorAll(".srv").forEach((x) => x.classList.remove("on")); b.classList.add("on"); $("#url").value = f.url; $("#code").focus(); };
+    $("#found").appendChild(b);
+    if (r.found.length === 1) b.click();
+  }
+}
+$("#go").onclick = async () => {
+  $("#e").textContent = ""; $("#go").disabled = true;
+  try {
+    await j("/setup/pair", { url: $("#url").value, code: $("#code").value, name: $("#name").value });
+    await j("/setup/default", { on: $("#def").checked }).catch(() => {});
+    location.href = "/web/index.html?solo=files";
+  } catch (x) { $("#e").textContent = x.message; } finally { $("#go").disabled = false; }
+};
+$("#skip").onclick = async () => { await j("/setup/default", { on: $("#def").checked }).catch(() => {}); await j("/setup/skip", {}).catch(() => {}); location.href = "/web/index.html?solo=files"; };
+$("#redo").onclick = find;
+$("#code").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#go").click(); });
+state(); find();
+</script></body></html>

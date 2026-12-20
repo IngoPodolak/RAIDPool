@@ -55,7 +55,7 @@
   const KIND_TXT = { folder: "Ordner", image: "Bild", video: "Video", audio: "Musik", pdf: "PDF", doc: "Dokument", archive: "Archiv", code: "Programm/Skript", file: "Datei" };
   let svg = (k, s = 14, extra = "") => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}><path d="${P[k] || P.file}"></path></svg>`;
   // Windows-Optik in der Windows-App: Befehlssymbole aus „Segoe Fluent Icons“, Datei-/Ordnersymbole aus Windows
-  const WINNATIVE = () => !!window.rpHost && document.documentElement.dataset.look === "windows";
+  const WINNATIVE = () => !!window.rpHost && !window.rpLinux && document.documentElement.dataset.look === "windows";
   const FLU = { plus: "E710", copy: "E8C8", move: "E8DE", trash: "E74D", ren: "E8AC", link: "E71B", down: "E896", up: "E898", upl: "E898", search: "E721",
     chevd: "E70D", chevr: "E76C", x: "E711", check: "E73E", undo: "E7A7", info: "E946", list: "E8FD", menu: "E700", star: "E734", external: "E8A7",
     play: "E768", pause: "E769", next: "E893", prev: "E892", shuffle: "E8B1", repeat: "E72C", full: "E740", sun: "E706", moon: "E708", edit: "E70F",
@@ -69,7 +69,7 @@
   const dname = (x) => !LS.get("showExt", true) && !x.dir && x.kind !== "folder" && x.name.lastIndexOf(".") > 0 ? x.name.slice(0, x.name.lastIndexOf(".")) : x.name;
   const fico = (x, size) => (x.kind === "folder" || x.dir) && x._root && ftGet(x._root, x.rel, x.name) ? folderIco(x._root, x.rel, size <= 24 ? (WINNATIVE() ? 16 : size) : size, x.name) : WINNATIVE() ? shellIco(x.kind === "folder" || x.dir ? "folder" : "." + ext(x.name || ""), size <= 24 ? 16 : size, x.kind) : ico(x.kind, size);
   // Windows-App: Orte auf diesem PC (Desktop, Downloads, Laufwerke …) mit genau dem Symbol, das Windows dafür zeigt
-  const winRoot = (id) => !!window.rpHost && !window.rpAndroid && /^local:/.test(id || "") && !((rootOf(id) || {}).cloud);
+  const winRoot = (id) => !!window.rpHost && !window.rpAndroid && !window.rpLinux && /^local:/.test(id || "") && !((rootOf(id) || {}).cloud);
   const shellRootIco = (id, size, kind) => `<img class="fm-sico" style="width:${size}px;height:${size}px" src="api/fm/shellicon?${q({ root: id, size: Math.round(size * (window.devicePixelRatio || 1)) })}" alt="" draggable="false" onerror="window.fmIcoFb(this,'${kind || "folder"}',${size})">`;
   const svgPlainIco = (kind, size) => `<span class="fm-ico" style="--c:${TY[kind] || TY.file};width:${size}px;height:${size}px">${svgPlain(kind, Math.round(size * 0.54))}</span>`;
   const ico = (kind, size = 26) => WINNATIVE() && kind === "folder" ? shellIco("folder", size <= 24 ? 16 : size) : `<span class="fm-ico" style="--c:${TY[kind] || TY.file};width:${size}px;height:${size}px">${svg(kind, Math.round(size * 0.54))}</span>`;
@@ -2303,7 +2303,7 @@
     const undoEnt = un ? [["undo", "undo", `Rückgängig: ${esc(un)} (Strg+Z)`], "-"] : [];
     const ent = rel ? [...undoEnt,
       ["open", "play", "Öffnen", !one], ...(HOST && window.rpAndroid ? [["winopen", "external", "In anderer App öffnen", !(one && !one.dir)], ["ashare", "ashare", "Teilen über Android …", !s.some((x) => !x.dir)]]
-        : HOST ? [["winopen", "external", "In Windows-Programm öffnen", !(one && !one.dir)], ["winshow", "folder", "Im Windows-Explorer zeigen", !one]] : []), ["edit", "edit", "Bearbeiten", !(one && !one.dir && window.fmIsText && window.fmIsText(one.name))], ["tab", "folder", "In neuem Tab öffnen", !(one && one.dir)],
+        : HOST ? [["winopen", "external", window.rpLinux ? "Mit Programm öffnen" : "In Windows-Programm öffnen", !(one && !one.dir)], ...(window.rpLinux ? [] : [["winshow", "folder", "Im Windows-Explorer zeigen", !one]])] : []), ["edit", "edit", "Bearbeiten", !(one && !one.dir && window.fmIsText && window.fmIsText(one.name))], ["tab", "folder", "In neuem Tab öffnen", !(one && one.dir)],
       ...(window.rpAndroid ? [] : HOST ? [["xwin", "winfull", "In neuem Fenster öffnen", !s.length]] : [["xtab", "external", "In neuem Browser-Tab öffnen", !s.length], ["xwin", "winfull", "In neuem Fenster öffnen", !s.length]]), "-",
       ["dl", "down", s.length > 1 || (one && one.dir) ? "Als ZIP herunterladen" : "Herunterladen"],
       ["copy", "copy", "Kopieren (Strg+C)"], ["cut", "move", "Ausschneiden (Strg+X)", !w],
@@ -2789,7 +2789,7 @@
   }
   // ------------------------------------------------------------ Diagnose (Player)
   // Ereignisse rund ums Abspielen gehen gesammelt an den eigenen Server (bleiben dort, „app_logs“ über die KI-Schnittstelle).
-  const DIAG_SRC = window.rpAndroid ? "android-app" : window.chrome && window.chrome.webview ? "windows-app" : "browser";
+  const DIAG_SRC = window.rpAndroid ? "android-app" : window.rpLinux ? "linux-app" : window.chrome && window.chrome.webview ? "windows-app" : "browser";
   let diagBuf = [], diagT = null, diagT0 = 0;
   function diag(ev, data) {
     const now = new Date(), rel = diagT0 ? " +" + ((performance.now() - diagT0) / 1000).toFixed(2) + "s" : "";

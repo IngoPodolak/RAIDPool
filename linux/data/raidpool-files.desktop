@@ -1,0 +1,26 @@
+[Desktop Entry]
+Type=Application
+Name=RAIDPool Dateimanager
+GenericName=Dateimanager
+Comment=Dateien auf diesem PC und auf dem RAIDPool-Server – auch offline
+Exec=raidpool %U
+Icon=raidpool
+Terminal=false
+StartupNotify=true
+StartupWMClass=raidpool
+Categories=System;FileTools;FileManager;Utility;GTK;
+MimeType=inode/directory;application/x-gnome-saved-search;
+Keywords=Dateien;Ordner;NAS;Server;Explorer;files;folder;
+Actions=new-window;admin;setup;
+
+[Desktop Action new-window]
+Name=Neues Fenster
+Exec=raidpool
+
+[Desktop Action admin]
+Name=RAIDPool verwalten
+Exec=raidpool --admin
+
+[Desktop Action setup]
+Name=Mit RAIDPool koppeln …
+Exec=raidpool --setup
