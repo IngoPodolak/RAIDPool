@@ -30,7 +30,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.100"
+VERSION = "0.56.101"
 
 log = logging.getLogger("nas")
 
@@ -1125,6 +1125,10 @@ class App:
                 return {"ok": True}
             if a == "existing":
                 return self.inbox.include_existing()
+            if a == "ai_pull":
+                return self.inbox.ai.pull()
+            if a == "ai_run":
+                return self.inbox.ai_all()
         if path.startswith("sorter/"):
             a = path[7:]
             if a == "profile":

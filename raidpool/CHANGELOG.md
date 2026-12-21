@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.56.101 – Lokale KI im Download-Eingang
+- Download-Eingang: **lokale KI** (Ollama im Heimnetz, nichts geht ins Internet) für das, was die Regeln nicht sicher
+  einordnen – Rest und Musik ohne Interpret. Die KI bekommt nur Namen, Dateiliste, Größen und Laufzeit und
+  schlägt Art, Titel/Serie/Interpret/Album mit einer Sicherheit vor. Übernommen wird ihr Vorschlag nur, wenn er
+  zu den Dateien passt (z. B. Film nur bei einem langen Video, Serie nur mit Folgennummern im Dateinamen, Bilder nur
+  von Kamera/Handy) und sie sich zu mindestens 70 % sicher ist; der Grund steht am Vorschlag.
+  Einstellungen unter „Ordner und Erkennung“: Adresse des Ollama-Servers, Modell (Standard qwen2.5:3b), Modell laden.
+  Im Automatik-Modus wartet Unklares, bis die KI es geprüft hat.
+
 ## 0.56.100
 - Download-Eingang: „Bilder“ nur noch an Ordner- bzw. Dateinamen von Kamera/Handy erkennen (DCIM, Camera, SD-Karte,
   WhatsApp, IMG_/VID_/DSC …). Kamera-Angaben in den Bilddaten allein reichen nicht mehr – die haben auch viele Bilder

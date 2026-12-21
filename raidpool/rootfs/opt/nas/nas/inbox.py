@@ -96,7 +96,7 @@ LABEL = {"movie": "Film", "series": "Serie", "music": "Musik", "xxx": "XXX", "do
 DEFAULTS = {"on": False, "auto": False, "settle": 5, "src": "Downloads", "movies": "Filme", "series": "Serien",
             "music": "Musik", "xxx": "XXX/Noch sortieren", "docs": "Dokumente/Noch sortieren", "rest": "Downloads/Noch sortieren",
             "images": "Bilder/Noch sortieren", "models": "3D-Modelle/Noch sortieren",
-            "tmdb": "", "unpack": True}
+            "tmdb": "", "unpack": True, "ai": False, "ai_url": "", "ai_model": "qwen2.5:3b"}
 
 
 def norm(s):
@@ -233,6 +233,8 @@ class Inbox:
         self.busy = False
         self.last_scan = 0
         self.last_error = None
+        from .inbox_ai import InboxAI  # noqa: PLC0415
+        self.ai = InboxAI(self)
         threading.Thread(target=self._loop, daemon=True, name="inbox").start()
 
     # ------------------------------------------------------------ Einstellungen
@@ -287,6 +289,8 @@ class Inbox:
             self.app.settings.save()
         if c.get("on") and not was_on and not self.state.get("baseline_set"):
             self._baseline()   # beim ersten Einschalten: was schon da liegt, bleibt unberührt
+        if c.get("ai") and c.get("ai_url") and ("ai" in body or "ai_url" in body):
+            self.ai_all()   # KI eingeschaltet: offene unklare Vorschläge prüfen lassen
         return self.status()
 
     def _baseline(self):
@@ -324,6 +328,20 @@ class Inbox:
         return os.path.realpath(self.app.pools.mountpoint(pool))
 
     # ------------------------------------------------------------ Beobachten
+    def _wants_ai(self, prop, c):
+        """Unklares an die lokale KI: Rest und Musik ohne Interpret."""
+        return bool(c.get("ai") and c.get("ai_url")) and (prop["kind"] == "rest" or (
+            prop["kind"] == "music" and (prop.get("info") or {}).get("artist") == "Unbekannter Interpret"))
+
+    def ai_all(self):
+        c = self.cfg()
+        n = 0
+        for pid, p in list(self.state["pending"].items()):
+            if self._wants_ai(p, c) and not p.get("ai"):
+                self.ai.enqueue(pid)
+                n += 1
+        return {"ok": True, "queued": n}
+
     def replan_all(self):
         """Offene Vorschläge mit der aktuellen Erkennung neu erstellen (eigene Änderungen an Art/Name bleiben)."""
         c = self.cfg()
@@ -348,6 +366,8 @@ class Inbox:
                 with self.lock:
                     if pid in self.state["pending"]:
                         self.state["pending"][pid] = new
+                if self._wants_ai(new, c):
+                    self.ai.enqueue(pid)
             except Exception as err:  # noqa: BLE001
                 log.info("Download-Eingang: %s nicht neu erkannt: %s", p.get("name"), err)
         with self.lock:
@@ -422,10 +442,12 @@ class Inbox:
                     continue   # leer oder Download noch nicht da (z. B. nur Container/Link) – liegen lassen
                 prop = self.plan(c, root, name)
                 self.state["seen"].pop(name, None)
-                if c.get("auto"):
+                if c.get("auto") and not self._wants_ai(prop, c):
                     self._apply(prop, c, root)
                 else:
                     self.state["pending"][prop["id"]] = prop
+                    if self._wants_ai(prop, c):
+                        self.ai.enqueue(prop["id"])
             for name in list(self.state["seen"]):
                 if not os.path.lexists(os.path.join(src, name)):
                     self.state["seen"].pop(name, None)
@@ -1100,6 +1122,7 @@ class Inbox:
         with self.lock:
             pend = sorted(self.state["pending"].values(), key=lambda p: -p["t"])
             waiting = len(self.state["seen"])
-        return {"config": cc, "pending": pend, "log": self.entries(150), "waiting": waiting, "busy": self.busy,
+        ai = self.ai.status() if c.get("ai_url") else {"queue": 0}
+        return {"config": cc, "pending": pend, "log": self.entries(150), "waiting": waiting, "busy": self.busy, "ai": ai,
                 "last_scan": self.last_scan, "error": self.last_error, "ignored": len(self.state.get("ignored") or []),
                 "baseline": len(self.state.get("baseline") or [])}

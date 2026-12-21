@@ -666,8 +666,12 @@ function ibCard() {
         <input type="password" id="ib-tmdb" placeholder="${c.tmdb ? "gespeichert – leer lassen zum Behalten" : "API-Lesezugriffs-Token von themoviedb.org"}"></div>
     </div>
     <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="ib-unpack" ${c.unpack ? "checked" : ""}> Archive (RAR, ZIP, 7z) entpacken, danach in den Papierkorb</label>
+    ${ibAiBox(ib)}
     <div class="row spread" style="margin-top:8px"><span class="small muted">Film- und Serienordner bekommen eine „Herkunft.txt“ mit Original-Dateiname, Release, Gruppe und Quelle.</span>
       <button class="btn primary" onclick="ibSave()">Speichern</button></div></details>`;
+  const ai = ib.ai || {};
+  const aiLine = c.ai && c.ai_url ? `<div class="small muted" style="margin-top:6px">Lokale KI: ${ai.ok === false ? `<span style="color:#e5484d">${esc(ai.error || "nicht erreichbar")}</span>`
+    : ai.queue ? `prüft noch ${fmtNum(ai.queue)} unklare Vorschläge${ai.current ? ` (gerade: <span class="notr">${esc(ai.current.slice(0, 40))}</span>)` : ""}` : `bereit · ${fmtNum(ai.done || 0)} geprüft`}</div>` : "";
   const list = pend.length ? `<div class="row spread" style="margin:14px 0 6px"><b>${fmtNum(pend.length)} Vorschläge</b>
       <div class="row" style="gap:6px"><button class="btn primary" onclick="ibApply(null)">Alle übernehmen</button></div></div>
     <div class="ib-list">${pend.map(ibItem).join("")}</div>`
@@ -690,7 +694,7 @@ function ibCard() {
     ${ib.error ? `<div class="banner warn" style="margin-top:8px">${esc(ib.error)}</div>` : ""}
     ${c.on ? `<div class="small muted" style="margin-top:6px">Beobachtet <span class="mono notr">${esc(c.src)}</span>${ib.last_scan ? ` · zuletzt geprüft ${fmtTime(ib.last_scan)}` : ""}${ib.baseline ? ` · ${fmtNum(ib.baseline)} Einträge von vor dem Einschalten bleiben unberührt (<a href="#" onclick="ibExisting();return false">doch einsortieren …</a>)` : ""}
       · <a href="#" onclick="ibScan();return false">jetzt prüfen</a></div>` : ""}
-    ${dirs}${list}${logHtml}</div>`;
+    ${aiLine}${dirs}${list}${logHtml}</div>`;
 }
 
 function ibItem(p) {
@@ -708,6 +712,7 @@ function ibItem(p) {
           <span class="small muted">${fmtBytes(p.size)} · ${fmtNum(p.files)} Datei${p.files === 1 ? "" : "en"}</span>${p.error ? `<span class="badge warn">${esc(p.error)}</span>` : ""}</div>
         <div class="notr small" style="margin-top:6px;word-break:break-all;opacity:.8">${esc(p.name)}</div>
         <div class="notr" style="margin-top:4px;word-break:break-all">→ <b>${esc(target || (unpack ? "wird nach dem Entpacken erkannt" : "–"))}</b>${moves.length > 1 ? ` <span class="small muted">und ${fmtNum(moves.length - 1)} weitere</span>` : ""}</div>
+        ${p.ai ? `<div class="small" style="margin-top:3px;${p.ai.used ? "" : "opacity:.7"}">${p.ai.used ? "🤖 KI" : "🤖 KI unsicher/abgelehnt"}: ${esc(p.ai.note || "")}${p.ai.conf ? ` (${Math.round(p.ai.conf * 100)} %)` : ""}</div>` : ""}
         <div class="small muted">${unpack ? "Archiv wird entpackt · " : ""}${trash ? `${fmtNum(trash)} Reste in den Papierkorb · ` : ""}<a href="#" onclick='sz.ibOpen[${js(p.id)}]=!sz.ibOpen[${js(p.id)}];renderSorter();return false'>${open ? "weniger" : "alle Schritte"}</a></div>
         ${open ? `<div class="small notr" style="margin-top:6px">${(p.actions || []).map((a) => a.op === "move" ? `<div>↪ ${esc(ibBase(a.from))} → ${esc(a.to)}</div>` : a.op === "trash" ? `<div class="muted">🗑 ${esc(ibBase(a.from))}</div>` : a.op === "unpack" ? `<div>📦 entpacken</div>` : a.op === "note" ? `<div class="muted">✎ Herkunft.txt in ${esc(a.folder)}</div>` : "").join("")}</div>` : ""}
         ${editable ? `<div class="row" style="gap:6px;margin-top:8px"><input type="text" class="notr" id="ibt-${esc(p.id)}" value="${esc(p.title_override || p.title || "")}" placeholder="${ph}" style="flex:1;min-width:160px">
@@ -719,7 +724,8 @@ function ibItem(p) {
 
 window.ibSet = (o) => act(() => api("inbox/config", o), o.on === true ? "Eingeschaltet – was jetzt schon im Download-Ordner liegt, bleibt unberührt" : "Gespeichert").then(() => renderSorter());
 window.ibSave = () => {
-  const o = { settle: +$("#ib-settle").value || 5, unpack: $("#ib-unpack").checked };
+  const o = { settle: +$("#ib-settle").value || 5, unpack: $("#ib-unpack").checked, ai: $("#ib-ai").checked,
+    ai_url: $("#ib-aiurl").value.trim(), ai_model: $("#ib-aimodel").value.trim() || "qwen2.5:3b" };
   for (const [k] of IB_DIRS) o[k] = $("#ib-" + k).value;
   const t = $("#ib-tmdb").value.trim(); if (t) o.tmdb = t;
   return act(() => api("inbox/config", o), "Gespeichert").then(() => renderSorter());
@@ -748,3 +754,19 @@ window.ibCsv = async () => {
   const r = await api("inbox/csv");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([r.csv], { type: "text/csv" })); a.download = r.name; a.click();
 };
+
+function ibAiBox(ib) {
+  const c = ib.config, ai = ib.ai || {};
+  const st = !c.ai_url ? "" : ai.ok === false ? `<span style="color:#e5484d">${esc(ai.error || "nicht erreichbar")}</span>`
+    : ai.ok ? (ai.pulling ? `lädt Modell <span class="mono">${esc(ai.pulling)}</span> …` : ai.has_model ? `<span style="color:#2e9e5b">verbunden, Modell vorhanden</span>`
+      : `verbunden – Modell <span class="mono">${esc(c.ai_model)}</span> fehlt noch <button class="btn" onclick="ibAiPull()">Modell laden</button>`) : "";
+  return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line, rgba(128,128,128,.25))">
+    <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ib-ai" ${c.ai ? "checked" : ""}> <b>Lokale KI</b> für Unklares (Rest, Musik ohne Interpret) – läuft im Heimnetz (Ollama), nichts geht ins Internet</label>
+    <div class="settings-grid" style="margin-top:8px">
+      <div class="field"><label>Adresse des Ollama-Servers</label><input type="text" id="ib-aiurl" class="notr" placeholder="z. B. 192.168.1.50:11434" value="${esc(c.ai_url || "")}"></div>
+      <div class="field"><label>Modell</label><input type="text" id="ib-aimodel" class="notr" value="${esc(c.ai_model || "qwen2.5:3b")}"></div>
+    </div>
+    <div class="small muted">${st}${ai.ok && ai.has_model && c.ai ? ` · <a href="#" onclick="ibAiRun();return false">offene unklare Vorschläge jetzt prüfen</a>` : ""}</div></div>`;
+}
+window.ibAiPull = () => act(() => api("inbox/ai_pull", {}), "Modell wird geladen – das dauert einige Minuten").then(() => renderSorter());
+window.ibAiRun = () => act(() => api("inbox/ai_run", {}), "Wird geprüft").then(() => renderSorter());
