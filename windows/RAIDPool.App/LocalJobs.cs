@@ -26,6 +26,10 @@ namespace RAIDPoolApp
             public CancellationToken Token => Cts.Token;
             public readonly SemaphoreSlim Gate = new SemaphoreSlim(3);   // so viele Dateien gleichzeitig
             internal long lastBytes; internal DateTime lastT = DateTime.Now;
+            public int Skipped;                        // schon vollständig am Ziel – übersprungen
+            /// <summary>Dateien je Server-Ordner (Name → Größe), einmal je Auftrag gelesen.</summary>
+            public readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task<Dictionary<string, long>>> ServerDirs =
+                new System.Collections.Concurrent.ConcurrentDictionary<string, Task<Dictionary<string, long>>>();
             public volatile bool Paused;               // vom Nutzer angehalten
             public volatile bool Waiting;              // Server nicht erreichbar – wartet von selbst
             public string Note;
@@ -196,7 +200,8 @@ namespace RAIDPoolApp
                 {
                     ["id"] = j.Id, ["name"] = j.Name, ["from"] = j.From, ["dest"] = j.Dest, ["root"] = j.Root, ["up"] = j.Up,
                     ["state"] = j.State == "läuft" && (j.Paused || j.Waiting) ? "pausiert" : j.State, ["pausable"] = true,
-                    ["note"] = j.State == "läuft" ? j.Note : null, ["waiting"] = j.Waiting,
+                    ["note"] = j.State == "läuft" ? j.Note : (j.State == "fertig" && j.Skipped > 0 ? $"fertig · {j.Skipped} schon vorhanden, übersprungen" : null),
+                    ["waiting"] = j.Waiting, ["skipped"] = j.Skipped,
                     ["error"] = j.Error, ["bytes"] = j.Bytes, ["total"] = j.Total, ["files"] = j.Files, ["total_files"] = j.TotalFiles,
                     ["speed"] = (long)j.Speed
                 }).ToArray());

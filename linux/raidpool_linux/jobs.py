@@ -58,7 +58,8 @@ class Job:
         return {"id": self.id, "kind": self.kind, "name": self.name, "dest": self.dest, "bytes": self.bytes,
                 "total": self.total or None, "files": self.files, "total_files": self.total_files,
                 "state": "abgebrochen" if self.cancel and self.state == "läuft" else self.state,
-                "error": self.error, "note": self.note,
+                "error": self.error, "skipped": getattr(self, "skipped", 0),
+                "note": self.note or (f"fertig · {self.skipped} schon vorhanden, übersprungen" if self.state == "fertig" and getattr(self, "skipped", 0) else None),
                 "speed": int(self.bytes / sec) if self.state == "läuft" and sec > 1 else 0}
 
 

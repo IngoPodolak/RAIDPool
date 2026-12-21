@@ -617,6 +617,12 @@ def transfer(server, body):
                 j.total_files += len(files)
                 for f in files:
                     rel = os.path.relpath(f, os.path.dirname(src))
+                    size = os.path.getsize(f)
+                    if _on_server(server, droot, "/".join(x for x in (dpath, os.path.dirname(rel)) if x), os.path.basename(rel), size, j):
+                        j.skipped = getattr(j, "skipped", 0) + 1   # schon vollständig dort (abgebrochener Lauf)
+                        j.add(size)
+                        j.file_done()
+                        continue
                     server.upload(f, droot, dpath, rel, overwrite=conflict == "overwrite", progress=j.add)
                     j.file_done()
                 if os.path.isdir(src) and not files:
@@ -633,6 +639,18 @@ def transfer(server, body):
                     server.json("POST", "/api/fm/delete", {"root": sroot, "paths": [spath]})
     job.run(run)
     return {"ok": True, "queued": True, "local": job.id}
+
+
+def _on_server(server, root, path, name, size, j):
+    """Liegt die Datei schon vollständig (gleiche Größe) im Server-Ordner? Je Auftrag und Ordner einmal nachsehen."""
+    cache = j.__dict__.setdefault("server_dirs", {})
+    if path not in cache:
+        try:
+            lst = server.json("GET", "/api/fm/list?" + urllib.parse.urlencode({"root": root, "path": path}))
+            cache[path] = {x["name"]: x.get("size") for x in lst.get("items") or [] if not x.get("dir")}
+        except (ValueError, ConnectionError):
+            cache[path] = {}
+    return cache[path].get(name) == size
 
 
 def _copy(src, dst, j):
@@ -656,6 +674,12 @@ def server_tree_download(server, root, path, dest, j=None):
         if j:
             j.total += inf.get("size") or 0
             j.total_files += 1
+        if os.path.isfile(dest) and os.path.getsize(dest) == (inf.get("size") or 0):
+            if j:   # liegt schon vollständig hier
+                j.skipped = getattr(j, "skipped", 0) + 1
+                j.bytes += inf.get("size") or 0
+                j.file_done()
+            return
         server.download(root, path, dest, j.add if j else None)
         try:
             os.utime(dest, (time.time(), inf.get("mtime") or time.time()))

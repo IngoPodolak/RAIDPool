@@ -948,7 +948,17 @@ namespace RAIDPoolApp
             LocalJobs.Current?.Token.ThrowIfCancellationRequested();
             var info = await LocalJobs.Net(() => AppMain.Api.Get("/api/fm/info?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(path)));
             string name = info?["name"]?.ToString() ?? Path.GetFileName(path);
-            if (info?["dir"]?.GetValue<bool>() != true) { await AppMain.Api.Download(root, path, Unique(Path.Combine(destDir, name))); FileDone(info?["size"]?.GetValue<long>() ?? 0); return 1; }
+            if (info?["dir"]?.GetValue<bool>() != true)
+            {
+                long size = info?["size"]?.GetValue<long>() ?? 0;
+                string target = Path.Combine(destDir, name);
+                if (File.Exists(target) && new FileInfo(target).Length == size)
+                {   // liegt schon vollständig hier (z. B. von einem abgebrochenen Lauf) – nicht noch einmal laden
+                    var cj = LocalJobs.Current; if (cj != null) Interlocked.Increment(ref cj.Skipped);
+                    FileDone(size); return 1;
+                }
+                await AppMain.Api.Download(root, path, Unique(target)); FileDone(size); return 1;
+            }
             string sub = Path.Combine(destDir, name);
             Directory.CreateDirectory(sub);
             var l = await LocalJobs.Net(() => AppMain.Api.Get("/api/fm/list?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(path)));
@@ -984,6 +994,13 @@ namespace RAIDPoolApp
                 {
                     job?.Token.ThrowIfCancellationRequested();
                     if (job != null) await job.WaitReady(job.Token);   // angehalten oder Server weg: hier warten
+                    long len = new FileInfo(f.local).Length;
+                    if (await OnServer(root, f.dir, Path.GetFileName(f.local), len, job))
+                    {   // schon vollständig auf dem Server (z. B. von einem abgebrochenen Lauf) – überspringen
+                        if (job != null) Interlocked.Increment(ref job.Skipped);
+                        FileDone(len); Interlocked.Increment(ref n);
+                        return;
+                    }
                     await AppMain.Api.Upload(root, f.dir, Path.GetFileName(f.local), f.local);
                     FileDone(new FileInfo(f.local).Length); Interlocked.Increment(ref n);
                 }
@@ -991,6 +1008,29 @@ namespace RAIDPoolApp
             }).ToList();
             await Task.WhenAll(tasks);
             return n;
+        }
+
+        /// <summary>Liegt die Datei schon vollständig (gleiche Größe) im Server-Ordner? Unfertige Uploads liegen dort
+        /// unter einem versteckten Zwischennamen, zählen also nicht.</summary>
+        static async Task<bool> OnServer(string root, string dir, string name, long size, LocalJobs.Job job)
+        {
+            async Task<Dictionary<string, long>> Load()
+            {
+                var d = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    var l = await LocalJobs.Net(() => AppMain.Api.Get("/api/fm/list?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(dir ?? "")));
+                    foreach (var it in l?["items"]?.AsArray() ?? new JsonArray())
+                        if (it?["dir"]?.GetValue<bool>() != true && it?["size"] != null)
+                            d[it["name"]?.ToString() ?? ""] = it["size"].GetValue<long>();
+                }
+                catch (OperationCanceledException) { throw; }
+                catch { }   // Ordner gibt es noch nicht
+                return d;
+            }
+            var key = root + "|" + (dir ?? "");
+            var files = job != null ? await job.ServerDirs.GetOrAdd(key, _ => Load()) : await Load();
+            return files.TryGetValue(name, out var s) && s == size;
         }
 
         static string Unique(string t)

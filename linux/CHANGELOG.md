@@ -1,5 +1,12 @@
 # RAIDPool für Linux
 
+## 0.2.1
+- Übertragungen zwischen PC und Server (Windows-App 0.11.90, Linux-App 0.2.1): Dateien, die schon vollständig am Ziel
+  liegen (gleicher Name, gleiche Größe – z. B. nach einem abgebrochenen Lauf), werden nicht noch einmal kopiert,
+  sondern übersprungen. Beim Verschieben werden sie danach wie die übrigen auf der Quellseite entfernt.
+  Unfertige Uploads zählen nicht (sie liegen auf dem Server unter einem Zwischennamen). Der Auftrag zeigt am Ende,
+  wie viele übersprungen wurden.
+
 ## 0.2.0 – VLC und Autostart
 - VLC als Unterbau des Players (wie in der Windows-App): MKV, AVI, HEVC, DTS, AC3 … spielen direkt – Dateien auf
   diesem PC, offline verfügbare Kopien und Videos vom Server, auch ohne dass der Server umwandeln muss. Die

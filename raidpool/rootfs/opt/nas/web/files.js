@@ -2116,7 +2116,7 @@
     const devs = (fm.devJobs || []).map((j) => {
       const pct = j.total ? Math.min(100, Math.round((100 * j.bytes) / j.total)) : (j.state === "fertig" ? 100 : 0);
       const col = { "läuft": "", pausiert: "warn", fertig: "ok", fehler: "bad", abgebrochen: "bad", wartet: "wait" }[j.state] || "";
-      const st = { "läuft": `${j.speed ? fmtBytes(j.speed) + "/s · " : ""}${fmtEta(j.speed && j.total ? (j.total - j.bytes) / j.speed : null)}`, pausiert: j.note || "pausiert", wartet: "wartet", fertig: "fertig", fehler: j.error || "Fehler", abgebrochen: "abgebrochen" }[j.state];
+      const st = { "läuft": `${j.speed ? fmtBytes(j.speed) + "/s · " : ""}${fmtEta(j.speed && j.total ? (j.total - j.bytes) / j.speed : null)}`, pausiert: j.note || "pausiert", wartet: "wartet", fertig: j.note || (j.skipped ? `fertig · ${fmtNum(j.skipped)} schon vorhanden, übersprungen` : "fertig"), fehler: j.error || "Fehler", abgebrochen: "abgebrochen" }[j.state];
       const live = j.state === "läuft" || j.state === "wartet" || j.state === "pausiert";
       return `<div class="fm-job ${col}"><div class="fm-jh">${ico(j.up ? "upl" : "down", 28)}<div style="flex:1;min-width:0"><div class="fm-jn notr">${esc(j.name)}</div><div class="fm-xs notr">${esc(j.from || "Server")} → ${esc(j.dest)}</div></div><b>${j.total ? pct + " %" : fmtBytes(j.bytes)}</b></div>
         <div class="fm-bar"><i style="width:${pct}%" class="${col}"></i></div>

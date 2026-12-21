@@ -1,5 +1,12 @@
 # RAIDPool für Android
 
+## 0.5.16
+- Übertragungen zwischen PC und Server (Windows-App 0.11.90, Linux-App 0.2.1): Dateien, die schon vollständig am Ziel
+  liegen (gleicher Name, gleiche Größe – z. B. nach einem abgebrochenen Lauf), werden nicht noch einmal kopiert,
+  sondern übersprungen. Beim Verschieben werden sie danach wie die übrigen auf der Quellseite entfernt.
+  Unfertige Uploads zählen nicht (sie liegen auf dem Server unter einem Zwischennamen). Der Auftrag zeigt am Ende,
+  wie viele übersprungen wurden.
+
 ## 0.5.15
 - Anzeige pausierter Übertragungen der Apps (Pause/Fortsetzen, Hinweis bei nicht erreichbarem Server).
 
