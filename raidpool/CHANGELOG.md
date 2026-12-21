@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.97
+- Download-Eingang: Erkennung großer Ordner (Tausende Dateien, viele Archive) viel schneller – das Neu-Erkennen der
+  offenen Vorschläge blieb an solchen Ordnern minutenlang hängen.
+
 ## 0.56.96 – Bilder und 3D-Modelle
 - Download-Eingang: eigene Ziele für Bilder („Bilder/Noch sortieren“) und 3D-Modelle („3D-Modelle/Noch sortieren“ –
   STL, 3MF, STEP, OBJ, F3D, G-Code, DXF … auch ZIPs mit 3D-Dateien darin). Beide Ordner sind unter „Ordner und

@@ -507,17 +507,24 @@ class Inbox:
         src_rel = f"{c['src']}/{name}"
         full = os.path.join(root, src_rel)
         files = self._files(full)
+        sizes = {}
+        for _r, f in files:
+            try:
+                sizes[f] = os.lstat(f).st_size
+            except OSError:
+                pass
         prop = {"id": uuid.uuid4().hex[:10], "name": name, "src": src_rel, "dir": os.path.isdir(full), "t": time.time(),
-                "size": sum(os.path.getsize(f) for _r, f in files if os.path.exists(f)), "files": len(files), "actions": [],
+                "size": sum(sizes.values()), "files": len(files), "actions": [],
                 "kind": "rest", "info": {}, "note": ""}
         # Archive: Inhalt ansehen (entpackt wird erst beim Übernehmen)
         arch = [(r, f) for r, f in files if FIRST_ARCH_RE.search(r)]
         inner = []
-        if arch and c.get("unpack", True):
+        if arch and c.get("unpack", True) and len(arch) <= 5:   # viele Archive (z. B. Programm-/Config-Ordner): nicht hineinsehen
             for _r, f in arch:
                 inner += self._arch_list(f)
         media_names = [r for r, _f in files if not ARCH_RE.search(r)] + inner
-        vids = [(r, f) for r, f in files if kind_of(r) == "video" and not self._sample(r, f, files)]
+        biggest = max(sizes.values(), default=0)
+        vids = [(r, f) for r, f in files if kind_of(r) == "video" and not self._sample(r, sizes.get(f, 0), biggest)]
         auds = [(r, f) for r, f in files if kind_of(r) == "audio"]
         docs = [(r, f) for r, f in files if os.path.splitext(r)[1].lower() in DOC_EXT - {".txt", ".md"}]
         inner_v = [x for x in inner if kind_of(x) == "video" and "sample" not in x.casefold()]
@@ -556,14 +563,10 @@ class Inbox:
         return prop
 
     @staticmethod
-    def _sample(rel, full, files):
+    def _sample(rel, size, biggest):
         if re.search(r"(^|[^a-z])(sample|trailer|probe)([^a-z]|$)", rel, re.I):
             return True
-        biggest = max((os.path.getsize(f) for _r, f in files if os.path.exists(f)), default=0)
-        try:
-            return biggest > 700e6 and os.path.getsize(full) < 60e6
-        except OSError:
-            return False
+        return biggest > 700e6 and size < 60e6
 
     def _movie_like(self, name, vids, inner, c=None):
         if re.search(r"\b(mix|dj|megamix|live|konzert|concert|tutorial|aufzeichnung|recording)\b", name, re.I):
