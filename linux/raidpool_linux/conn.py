@@ -215,8 +215,9 @@ class Server:
             while True:
                 fh.seek(off)
                 chunk = fh.read(8 << 20)
-                q = urllib.parse.urlencode({"root": root, "path": path, "name": name, "offset": off, "total": total,
-                                            "conflict": "overwrite" if overwrite else "rename"})
+                q = urllib.parse.urlencode(dict({"root": root, "path": path, "name": name, "offset": off, "total": total,
+                                                 "conflict": "overwrite" if overwrite else "rename"},
+                                                **({"fresh": 1} if off == 0 else {})))   # Reste früherer Läufe verwerfen
                 r, c = self.request("PUT", "/api/fm/upload?" + q, chunk, {"Content-Type": "application/octet-stream"}, 300)
                 try:
                     j = json.loads(r.read() or b"{}")

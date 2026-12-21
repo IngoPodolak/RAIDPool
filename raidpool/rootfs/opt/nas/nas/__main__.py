@@ -30,7 +30,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.93"
+VERSION = "0.56.94"
 
 log = logging.getLogger("nas")
 
@@ -1528,7 +1528,8 @@ def make_handler(app):
                 try:
                     return self._json(200, app.fm.upload_chunk(g("root"), g("path"), g("name"), int(g("offset", "0")),
                                                                int(g("total", "0")), self.rfile, length,
-                                                               "overwrite" if g("conflict") == "overwrite" else "rename"))
+                                                               "overwrite" if g("conflict") == "overwrite" else "rename",
+                                                               fresh=g("fresh") == "1"))
                 except ValueError as e:
                     self.close_connection = True
                     return self._json(400, {"error": str(e)})

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.56.94 – Abgebrochenes sauber neu übertragen
+- Übertragungen der Apps (Windows 0.11.91, Linux 0.2.2): Reste eines früher abgebrochenen Uploads werden beim
+  nächsten Lauf verworfen und die Datei sauber von vorn übertragen (statt an einen alten Rest anzuhängen). Setzt
+  nur die Verbindung kurz aus (z. B. Server-Neustart), geht es innerhalb desselben Laufs weiterhin ab dem letzten Stück weiter.
+- Herunterladen auf den PC schreibt erst unter einem Zwischennamen und benennt erst um, wenn die Datei vollständig ist –
+  eine halbe Datei steht so nie unter dem richtigen Namen.
+
 ## 0.56.93 – Schon Übertragenes überspringen
 - Übertragungen zwischen PC und Server (Windows-App 0.11.90, Linux-App 0.2.1): Dateien, die schon vollständig am Ziel
   liegen (gleicher Name, gleiche Größe – z. B. nach einem abgebrochenen Lauf), werden nicht noch einmal kopiert,

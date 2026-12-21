@@ -1,5 +1,9 @@
 # RAIDPool für Android
 
+## 0.5.17
+- Server: Reste abgebrochener Uploads werden beim nächsten Lauf verworfen.
+
+
 ## 0.5.16
 - Übertragungen zwischen PC und Server (Windows-App 0.11.90, Linux-App 0.2.1): Dateien, die schon vollständig am Ziel
   liegen (gleicher Name, gleiche Größe – z. B. nach einem abgebrochenen Lauf), werden nicht noch einmal kopiert,

@@ -238,6 +238,7 @@ namespace RAIDPoolApp
             await Resolve();
             using var tr = Transfers.Begin(Path.GetFileName(dest).Replace(".raidpool-tmp", ""), false);
             var job = LocalJobs.Current;
+            string part = dest + ".raidpool-part";
             try
             {
                 // Bricht die Verbindung ab (Server startet neu), wartet der Auftrag und lädt die Datei dann neu
@@ -251,21 +252,26 @@ namespace RAIDPoolApp
                     tr.Report(0, total);
                     Directory.CreateDirectory(Path.GetDirectoryName(dest));
                     using var src = await r.Content.ReadAsStreamAsync(tr.Token);
-                    using var dst = File.Create(dest);
-                    var buf = new byte[1 << 20];
-                    int n;
-                    while ((n = await src.ReadAsync(buf, 0, buf.Length, tr.Token)) > 0)
+                    // erst unter Zwischennamen schreiben – eine halbe Datei steht so nie unter dem richtigen Namen
+                    using (var dst = File.Create(part))
                     {
-                        await dst.WriteAsync(buf, 0, n, tr.Token);
-                        done += n; tr.Report(done, total);
-                        if (total > 0) progress?.Report((double)done / total);
-                        if (job != null && job.Paused) await job.WaitReady(tr.Token);
+                        var buf = new byte[1 << 20];
+                        int n;
+                        while ((n = await src.ReadAsync(buf, 0, buf.Length, tr.Token)) > 0)
+                        {
+                            await dst.WriteAsync(buf, 0, n, tr.Token);
+                            done += n; tr.Report(done, total);
+                            if (total > 0) progress?.Report((double)done / total);
+                            if (job != null && job.Paused) await job.WaitReady(tr.Token);
+                        }
                     }
+                    if (total > 0 && done < total) throw new IOException("Verbindung abgebrochen");
+                    File.Move(part, dest, true);
                 }, tr.Token);
             }
             catch (OperationCanceledException) when (tr.Token.IsCancellationRequested)
             {
-                try { File.Delete(dest); } catch { }
+                try { File.Delete(part); } catch { }
                 throw new OperationCanceledException("Abgebrochen");
             }
         }
@@ -289,7 +295,8 @@ namespace RAIDPoolApp
                 string txt = await LocalJobs.Net(async () =>
                 {
                     var req = Req(HttpMethod.Put, "/api/fm/upload?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(dir) +
-                        "&name=" + Uri.EscapeDataString(name) + "&offset=" + at + "&total=" + total + "&conflict=overwrite");
+                        "&name=" + Uri.EscapeDataString(name) + "&offset=" + at + "&total=" + total + "&conflict=overwrite" +
+                        (at == 0 ? "&fresh=1" : ""));   // Anfang: Reste eines früheren, abgebrochenen Laufs verwerfen
                     req.Content = new ByteArrayContent(buf, 0, n);
                     req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
                     tr.Token.ThrowIfCancellationRequested();

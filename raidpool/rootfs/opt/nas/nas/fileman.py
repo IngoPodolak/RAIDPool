@@ -2033,7 +2033,7 @@ class FileManager:
                 os.remove(tmp)
 
     # ------------------------------------------------------------ Hochladen (in Stücken)
-    def upload_chunk(self, root, path, name, offset, total, rfile, length, conflict="rename"):
+    def upload_chunk(self, root, path, name, offset, total, rfile, length, conflict="rename", fresh=False):
         self._need_write(root)
         parts = (name or "").split("/")
         sub = "/".join(self._clean_name(x) for x in parts[:-1])
@@ -2046,6 +2046,8 @@ class FileManager:
                 raise ValueError("Ungültiger Pfad")
         dst = os.path.join(full, name)
         part = os.path.join(full, f".nas-tmp-up-{hashlib.sha1((dst + str(total)).encode()).hexdigest()[:12]}")
+        if fresh and offset == 0 and os.path.exists(part):
+            os.remove(part)   # Rest eines früheren, abgebrochenen Laufs: verwerfen und sauber neu beginnen
         have = os.path.getsize(part) if os.path.exists(part) else 0
         if offset != have:
             left = length   # Inhalt trotzdem abnehmen, sonst bleibt er in der Verbindung hängen und stört die nächste Anfrage
