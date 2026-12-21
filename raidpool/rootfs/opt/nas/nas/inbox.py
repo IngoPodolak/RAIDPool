@@ -32,6 +32,9 @@ DIR = os.path.join(config.DATA_DIR, "inbox")
 STATE = os.path.join(DIR, "state.json")
 LOG = os.path.join(DIR, "log.jsonl")
 PARTIAL = (".part", ".crdownload", ".!qb", ".tmp", ".aria2", ".download", ".partial", ".opdownload", ".!ut", ".bc!")
+MODEL_EXT = {".stl", ".3mf", ".step", ".stp", ".obj", ".f3d", ".f3z", ".scad", ".gcode", ".bgcode", ".iges", ".igs",
+             ".blend", ".fcstd", ".skp", ".sldprt", ".sldasm", ".ply", ".amf", ".3ds", ".fbx", ".dwg", ".dxf", ".sh3d", ".lys",
+             ".chitubox", ".ctb"}
 SOFT_EXT = {".exe", ".msi", ".bat", ".cmd", ".ps1", ".sh", ".dll", ".winmd", ".apk", ".xapk", ".apks", ".appinstaller",
             ".appx", ".msix", ".msixbundle", ".deb", ".rpm", ".appimage", ".iso", ".img", ".bin", ".hex", ".uf2", ".fw",
             ".knxprod", ".knxproj", ".xknx", ".etsapp", ".nhc2", ".esphome", ".yaml", ".yml", ".json", ".xml", ".ini",
@@ -80,10 +83,12 @@ XXX_WORDS = {"xxx", "porn", "porno", "sex", "fuck", "fucked", "fucks", "fucking"
              "whore", "hure", "nackt", "bumsen", "blasen", "cum", "facial", "pov", "pawg", "teen18", "joi"}
 XXX_WEAK = {"sex", "sexy", "pov", "cum", "facial", "naked", "nude", "erotic", "erotik", "hardcore", "fetish", "joi",
             "nackt", "blasen", "tits", "boobs", "horny", "teen18", "hure", "whore", "slut", "squirt", "spritzen"}
-PLAN_VER = 2   # erhöhen, wenn sich die Erkennung ändert: offene Vorschläge werden dann neu erkannt
-LABEL = {"movie": "Film", "series": "Serie", "music": "Musik", "xxx": "XXX", "doc": "Dokument", "rest": "Noch sortieren"}
+PLAN_VER = 3   # erhöhen, wenn sich die Erkennung ändert: offene Vorschläge werden dann neu erkannt
+LABEL = {"movie": "Film", "series": "Serie", "music": "Musik", "xxx": "XXX", "doc": "Dokument", "image": "Bilder",
+         "model": "3D-Modell", "rest": "Noch sortieren"}
 DEFAULTS = {"on": False, "auto": False, "settle": 5, "src": "Downloads", "movies": "Filme", "series": "Serien",
             "music": "Musik", "xxx": "XXX/Noch sortieren", "docs": "Dokumente/Noch sortieren", "rest": "Downloads/Noch sortieren",
+            "images": "Bilder/Noch sortieren", "models": "3D-Modelle/Noch sortieren",
             "tmdb": "", "unpack": True}
 
 
@@ -226,7 +231,12 @@ class Inbox:
     # ------------------------------------------------------------ Einstellungen
     def cfg(self):
         c = dict(DEFAULTS)
-        c.update(self.app.settings.data.get("inbox") or {})
+        stored = self.app.settings.data.get("inbox") or {}
+        c.update(stored)
+        if stored.get("src") and not stored.get("images"):   # Einstellungen von vor den Bilder-/3D-Zielen
+            base = stored["src"].rsplit("/", 1)[0] if "/" in stored["src"] else ""
+            c["images"] = "/".join(x for x in (base, "Bilder/Noch sortieren") if x)
+            c["models"] = "/".join(x for x in (base, "3D-Modelle/Noch sortieren") if x)
         if not c.get("pool"):
             c.update(self._guess())
         return c
@@ -244,7 +254,8 @@ class Inbox:
                     j = lambda x: "/".join(y for y in (base, x) if y)  # noqa: E731
                     return {"pool": p["id"], "src": j("Downloads"), "movies": j("Filme"), "series": j("Serien"),
                             "music": j("Musik"), "xxx": j("XXX/Noch sortieren"), "docs": j("Dokumente/Noch sortieren"),
-                            "rest": j("Downloads/Noch sortieren")}
+                            "rest": j("Downloads/Noch sortieren"), "images": j("Bilder/Noch sortieren"),
+                            "models": j("3D-Modelle/Noch sortieren")}
         return {}
 
     def set_config(self, body):
@@ -258,7 +269,11 @@ class Inbox:
                 c["pool"] = body["pool"]
             if not c.get("pool"):
                 c.update({k: v for k, v in self._guess().items() if not c.get(k)})
-            for k in ("src", "movies", "series", "music", "xxx", "docs", "rest"):
+            if c.get("src") and not c.get("images"):   # neue Ziele für bestehende Einstellungen ergänzen
+                base = c["src"].rsplit("/", 1)[0] if "/" in c["src"] else ""
+                c["images"] = "/".join(x for x in (base, "Bilder/Noch sortieren") if x)
+                c["models"] = "/".join(x for x in (base, "3D-Modelle/Noch sortieren") if x)
+            for k in ("src", "movies", "series", "music", "xxx", "docs", "rest", "images", "models"):
                 if k in c and isinstance(c[k], str):
                     c[k] = c[k].strip().strip("/")
             self.app.settings.data["inbox"] = c
@@ -379,7 +394,8 @@ class Inbox:
             src = os.path.join(root, c["src"])
             if not os.path.isdir(src):
                 raise ValueError(f"Download-Ordner „{c['src']}“ fehlt")
-            skip = {c[k].rsplit("/", 1)[-1] for k in ("rest", "xxx", "docs") if c.get(k, "").startswith(c["src"] + "/")}
+            skip = {c[k][len(c["src"]) + 1:].split("/")[0] for k in ("rest", "xxx", "docs", "images", "models")
+                    if c.get(k, "").startswith(c["src"] + "/")}
             skip |= set(self.state.get("baseline") or []) | set(self.state.get("ignored") or [])
             pend_src = {p["name"] for p in self.state["pending"].values()}
             now = time.time()
@@ -509,6 +525,10 @@ class Inbox:
         texts = [name] + [os.path.basename(r) for r, _f in vids[:50]] + [os.path.basename(x) for x in inner_v[:50]]
         n_soft = len([1 for r, _f in files if os.path.splitext(r)[1].lower() in SOFT_EXT])
         n_real = len([1 for r, _f in files if os.path.splitext(r)[1].lower() not in TRUE_JUNK])
+        n_img = len([1 for r, _f in files if kind_of(r) == "image"])
+        n_3d = len([1 for r, _f in files if os.path.splitext(r)[1].lower() in MODEL_EXT])
+        if arch and not n_3d and inner and sum(1 for x in inner if os.path.splitext(x)[1].lower() in MODEL_EXT) >= max(1, len(inner) * 0.3):
+            n_3d = len(arch)   # Archiv mit 3D-Dateien darin
         kind = force
         if not kind:
             if media and not auds and self.is_xxx(texts):
@@ -520,8 +540,12 @@ class Inbox:
                 kind = "movie" if self._movie_like(name, vids, inner_v, c) else "rest"
             elif auds and len(auds) >= max(1, len(files) // 3):
                 kind = "music"
+            elif n_3d and n_3d >= max(1, (n_real - len(docs)) * 0.5):
+                kind = "model"   # 3D-Druck/CAD (auch ZIPs mit STL/3MF darin)
             elif (docs or n_soft) and len(docs) + n_soft >= max(1, n_real * 0.6):
                 kind = "doc"   # Dokumente, Programme, Firmware, Projektdateien
+            elif n_img and n_img >= max(1, n_real * 0.6):
+                kind = "image"
             else:
                 kind = "rest"
         prop["kind"] = kind
@@ -757,6 +781,14 @@ class Inbox:
     def _plan_doc(self, c, root, prop, full, files, vids, auds, title):
         prop["title"] = prop["name"]
         prop["actions"].append({"op": "move", "from": prop["src"], "to": f"{c['docs']}/{prop['name']}", "orig": prop["name"]})
+
+    def _plan_image(self, c, root, prop, full, files, vids, auds, title):
+        prop["title"] = prop["name"]
+        prop["actions"].append({"op": "move", "from": prop["src"], "to": f"{c['images']}/{prop['name']}", "orig": prop["name"]})
+
+    def _plan_model(self, c, root, prop, full, files, vids, auds, title):
+        prop["title"] = prop["name"]
+        prop["actions"].append({"op": "move", "from": prop["src"], "to": f"{c['models']}/{prop['name']}", "orig": prop["name"]})
 
     def _plan_rest(self, c, root, prop, full, files, vids, auds, title):
         prop["kind"] = "rest"

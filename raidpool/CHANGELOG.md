@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.96 – Bilder und 3D-Modelle
+- Download-Eingang: eigene Ziele für Bilder („Bilder/Noch sortieren“) und 3D-Modelle („3D-Modelle/Noch sortieren“ –
+  STL, 3MF, STEP, OBJ, F3D, G-Code, DXF … auch ZIPs mit 3D-Dateien darin). Beide Ordner sind unter „Ordner und
+  Erkennung“ änderbar; offene Vorschläge werden nach dem Update neu erkannt.
+
 ## 0.56.95 – Download-Eingang: bessere Erkennung
 - Download-Eingang, bessere Erkennung:
   - XXX nur noch bei Videos/Bildern und nur über ganze Wörter bzw. bekannte Namen (Unterordner der Sammlung,

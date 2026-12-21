@@ -644,10 +644,11 @@ window.szUndo = (id, n) => {
 };
 
 // ------------------------------------------------------------------ Download-Eingang
-const IB_KINDS = [["movie", "Film"], ["series", "Serie"], ["music", "Musik"], ["xxx", "XXX"], ["doc", "Dokument"], ["rest", "Noch sortieren"]];
-const IB_COL = { movie: "#e8833a", series: "#4f8ef7", music: "#a875e8", xxx: "#e5484d", doc: "#2e9e5b", rest: "#8a8f98" };
+const IB_KINDS = [["movie", "Film"], ["series", "Serie"], ["music", "Musik"], ["xxx", "XXX"], ["doc", "Dokument"], ["image", "Bilder"], ["model", "3D-Modell"], ["rest", "Noch sortieren"]];
+const IB_COL = { movie: "#e8833a", series: "#4f8ef7", music: "#a875e8", xxx: "#e5484d", doc: "#2e9e5b", image: "#14a3a3", model: "#c9a227", rest: "#8a8f98" };
 const IB_DIRS = [["src", "Download-Ordner (wird beobachtet)"], ["movies", "Filme"], ["series", "Serien"], ["music", "Musik"],
-  ["xxx", "XXX (noch sortieren)"], ["docs", "Dokumente (noch sortieren)"], ["rest", "Alles andere (noch sortieren)"]];
+  ["xxx", "XXX (noch sortieren)"], ["docs", "Dokumente, Programme, Firmware (noch sortieren)"], ["images", "Bilder (noch sortieren)"],
+  ["models", "3D-Modelle (noch sortieren)"], ["rest", "Alles andere (noch sortieren)"]];
 sz.ibOpen = sz.ibOpen || {};
 const ibBase = (p) => String(p || "").split("/").pop();
 function ibBadge(k, label) { return `<span class="badge" style="background:${IB_COL[k] || "#888"};color:#fff">${esc(label || k)}</span>`; }
