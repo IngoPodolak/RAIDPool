@@ -32,6 +32,12 @@ DIR = os.path.join(config.DATA_DIR, "inbox")
 STATE = os.path.join(DIR, "state.json")
 LOG = os.path.join(DIR, "log.jsonl")
 PARTIAL = (".part", ".crdownload", ".!qb", ".tmp", ".aria2", ".download", ".partial", ".opdownload", ".!ut", ".bc!")
+SOFT_EXT = {".exe", ".msi", ".bat", ".cmd", ".ps1", ".sh", ".dll", ".winmd", ".apk", ".xapk", ".apks", ".appinstaller",
+            ".appx", ".msix", ".msixbundle", ".deb", ".rpm", ".appimage", ".iso", ".img", ".bin", ".hex", ".uf2", ".fw",
+            ".knxprod", ".knxproj", ".xknx", ".etsapp", ".nhc2", ".esphome", ".yaml", ".yml", ".json", ".xml", ".ini",
+            ".cfg", ".conf", ".reg", ".pfx", ".cer", ".crt", ".ics", ".eml", ".msg", ".vcf", ".xpi", ".crx", ".jar",
+            ".py", ".js", ".ps", ".log"}
+TRUE_JUNK = {".nfo", ".sfv", ".url", ".md5", ".sha1", ".srr", ".db", ".ini", ".website", ".par2", ".diz", ".lnk"}
 JUNK_EXT = {".nfo", ".sfv", ".url", ".txt", ".md5", ".sha1", ".srr", ".jpg", ".jpeg", ".png", ".gif", ".exe", ".lnk",
             ".htm", ".html", ".db", ".ini", ".website", ".par2", ".diz"}
 SUB_EXT = {".srt", ".sub", ".idx", ".ass", ".ssa", ".sup", ".vtt"}
@@ -74,6 +80,7 @@ XXX_WORDS = {"xxx", "porn", "porno", "sex", "fuck", "fucked", "fucks", "fucking"
              "whore", "hure", "nackt", "bumsen", "blasen", "cum", "facial", "pov", "pawg", "teen18", "joi"}
 XXX_WEAK = {"sex", "sexy", "pov", "cum", "facial", "naked", "nude", "erotic", "erotik", "hardcore", "fetish", "joi",
             "nackt", "blasen", "tits", "boobs", "horny", "teen18", "hure", "whore", "slut", "squirt", "spritzen"}
+PLAN_VER = 2   # erhöhen, wenn sich die Erkennung ändert: offene Vorschläge werden dann neu erkannt
 LABEL = {"movie": "Film", "series": "Serie", "music": "Musik", "xxx": "XXX", "doc": "Dokument", "rest": "Noch sortieren"}
 DEFAULTS = {"on": False, "auto": False, "settle": 5, "src": "Downloads", "movies": "Filme", "series": "Serien",
             "music": "Musik", "xxx": "XXX/Noch sortieren", "docs": "Dokumente/Noch sortieren", "rest": "Downloads/Noch sortieren",
@@ -295,8 +302,44 @@ class Inbox:
         return os.path.realpath(self.app.pools.mountpoint(pool))
 
     # ------------------------------------------------------------ Beobachten
+    def replan_all(self):
+        """Offene Vorschläge mit der aktuellen Erkennung neu erstellen (eigene Änderungen an Art/Name bleiben)."""
+        c = self.cfg()
+        try:
+            root = self._root(c["pool"])
+        except ValueError:
+            return
+        with self.lock:
+            items = list(self.state["pending"].items())
+        for pid, p in items:
+            try:
+                full = os.path.join(root, p["src"])
+                if not os.path.lexists(full):
+                    continue
+                if os.path.isdir(full) and (not any(True for _ in self._files(full)) or self._unfinished(full, p["name"])):
+                    with self.lock:
+                        self.state["pending"].pop(pid, None)   # leer oder unfertig: kein Vorschlag mehr
+                    continue
+                new = self.plan(c, root, p["name"], force=p.get("forced"), title=p.get("title_override"))
+                new["id"] = pid
+                new["forced"], new["title_override"] = p.get("forced"), p.get("title_override")
+                with self.lock:
+                    if pid in self.state["pending"]:
+                        self.state["pending"][pid] = new
+            except Exception as err:  # noqa: BLE001
+                log.info("Download-Eingang: %s nicht neu erkannt: %s", p.get("name"), err)
+        with self.lock:
+            self.state["planver"] = PLAN_VER
+            self._save()
+
     def _loop(self):
         time.sleep(30)
+        if self.state.get("planver") != PLAN_VER and self.state["pending"]:
+            try:
+                self.replan_all()
+            except Exception as err:  # noqa: BLE001
+                log.warning("Download-Eingang: Neu-Erkennung: %s", err)
+        self.state["planver"] = PLAN_VER
         while True:
             try:
                 if self.cfg().get("on"):
@@ -352,6 +395,8 @@ class Inbox:
                     continue
                 if now - old[1] < settle or now - sig[2] < settle:
                     continue
+                if sig[1] == 0 or self._unfinished(full, name):
+                    continue   # leer oder Download noch nicht da (z. B. nur Container/Link) – liegen lassen
                 prop = self.plan(c, root, name)
                 self.state["seen"].pop(name, None)
                 if c.get("auto"):
@@ -370,6 +415,17 @@ class Inbox:
         finally:
             self.busy = False
 
+    def _unfinished(self, full, name):
+        """Release-Ordner (Film/Serie), in dem weder Video noch Archiv liegt: Download läuft vermutlich noch."""
+        if not os.path.isdir(full):
+            return False
+        if not (parse_episode(name) or SEASON_RE.search(re.sub(r"[._]+", " ", name)) or parse_movie(name)["year"]):
+            return False
+        for _r, f in self._files(full):
+            if kind_of(f) in ("video", "audio") or ARCH_RE.search(f):
+                return False
+        return True
+
     # ------------------------------------------------------------ Erkennen
     def _files(self, full):
         if os.path.isfile(full):
@@ -381,7 +437,10 @@ class Inbox:
         return out
 
     def _xxx_names(self):
-        """Namen, die sicher zu XXX gehören: eigene Listen (nur auf dem Server) und vorhandene Unterordner von XXX."""
+        """Namen, die sicher zu XXX gehören: eigene Listen (nur auf dem Server) und vorhandene Unterordner von XXX
+        (zwei Ebenen, z. B. Kategorie/Name). Zehn Minuten zwischengespeichert."""
+        if getattr(self, "_xn", None) and time.time() - self._xn[0] < 600:
+            return self._xn[1]
         names = set()
         try:
             from . import sorter  # noqa: PLC0415
@@ -389,26 +448,43 @@ class Inbox:
         except Exception:  # noqa: BLE001
             pass
         c = self.cfg()
+        xp = c["xxx"].strip("/")
+        if "sortier" in xp.rsplit("/", 1)[-1].casefold() and "/" in xp:
+            xp = xp.rsplit("/", 1)[0]   # „XXX/Noch sortieren“ → die Sammlung ist „XXX“
+        skip = {"nochsortieren", "zuentscheiden", "unklar", "sonstiges", "diverses", "neu", "bilder", "videos", "clips"}
         try:
-            base = os.path.join(self._root(c["pool"]), c["xxx"].split("/")[0])
+            base = os.path.join(self._root(c["pool"]), xp)
             for d in os.listdir(base):
-                n = norm(d)
-                if len(n) >= 6 and os.path.isdir(os.path.join(base, d)):
-                    names.add(n)
+                p1 = os.path.join(base, d)
+                if not os.path.isdir(p1) or norm(d) in skip:
+                    continue
+                if len(norm(d)) >= 6:
+                    names.add(norm(d))
+                try:
+                    for d2 in os.listdir(p1):
+                        if len(norm(d2)) >= 6 and norm(d2) not in skip and os.path.isdir(os.path.join(p1, d2)):
+                            names.add(norm(d2))
+                except OSError:
+                    pass
         except (OSError, ValueError):
             pass
+        self._xn = (time.time(), names)
         return names
 
     def is_xxx(self, texts):
-        joined = " ".join(texts)
-        ws = {w for w in re.split(r"[^0-9a-zäöü]+", joined.casefold()) if w}
-        strong = (ws & XXX_WORDS) - XXX_WEAK
-        if strong or any(w.startswith("masturbat") for w in ws):
-            return True
-        if len(ws & XXX_WEAK) >= 2:   # „Sex and the City“ allein reicht nicht
-            return True
-        flat = norm(joined)
-        return any(n in flat for n in self._xxx_names())
+        """Nur für Videos/Bilder sinnvoll (Aufrufer prüft das). Bekannte Namen zählen nur als ganze Wörter bzw.
+        Wortfolgen – „Downloads“ in „Downloads.zip“ oder Teile längerer Wörter lösen nichts aus."""
+        names = self._xxx_names()
+        for t in texts:
+            ws = [w for w in re.split(r"[^0-9a-zäöü]+", (t or "").casefold()) if w]
+            wset = set(ws)
+            if ((wset & XXX_WORDS) - XXX_WEAK) or any(w.startswith("masturbat") for w in ws) or len(wset & XXX_WEAK) >= 2:
+                return True
+            for i in range(len(ws)):   # Wortfolgen aus 1–3 Wörtern mit bekannten Namen vergleichen
+                for k in (1, 2, 3):
+                    if i + k <= len(ws) and norm("".join(ws[i:i + k])) in names:
+                        return True
+        return False
 
     def plan(self, c, root, name, force=None, title=None):
         """Vorschlag für einen neuen Eintrag im Download-Ordner."""
@@ -429,20 +505,23 @@ class Inbox:
         auds = [(r, f) for r, f in files if kind_of(r) == "audio"]
         docs = [(r, f) for r, f in files if os.path.splitext(r)[1].lower() in DOC_EXT - {".txt", ".md"}]
         inner_v = [x for x in inner if kind_of(x) == "video" and "sample" not in x.casefold()]
-        texts = [name] + [r for r, _f in files[:200]] + inner[:200]
+        media = vids or inner_v or [1 for r, _f in files if kind_of(r) == "image"]
+        texts = [name] + [os.path.basename(r) for r, _f in vids[:50]] + [os.path.basename(x) for x in inner_v[:50]]
+        n_soft = len([1 for r, _f in files if os.path.splitext(r)[1].lower() in SOFT_EXT])
+        n_real = len([1 for r, _f in files if os.path.splitext(r)[1].lower() not in TRUE_JUNK])
         kind = force
         if not kind:
-            if self.is_xxx(texts):
+            if media and not auds and self.is_xxx(texts):
                 kind = "xxx"
             elif any(parse_episode(os.path.basename(r)) for r, _f in vids) or (any(parse_episode(os.path.basename(x)) for x in inner_v)) \
                     or (not vids and not auds and parse_episode(name) and inner_v):
                 kind = "series"
             elif vids or inner_v:
-                kind = "movie" if self._movie_like(name, vids, inner_v) else "rest"
+                kind = "movie" if self._movie_like(name, vids, inner_v, c) else "rest"
             elif auds and len(auds) >= max(1, len(files) // 3):
                 kind = "music"
-            elif docs and len(docs) >= max(1, len([1 for r, _f in files if os.path.splitext(r)[1].lower() not in JUNK_EXT])):
-                kind = "doc"
+            elif (docs or n_soft) and len(docs) + n_soft >= max(1, n_real * 0.6):
+                kind = "doc"   # Dokumente, Programme, Firmware, Projektdateien
             else:
                 kind = "rest"
         prop["kind"] = kind
@@ -462,17 +541,27 @@ class Inbox:
         except OSError:
             return False
 
-    def _movie_like(self, name, vids, inner):
+    def _movie_like(self, name, vids, inner, c=None):
+        if re.search(r"\b(mix|dj|megamix|live|konzert|concert|tutorial|aufzeichnung|recording)\b", name, re.I):
+            return False
         if inner and not vids:
             return True
         main = max(vids, key=lambda x: os.path.getsize(x[1]))
         dur = ffprobe(main[1]).get("duration", 0)
         size = os.path.getsize(main[1])
-        release = False
+        year = False
+        tagged = False
+        title = None
         for n in (name, os.path.basename(main[0])):
             pm = parse_movie(n)
-            release = release or bool(pm["year"] or pm["source"] or any(is_tag(w) for w in words(n)))
-        return (dur >= 45 * 60 or size >= 900e6) and bool(release)
+            year = year or bool(pm["year"])
+            tagged = tagged or bool(pm["source"] or any(is_tag(w) for w in words(n)))
+            title = title or pm["title"]
+        if not (dur >= 45 * 60 or size >= 900e6):
+            return False
+        if year and tagged:
+            return True   # typischer Release-Name: Titel.Jahr.Sprache.Auflösung…
+        return bool(c and c.get("tmdb") and self._tmdb(c, "movie", title, None))   # sonst nur, wenn TMDB den Film kennt
 
     def _arch_list(self, path):
         exe = shutil.which("7z") or shutil.which("7zz") or shutil.which("7za")
@@ -640,8 +729,14 @@ class Inbox:
             if m:
                 artist = artist or m.group(1).strip()
                 album = album or m.group(2).strip()
-        if len(artists) > 1 and not tags.get("album_artist"):
-            artist = artist or "Sampler"
+        if artist and norm(artist) in ("variousartists", "various", "va", "verschiedeneinterpreten", "verschiedene", "diverse"):
+            artist = "Sampler"
+        if not artist and (len(artists) > 1 or re.search(r"\b(vol|volume|hits|charts|top\s?\d+|best of|collection|lounge|chillout|sampler|mix|compilation)\b", nm, re.I)):
+            artist = "Sampler"
+        if not artist and prop["dir"]:
+            known = self._existing(root, c["music"], prop["name"])
+            if known:   # Ordnername ist ein vorhandener Interpret
+                artist = known
         if title and " - " in title:
             artist, album = [x.strip() for x in title.split(" - ", 1)]
         artist = safe(artist or "Unbekannter Interpret")
@@ -682,6 +777,7 @@ class Inbox:
             new = self.plan(c, self._root(c["pool"]), p["name"], force=kind or None, title=(title or "").strip() or None)
             new["id"] = pid
             new["title_override"] = (title or "").strip() or None
+            new["forced"] = kind or p.get("forced")
             self.state["pending"][pid] = new
             self._save()
             return new

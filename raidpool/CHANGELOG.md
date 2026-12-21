@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.56.95 – Download-Eingang: bessere Erkennung
+- Download-Eingang, bessere Erkennung:
+  - XXX nur noch bei Videos/Bildern und nur über ganze Wörter bzw. bekannte Namen (Unterordner der Sammlung,
+    zwei Ebenen tief). Vorher wurden versehentlich alle Freigabe-Ordner als Namen benutzt – dadurch landeten z. B.
+    Protokolle, Erweiterungen, Profile oder Musik fälschlich bei XXX.
+  - Programme, Firmware und Projektdateien (exe, msi, bat, dll, apk, iso, bin, knxprod, knxproj, etsapp, yaml,
+    json, log …) gehen zu „Dokumente/Noch sortieren“; Ordner mit überwiegend solchen Dateien ebenso.
+  - Bilderordner mit einem PDF sind keine Dokumente mehr.
+  - Film nur noch bei typischem Release-Namen (Jahr + Sprache/Auflösung/Quelle) oder wenn TMDB den Film kennt;
+    Mixe, Mitschnitte und Aufzeichnungen sind keine Filme.
+  - Musik ohne Interpret: Sampler (bei Vol./Hits/Charts/Lounge/Mix … oder mehreren Interpreten); „Various Artists“
+    heißt jetzt einheitlich „Sampler“; ein Ordnername, der schon als Interpret existiert, wird genutzt.
+  - Leere Ordner und Release-Ordner ohne Video/Archiv (Download läuft noch, nur Container/Link) werden nicht
+    vorgeschlagen.
+  - Offene Vorschläge werden nach dem Update einmal mit der neuen Erkennung neu erstellt.
+
 ## 0.56.94 – Abgebrochenes sauber neu übertragen
 - Übertragungen der Apps (Windows 0.11.91, Linux 0.2.2): Reste eines früher abgebrochenen Uploads werden beim
   nächsten Lauf verworfen und die Datei sauber von vorn übertragen (statt an einen alten Rest anzuhängen). Setzt
