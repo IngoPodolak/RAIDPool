@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.56.98
+- Download-Eingang:
+  - „Bilder“ nur noch für Fotos und Videos von Kamera oder Handy (Ordner wie DCIM, Kamera-Dateinamen wie IMG_/VID_/
+    DSC/PXL_/DJI_/GOPR, oder Kamera-Hersteller in den Bilddaten). Sonstige Bilder aus dem Netz bleiben in „Noch sortieren“.
+  - Programmordner (z. B. mit .exe, .dll, .pak), Platinen-Projekte (KiCad) sowie HTML-, Text- und Link-Container-Dateien
+    (.dlc/.ccf) gehen zu Dokumente; reine ZIP-Archive werden nach ihrem Inhalt eingeordnet.
+  - 3D-Ordner mit Vorschaubildern werden als 3D-Modell erkannt.
+
 ## 0.56.97
 - Download-Eingang: Erkennung großer Ordner (Tausende Dateien, viele Archive) viel schneller – das Neu-Erkennen der
   offenen Vorschläge blieb an solchen Ordnern minutenlang hängen.

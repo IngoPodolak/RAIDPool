@@ -39,7 +39,14 @@ SOFT_EXT = {".exe", ".msi", ".bat", ".cmd", ".ps1", ".sh", ".dll", ".winmd", ".a
             ".appx", ".msix", ".msixbundle", ".deb", ".rpm", ".appimage", ".iso", ".img", ".bin", ".hex", ".uf2", ".fw",
             ".knxprod", ".knxproj", ".xknx", ".etsapp", ".nhc2", ".esphome", ".yaml", ".yml", ".json", ".xml", ".ini",
             ".cfg", ".conf", ".reg", ".pfx", ".cer", ".crt", ".ics", ".eml", ".msg", ".vcf", ".xpi", ".crx", ".jar",
-            ".py", ".js", ".ps", ".log"}
+            ".py", ".js", ".ps", ".log", ".pak", ".node", ".asar", ".dat", ".so", ".dylib", ".lib", ".sys", ".cab", ".ocx",
+            ".kicad_pcb", ".kicad_sch", ".kicad_pro", ".kicad_prl", ".kicad_mod", ".brd", ".sch", ".gbr", ".drl", ".fzz",
+            ".ino", ".c", ".h", ".cpp", ".pdb", ".manifest", ".vsix", ".plist", ".dmg", ".pkg"}
+WEB_DOC = {".txt", ".md", ".html", ".htm", ".mht", ".dlc", ".ccf", ".rsdf", ".container"}
+IMG_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".heif", ".avif", ".svg", ".cr2", ".nef",
+           ".arw", ".dng", ".raf", ".orf", ".rw2"}
+PERSONAL_RE = (r"(\b(dcim|camera|kamera|whatsapp|100media|100andro|100canon|100nikon|100msdcf)\b|^(img|vid|pxl|dji|dsc|dscn|dscf|mvi|gopr|gx\d\d|"
+               r"pano|mvimg)[_-]?\d|^p\d{7}\b|^\d{8}_\d{6})")
 TRUE_JUNK = {".nfo", ".sfv", ".url", ".md5", ".sha1", ".srr", ".db", ".ini", ".website", ".par2", ".diz", ".lnk"}
 JUNK_EXT = {".nfo", ".sfv", ".url", ".txt", ".md5", ".sha1", ".srr", ".jpg", ".jpeg", ".png", ".gif", ".exe", ".lnk",
             ".htm", ".html", ".db", ".ini", ".website", ".par2", ".diz"}
@@ -83,7 +90,7 @@ XXX_WORDS = {"xxx", "porn", "porno", "sex", "fuck", "fucked", "fucks", "fucking"
              "whore", "hure", "nackt", "bumsen", "blasen", "cum", "facial", "pov", "pawg", "teen18", "joi"}
 XXX_WEAK = {"sex", "sexy", "pov", "cum", "facial", "naked", "nude", "erotic", "erotik", "hardcore", "fetish", "joi",
             "nackt", "blasen", "tits", "boobs", "horny", "teen18", "hure", "whore", "slut", "squirt", "spritzen"}
-PLAN_VER = 3   # erhöhen, wenn sich die Erkennung ändert: offene Vorschläge werden dann neu erkannt
+PLAN_VER = 5   # erhöhen, wenn sich die Erkennung ändert: offene Vorschläge werden dann neu erkannt
 LABEL = {"movie": "Film", "series": "Serie", "music": "Musik", "xxx": "XXX", "doc": "Dokument", "image": "Bilder",
          "model": "3D-Modell", "rest": "Noch sortieren"}
 DEFAULTS = {"on": False, "auto": False, "settle": 5, "src": "Downloads", "movies": "Filme", "series": "Serien",
@@ -526,13 +533,24 @@ class Inbox:
         biggest = max(sizes.values(), default=0)
         vids = [(r, f) for r, f in files if kind_of(r) == "video" and not self._sample(r, sizes.get(f, 0), biggest)]
         auds = [(r, f) for r, f in files if kind_of(r) == "audio"]
-        docs = [(r, f) for r, f in files if os.path.splitext(r)[1].lower() in DOC_EXT - {".txt", ".md"}]
+        release = bool(parse_episode(name) or parse_movie(name)["year"] and parse_movie(name)["source"])
+        docs = [(r, f) for r, f in files if os.path.splitext(r)[1].lower() in (DOC_EXT - {".txt", ".md"} if release else DOC_EXT | WEB_DOC)]
         inner_v = [x for x in inner if kind_of(x) == "video" and "sample" not in x.casefold()]
         media = vids or inner_v or [1 for r, _f in files if kind_of(r) == "image"]
         texts = [name] + [os.path.basename(r) for r, _f in vids[:50]] + [os.path.basename(x) for x in inner_v[:50]]
         n_soft = len([1 for r, _f in files if os.path.splitext(r)[1].lower() in SOFT_EXT])
         n_real = len([1 for r, _f in files if os.path.splitext(r)[1].lower() not in TRUE_JUNK])
-        n_img = len([1 for r, _f in files if kind_of(r) == "image"])
+        n_img = len([1 for r, _f in files if kind_of(r) == "image" or os.path.splitext(r)[1].lower() in (".avif", ".svg", ".heic")])
+        n_vid_all = len([1 for r, _f in files if kind_of(r) == "video"])
+        only_arch = bool(arch) and len(arch) == len([1 for r, _f in files if not ARCH_RE.search(r) or FIRST_ARCH_RE.search(r)])
+        if only_arch and inner:   # nur Archive: nach dem Inhalt einordnen
+            exts = [os.path.splitext(x)[1].lower() for x in inner if "." in os.path.basename(x)]
+            if exts:
+                share = lambda st: sum(1 for e in exts if e in st) / len(exts)  # noqa: E731
+                if share(SOFT_EXT | DOC_EXT | WEB_DOC) >= 0.5:
+                    docs = docs + arch
+                elif share(IMG_EXT) >= 0.6:
+                    n_img = n_real = len(arch)
         n_3d = len([1 for r, _f in files if os.path.splitext(r)[1].lower() in MODEL_EXT])
         if arch and not n_3d and inner and sum(1 for x in inner if os.path.splitext(x)[1].lower() in MODEL_EXT) >= max(1, len(inner) * 0.3):
             n_3d = len(arch)   # Archiv mit 3D-Dateien darin
@@ -543,15 +561,20 @@ class Inbox:
             elif any(parse_episode(os.path.basename(r)) for r, _f in vids) or (any(parse_episode(os.path.basename(x)) for x in inner_v)) \
                     or (not vids and not auds and parse_episode(name) and inner_v):
                 kind = "series"
+            elif (vids or inner_v) and self._movie_like(name, vids, inner_v, c):
+                kind = "movie"
+            elif (vids or n_img) and n_img + n_vid_all >= max(1, n_real * 0.6) and self._camera(name, files):
+                kind = "image"   # Fotos und Videos von Kamera/Handy (DCIM, IMG_/VID_/DSC …, Kamera in den Bilddaten)
             elif vids or inner_v:
-                kind = "movie" if self._movie_like(name, vids, inner_v, c) else "rest"
+                kind = "rest"
             elif auds and len(auds) >= max(1, len(files) // 3):
                 kind = "music"
-            elif n_3d and n_3d >= max(1, (n_real - len(docs)) * 0.5):
+            elif n_3d and n_3d >= max(1, (n_real - len(docs) - n_img) * 0.5):
                 kind = "model"   # 3D-Druck/CAD (auch ZIPs mit STL/3MF darin)
-            elif (docs or n_soft) and len(docs) + n_soft >= max(1, n_real * 0.6):
+            elif (docs or n_soft) and (len(docs) + n_soft >= max(1, n_real * 0.6)
+                                       or any(os.path.splitext(r)[1].lower() in (".exe", ".msi", ".apk", ".deb") for r, _f in files)):
                 kind = "doc"   # Dokumente, Programme, Firmware, Projektdateien
-            elif n_img and n_img >= max(1, n_real * 0.6):
+            elif n_img and n_img >= max(1, n_real * 0.6) and self._camera(name, files):
                 kind = "image"
             else:
                 kind = "rest"
@@ -561,6 +584,32 @@ class Inbox:
         prop["label"] = LABEL[kind]
         del media_names
         return prop
+
+    @staticmethod
+    def _camera(name, files):
+        """Fotos/Videos von einer Kamera oder einem Handy: Ordner wie DCIM, typische Kamera-Dateinamen oder Kamera-
+        Hersteller in den Bilddaten. Sonstige Bilder aus dem Netz gehören nicht dazu."""
+        if re.search(PERSONAL_RE, name, re.I):
+            return True
+        named = [r for r, _f in files[:200] if re.search(PERSONAL_RE, os.path.basename(r), re.I) or re.search(PERSONAL_RE, r, re.I)]
+        if named and len(named) >= max(1, min(len(files), 200) * 0.5):
+            return True
+        checked = 0
+        for r, f in files:
+            if os.path.splitext(r)[1].lower() not in (".jpg", ".jpeg", ".heic", ".tif", ".tiff", ".dng"):
+                continue
+            checked += 1
+            try:
+                from PIL import Image  # noqa: PLC0415
+                with Image.open(f) as im:
+                    ex = im.getexif()
+                    if ex.get(0x010F) or ex.get(0x0110):   # Kamera-Hersteller oder -Modell
+                        return True
+            except Exception:  # noqa: BLE001
+                pass
+            if checked >= 3:
+                break
+        return False
 
     @staticmethod
     def _sample(rel, size, biggest):
