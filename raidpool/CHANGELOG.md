@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.102
+- Download-Eingang: neue Option „KI prüft alle Vorschläge“ – die lokale KI sortiert dann nicht nur Unklares, sondern alles; eigene Korrekturen bleiben unangetastet.
+- Download-Eingang: „KI-Ergebnisse verwerfen und neu prüfen“ setzt bisherige KI-Antworten zurück und lässt alle offenen Vorschläge neu prüfen.
+- Download-Eingang: Fortschritt der KI-Warteschlange wird angezeigt.
+
 ## 0.56.101 – Lokale KI im Download-Eingang
 - Download-Eingang: **lokale KI** (Ollama im Heimnetz, nichts geht ins Internet) für das, was die Regeln nicht sicher
   einordnen – Rest und Musik ohne Interpret. Die KI bekommt nur Namen, Dateiliste, Größen und Laufzeit und

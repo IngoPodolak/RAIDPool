@@ -725,7 +725,7 @@ function ibItem(p) {
 window.ibSet = (o) => act(() => api("inbox/config", o), o.on === true ? "Eingeschaltet – was jetzt schon im Download-Ordner liegt, bleibt unberührt" : "Gespeichert").then(() => renderSorter());
 window.ibSave = () => {
   const o = { settle: +$("#ib-settle").value || 5, unpack: $("#ib-unpack").checked, ai: $("#ib-ai").checked,
-    ai_url: $("#ib-aiurl").value.trim(), ai_model: $("#ib-aimodel").value.trim() || "qwen2.5:3b" };
+    ai_all: $("#ib-aiall").checked, ai_url: $("#ib-aiurl").value.trim(), ai_model: $("#ib-aimodel").value.trim() || "qwen2.5:3b" };
   for (const [k] of IB_DIRS) o[k] = $("#ib-" + k).value;
   const t = $("#ib-tmdb").value.trim(); if (t) o.tmdb = t;
   return act(() => api("inbox/config", o), "Gespeichert").then(() => renderSorter());
@@ -762,11 +762,15 @@ function ibAiBox(ib) {
       : `verbunden – Modell <span class="mono">${esc(c.ai_model)}</span> fehlt noch <button class="btn" onclick="ibAiPull()">Modell laden</button>`) : "";
   return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line, rgba(128,128,128,.25))">
     <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ib-ai" ${c.ai ? "checked" : ""}> <b>Lokale KI</b> für Unklares (Rest, Musik ohne Interpret) – läuft im Heimnetz (Ollama), nichts geht ins Internet</label>
+    <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="ib-aiall" ${c.ai_all ? "checked" : ""}> KI prüft <b>alle</b> Vorschläge, nicht nur Unklares (eigene Korrekturen bleiben)</label>
     <div class="settings-grid" style="margin-top:8px">
       <div class="field"><label>Adresse des Ollama-Servers</label><input type="text" id="ib-aiurl" class="notr" placeholder="z. B. 192.168.1.50:11434" value="${esc(c.ai_url || "")}"></div>
       <div class="field"><label>Modell</label><input type="text" id="ib-aimodel" class="notr" value="${esc(c.ai_model || "qwen2.5:3b")}"></div>
     </div>
-    <div class="small muted">${st}${ai.ok && ai.has_model && c.ai ? ` · <a href="#" onclick="ibAiRun();return false">offene unklare Vorschläge jetzt prüfen</a>` : ""}</div></div>`;
+    <div class="small muted">${st}${ai.ok && ai.has_model && c.ai ? ` · <a href="#" onclick="ibAiRun();return false">offene ${c.ai_all ? "" : "unklare "}Vorschläge jetzt prüfen</a> · <a href="#" onclick="ibAiRun(true);return false">KI-Ergebnisse verwerfen und neu prüfen</a>` : ""}${ai.queue ? ` · noch ${ai.queue} in der Warteschlange, ${ai.done || 0} erledigt` : ""}</div></div>`;
 }
 window.ibAiPull = () => act(() => api("inbox/ai_pull", {}), "Modell wird geladen – das dauert einige Minuten").then(() => renderSorter());
-window.ibAiRun = () => act(() => api("inbox/ai_run", {}), "Wird geprüft").then(() => renderSorter());
+window.ibAiRun = (fresh) => {
+  if (fresh && !confirm("Bisherige KI-Ergebnisse verwerfen und alle offenen Vorschläge neu von der KI prüfen lassen? Deine eigenen Korrekturen bleiben.")) return;
+  act(() => api("inbox/ai_run", fresh ? { fresh: true } : {}), "Wird geprüft").then(() => renderSorter());
+};

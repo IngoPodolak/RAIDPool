@@ -96,7 +96,7 @@ LABEL = {"movie": "Film", "series": "Serie", "music": "Musik", "xxx": "XXX", "do
 DEFAULTS = {"on": False, "auto": False, "settle": 5, "src": "Downloads", "movies": "Filme", "series": "Serien",
             "music": "Musik", "xxx": "XXX/Noch sortieren", "docs": "Dokumente/Noch sortieren", "rest": "Downloads/Noch sortieren",
             "images": "Bilder/Noch sortieren", "models": "3D-Modelle/Noch sortieren",
-            "tmdb": "", "unpack": True, "ai": False, "ai_url": "", "ai_model": "qwen2.5:3b"}
+            "tmdb": "", "unpack": True, "ai": False, "ai_all": False, "ai_url": "", "ai_model": "qwen2.5:3b"}
 
 
 def norm(s):
@@ -289,7 +289,7 @@ class Inbox:
             self.app.settings.save()
         if c.get("on") and not was_on and not self.state.get("baseline_set"):
             self._baseline()   # beim ersten Einschalten: was schon da liegt, bleibt unberührt
-        if c.get("ai") and c.get("ai_url") and ("ai" in body or "ai_url" in body):
+        if c.get("ai") and c.get("ai_url") and ("ai" in body or "ai_url" in body or "ai_all" in body):
             self.ai_all()   # KI eingeschaltet: offene unklare Vorschläge prüfen lassen
         return self.status()
 
@@ -329,12 +329,46 @@ class Inbox:
 
     # ------------------------------------------------------------ Beobachten
     def _wants_ai(self, prop, c):
-        """Unklares an die lokale KI: Rest und Musik ohne Interpret."""
-        return bool(c.get("ai") and c.get("ai_url")) and (prop["kind"] == "rest" or (
+        """Unklares an die lokale KI: Rest und Musik ohne Interpret – mit „KI sortiert alles“ jeder Vorschlag."""
+        if not (c.get("ai") and c.get("ai_url")):
+            return False
+        if prop.get("forced") or prop.get("title_override"):
+            return False   # von Hand entschieden
+        if c.get("ai_all"):
+            return True
+        return (prop["kind"] == "rest" or (
             prop["kind"] == "music" and (prop.get("info") or {}).get("artist") == "Unbekannter Interpret"))
 
-    def ai_all(self):
+    def ai_all(self, fresh=False):
+        """Offene Vorschläge an die KI geben. fresh: bisherige KI-Antworten verwerfen und neu fragen."""
         c = self.cfg()
+        if fresh:
+            try:
+                root = self._root(c["pool"])
+            except ValueError:
+                root = None
+            with self.lock:
+                items = list(self.state["pending"].items())
+            for pid, p in items:
+                if not p.get("ai") or p.get("forced") or p.get("title_override"):
+                    continue
+                new = None
+                if p["ai"].get("used") and root:
+                    try:
+                        new = self.plan(c, root, p["name"])   # zurück auf die Regel-Erkennung
+                        new["id"] = pid
+                    except Exception as err:  # noqa: BLE001
+                        log.info("Download-Eingang: Neuplanung %s: %s", p.get("name"), err)
+                with self.lock:
+                    cur = self.state["pending"].get(pid)
+                    if cur is None:
+                        continue
+                    if new:
+                        self.state["pending"][pid] = new
+                    else:
+                        cur.pop("ai", None)
+            with self.lock:
+                self._save()
         n = 0
         for pid, p in list(self.state["pending"].items()):
             if self._wants_ai(p, c) and not p.get("ai"):
