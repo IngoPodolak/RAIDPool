@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -25,7 +26,78 @@ namespace RAIDPoolApp
             public CancellationToken Token => Cts.Token;
             public readonly SemaphoreSlim Gate = new SemaphoreSlim(3);   // so viele Dateien gleichzeitig
             internal long lastBytes; internal DateTime lastT = DateTime.Now;
+            public volatile bool Paused;               // vom Nutzer angehalten
+            public volatile bool Waiting;              // Server nicht erreichbar – wartet von selbst
+            public string Note;
+            readonly SemaphoreSlim probe = new SemaphoreSlim(1, 1);
+
+            /// <summary>Vor jedem Stück: abgebrochen? angehalten? Server weg? – dann hier warten.</summary>
+            public async Task WaitReady(CancellationToken t)
+            {
+                while ((Paused || Waiting) && !t.IsCancellationRequested) await Task.Delay(400, t);
+                t.ThrowIfCancellationRequested();
+            }
+
+            public void SetWaiting(bool on)
+            {
+                if (Waiting == on) return;
+                Waiting = on;
+                Note = on ? "Server nicht erreichbar – warte, bis er wieder erreichbar ist" : null;
+                Push();
+            }
+
+            /// <summary>Server nicht erreichbar: anhalten und alle 5 s prüfen, bis er wieder antwortet (z. B. nach einem
+            /// Neustart). Nur ein Faden prüft, die anderen warten mit.</summary>
+            public async Task WaitForServer(CancellationToken t)
+            {
+                SetWaiting(true);
+                await probe.WaitAsync(t);
+                try
+                {
+                    while (Waiting)
+                    {
+                        await Task.Delay(5000, t);
+                        try { await AppMain.Api.Resolve(true); if (AppMain.Api.Online) SetWaiting(false); } catch { }
+                    }
+                }
+                finally { probe.Release(); }
+            }
         }
+
+        /// <summary>Server antwortet mit 502/503/504 (startet gerade neu, Proxy ohne Ziel).</summary>
+        public class ServerDown : Exception { public ServerDown() : base("Server nicht erreichbar") { } }
+
+        public static bool IsNetError(Exception e) =>
+            e is HttpRequestException || e is System.IO.IOException || e is TaskCanceledException || e is ServerDown ||
+            e is System.Net.Sockets.SocketException || (e.InnerException != null && IsNetError(e.InnerException));
+
+        /// <summary>Netzwerk-Aufruf eines Auftrags: kurze Aussetzer zweimal wiederholen, danach auf den Server warten
+        /// (Auftrag pausiert mit Hinweis) und dann an derselben Stelle weitermachen.</summary>
+        public static async Task<T> Net<T>(Func<Task<T>> call, CancellationToken ct = default)
+        {
+            var j = Current;
+            var token = ct.CanBeCanceled ? ct : (j?.Token ?? CancellationToken.None);
+            for (int attempt = 1; ; attempt++)
+            {
+                if (j != null) await j.WaitReady(token);
+                try
+                {
+                    var r = await call();
+                    if (j != null && j.Waiting) j.SetWaiting(false);
+                    return r;
+                }
+                catch (Exception e) when (!token.IsCancellationRequested && IsNetError(e))
+                {
+                    if (attempt < 3) { await Task.Delay(1500 * attempt, token); continue; }
+                    if (j == null) throw;
+                    await j.WaitForServer(token);
+                    attempt = 0;
+                }
+            }
+        }
+
+        public static Task Net(Func<Task> call, CancellationToken ct = default) =>
+            Net<bool>(async () => { await call(); return true; }, ct);
 
         static readonly List<Job> jobs = new List<Job>();
         static readonly SemaphoreSlim run = new SemaphoreSlim(1, 1);
@@ -49,9 +121,11 @@ namespace RAIDPoolApp
                     await run.WaitAsync(j.Cts.Token);
                     try
                     {
+                        j.Cts.Token.ThrowIfCancellationRequested();
                         j.State = "läuft"; j.lastT = DateTime.Now; Push();
                         current.Value = j;
                         await work(j);
+                        j.Cts.Token.ThrowIfCancellationRequested();
                         j.State = "fertig"; j.Bytes = Math.Max(j.Bytes, j.Total);
                     }
                     finally { current.Value = null; run.Release(); }
@@ -68,8 +142,18 @@ namespace RAIDPoolApp
         {
             Job j; lock (jobs) j = jobs.FirstOrDefault(x => x.Id == id);
             if (j == null) return;
+            j.Paused = false; j.Waiting = false; j.Note = null;
             try { j.Cts.Cancel(); Transfer[] r; lock (j.Running) r = j.Running.ToArray(); foreach (var t in r) t.Cts.Cancel(); } catch { }
-            if (j.State == "wartet") j.State = "abgebrochen";
+            if (j.State == "wartet" || j.State == "läuft") j.State = "abgebrochen";   // sofort zeigen – der Rest läuft im Hintergrund aus
+            Push();
+        }
+
+        /// <summary>Anhalten/Fortsetzen (id leer = alle). Angehalten wird nach dem gerade laufenden Stück (höchstens 8 MB).</summary>
+        public static void Pause(string id, bool on)
+        {
+            lock (jobs)
+                foreach (var j in jobs.Where(x => (string.IsNullOrEmpty(id) || x.Id == id) && (x.State == "läuft" || x.State == "wartet")))
+                    j.Paused = on;
             Push();
         }
 
@@ -92,6 +176,7 @@ namespace RAIDPoolApp
             {
                 foreach (var j in jobs.Where(x => x.State == "läuft"))
                 {
+                    if (j.Paused || j.Waiting) { j.Speed = 0; j.lastT = DateTime.Now; }
                     long run; lock (j.Running) run = j.Running.Sum(t => t.Done);
                     j.Bytes = Interlocked.Read(ref j.DoneBefore) + run;
                     var now = DateTime.Now; double dt = (now - j.lastT).TotalSeconds;
@@ -109,7 +194,9 @@ namespace RAIDPoolApp
             lock (jobs)
                 arr = new JsonArray(jobs.Select(j => (JsonNode)new JsonObject
                 {
-                    ["id"] = j.Id, ["name"] = j.Name, ["from"] = j.From, ["dest"] = j.Dest, ["root"] = j.Root, ["up"] = j.Up, ["state"] = j.State,
+                    ["id"] = j.Id, ["name"] = j.Name, ["from"] = j.From, ["dest"] = j.Dest, ["root"] = j.Root, ["up"] = j.Up,
+                    ["state"] = j.State == "läuft" && (j.Paused || j.Waiting) ? "pausiert" : j.State, ["pausable"] = true,
+                    ["note"] = j.State == "läuft" ? j.Note : null, ["waiting"] = j.Waiting,
                     ["error"] = j.Error, ["bytes"] = j.Bytes, ["total"] = j.Total, ["files"] = j.Files, ["total_files"] = j.TotalFiles,
                     ["speed"] = (long)j.Speed
                 }).ToArray());

@@ -1644,9 +1644,10 @@
   window.fmOfflineChanged = () => { if (fm.inited) reloadAll(true, false); };
   // Android-App: Übertragungen auf dieses Gerät (Öffnen, Teilen, Herunterladen, Offline) – wie die Aufträge des Servers
   window.fmDevJobs = (list) => {
-    const had = (fm.devJobs || []).some((j) => j.state === "läuft" || j.state === "wartet");
+    const live = (j) => j.state === "läuft" || j.state === "wartet" || j.state === "pausiert";
+    const had = (fm.devJobs || []).some(live);
     fm.devJobs = list || [];
-    const has = fm.devJobs.some((j) => j.state === "läuft" || j.state === "wartet");
+    const has = fm.devJobs.some(live);
     if (!fm.inited) return;
     renderXfer(); if (PHONE() || had !== has) renderTop();
   };
@@ -2065,11 +2066,12 @@
     for (const j of list) { done += j.bytes || 0; total += j.total || 0; speed += j.speed || 0; }
     const up = fm.uploads.filter((u) => !u.done);
     for (const u of up) { done += u.sent; total += u.size; }
-    const dv = (fm.devJobs || []).filter((j) => j.state === "läuft" || j.state === "wartet");   // Android-App: auf dieses Gerät
-    for (const j of dv) { done += j.bytes || 0; total += j.total || j.bytes || 0; speed += j.speed || 0; }
+    const dv = (fm.devJobs || []).filter((j) => j.state === "läuft" || j.state === "wartet" || j.state === "pausiert");   // Apps: auf/von diesem Gerät
+    for (const j of dv) { done += j.bytes || 0; total += j.total || j.bytes || 0; speed += j.state === "pausiert" ? 0 : j.speed || 0; }
     const pct = total ? Math.min(100, Math.round((100 * done) / total)) : (list.length ? 0 : 100);
     const eta = speed && total > done ? (total - done) / speed : null;
-    const paused = list.length && list.every((j) => j.state === "pausiert" || j.state === "wartet") && list.some((j) => j.state === "pausiert");
+    const all = list.concat(dv);
+    const paused = all.length && all.every((j) => j.state === "pausiert" || j.state === "wartet") && all.some((j) => j.state === "pausiert");
     return { act: list.length + up.length + dv.length, done, total, pct, speed, eta, paused };
   }
   const fmtEta = (s) => (s == null ? "" : s < 60 ? "noch < 1 min" : s < 3600 ? `noch ${Math.round(s / 60)} min` : `noch ${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
@@ -2113,18 +2115,21 @@
       <b>${u.size ? Math.round((100 * u.sent) / u.size) : 100} %</b></div><div class="fm-bar"><i style="width:${u.size ? Math.round((100 * u.sent) / u.size) : 100}%" class="${u.err ? "bad" : u.done ? "ok" : ""}"></i></div></div>`).join("");
     const devs = (fm.devJobs || []).map((j) => {
       const pct = j.total ? Math.min(100, Math.round((100 * j.bytes) / j.total)) : (j.state === "fertig" ? 100 : 0);
-      const col = { "läuft": "", fertig: "ok", fehler: "bad", abgebrochen: "bad", wartet: "wait" }[j.state] || "";
-      const st = { "läuft": `${j.speed ? fmtBytes(j.speed) + "/s · " : ""}${fmtEta(j.speed && j.total ? (j.total - j.bytes) / j.speed : null)}`, wartet: "wartet", fertig: "fertig", fehler: j.error || "Fehler", abgebrochen: "abgebrochen" }[j.state];
+      const col = { "läuft": "", pausiert: "warn", fertig: "ok", fehler: "bad", abgebrochen: "bad", wartet: "wait" }[j.state] || "";
+      const st = { "läuft": `${j.speed ? fmtBytes(j.speed) + "/s · " : ""}${fmtEta(j.speed && j.total ? (j.total - j.bytes) / j.speed : null)}`, pausiert: j.note || "pausiert", wartet: "wartet", fertig: "fertig", fehler: j.error || "Fehler", abgebrochen: "abgebrochen" }[j.state];
+      const live = j.state === "läuft" || j.state === "wartet" || j.state === "pausiert";
       return `<div class="fm-job ${col}"><div class="fm-jh">${ico(j.up ? "upl" : "down", 28)}<div style="flex:1;min-width:0"><div class="fm-jn notr">${esc(j.name)}</div><div class="fm-xs notr">${esc(j.from || "Server")} → ${esc(j.dest)}</div></div><b>${j.total ? pct + " %" : fmtBytes(j.bytes)}</b></div>
         <div class="fm-bar"><i style="width:${pct}%" class="${col}"></i></div>
-        <div class="fm-jf"><span class="fm-xs">${esc((j.state === "läuft" && j.note) || st || "")}${j.total_files > 1 ? ` · ${fmtNum(j.files)} von ${fmtNum(j.total_files)} Dateien` : ""}${j.total ? ` · ${fmtBytes(j.bytes)} von ${fmtBytes(j.total)}` : ""}</span><span style="flex:1"></span>
-        ${j.state === "läuft" || j.state === "wartet" ? `<button class="fm-btn round xs" data-a="dev-cancel" data-id="${esc(j.id)}" title="Abbrechen">${svg("x", 11)}</button>` : ""}</div></div>`;
+        <div class="fm-jf"><span class="fm-xs" ${j.waiting ? 'style="color:#c98a00"' : ""}>${esc(((j.state === "läuft" || j.state === "pausiert") && j.note) || st || "")}${j.total_files > 1 ? ` · ${fmtNum(j.files)} von ${fmtNum(j.total_files)} Dateien` : ""}${j.total ? ` · ${fmtBytes(j.bytes)} von ${fmtBytes(j.total)}` : ""}</span><span style="flex:1"></span>
+        ${j.pausable && (j.state === "läuft" || j.state === "wartet") && !j.waiting ? `<button class="fm-btn round xs" data-a="dev-pause" data-id="${esc(j.id)}" title="Pausieren">${svg("pause", 11)}</button>` : ""}
+        ${j.pausable && j.state === "pausiert" && !j.waiting ? `<button class="fm-btn round xs" data-a="dev-resume" data-id="${esc(j.id)}" title="Fortsetzen">${svg("play", 11)}</button>` : ""}
+        ${live ? `<button class="fm-btn round xs" data-a="dev-cancel" data-id="${esc(j.id)}" title="Abbrechen">${svg("x", 11)}</button>` : ""}</div></div>`;
     }).join("");
     return head + `
       <div class="row" style="gap:8px;padding:2px"><span class="fm-xs" style="flex:1;color:var(--text)" title="Aufträge, die sich keine Platte teilen, laufen gleichzeitig">Parallel, wenn möglich</span><label class="fm-switch"><input type="checkbox" data-a="xfer-par" ${fm.parallel ? "checked" : ""}><i></i></label></div>
       <div class="fm-jobs-list">${devs + jobs.map(jobHtml).join("") + ups || `<div class="fm-xs" style="padding:8px">Keine Übertragungen.</div>`}</div>
       <div class="fm-xa">${S.act ? `<button class="fm-btn xs" data-a="xfer-pauseall">${svg("pause", 11)} Alle pausieren</button><button class="fm-btn xs" data-a="xfer-resumeall">${svg("play", 11)} Fortsetzen</button>` : ""}
-        ${fm.jobs.some((j) => !ACTIVE.includes(j.state)) || fm.uploads.some((u) => u.done) || (fm.devJobs || []).some((j) => j.state !== "läuft" && j.state !== "wartet") ? `<button class="fm-btn xs" data-a="xfer-clear">Fertige entfernen</button>` : ""}
+        ${fm.jobs.some((j) => !ACTIVE.includes(j.state)) || fm.uploads.some((u) => u.done) || (fm.devJobs || []).some((j) => !["läuft", "wartet", "pausiert"].includes(j.state)) ? `<button class="fm-btn xs" data-a="xfer-clear">Fertige entfernen</button>` : ""}
         ${window.SOLO ? "" : `<button class="fm-btn xs" data-a="xfer-page">${svg("full", 11)} Große Ansicht</button>`}</div>`;
   }
   function renderXfer() {
@@ -3543,12 +3548,16 @@
         case "job-tog": { const id = el.dataset.id; fm.jobOpen[id] = !fm.jobOpen[id]; if (fm.jobOpen[id]) { renderXfer(); await loadJobFiles(id); } renderXfer(); break; }
         case "xfer-min": if (e.target.closest("button")) break; fm.xferMin = !fm.xferMin; LS.set("xferMin", fm.xferMin); renderXfer(); break;
         case "xfer-par": await api("fm/parallel", { on: el.checked }).catch(() => {}); pollJobs(true); break;
-        case "xfer-pauseall": case "xfer-resumeall": await api("fm/pause", { all: true, on: a === "xfer-pauseall" }).catch(() => {}); pollJobs(true); break;
+        case "xfer-pauseall": case "xfer-resumeall":
+          if (HOST && (fm.devJobs || []).some((j) => j.pausable)) HOST.postMessage({ cmd: a === "xfer-pauseall" ? "devpause" : "devresume", id: "" });
+          await api("fm/pause", { all: true, on: a === "xfer-pauseall" }).catch(() => {}); pollJobs(true); break;
         case "xfer-page": switchTab("xfer"); break;
         case "ha-menu": window.parent.postMessage({ type: "raidpool-menu" }, "*"); break;
         case "trash": if (selItems(tab(fm.active)).length) doAction("del", fm.active); else toast("Dateien oder Ordner hierher ziehen – oder erst markieren"); break;
         case "term": { const t = tab(); window.fmTermOpen(t ? t.root : null, t ? t.path : "", true); break; }
         case "dev-cancel": if (HOST) HOST.postMessage({ cmd: "devcancel", id: el.dataset.id }); break;
+        case "dev-pause": if (HOST) HOST.postMessage({ cmd: "devpause", id: el.dataset.id }); break;
+        case "dev-resume": if (HOST) HOST.postMessage({ cmd: "devresume", id: el.dataset.id }); break;
         case "xfer-clear": if (HOST) HOST.postMessage({ cmd: "devclear" }); await api("fm/clear_done", {}).catch(() => {}); fm.uploads = fm.uploads.filter((u) => !u.done); pollJobs(true); break;
         case "zoom": fm.zoom = Math.min(160, Math.max(70, fm.zoom + Number(el.dataset.v))); LS.set("zoom", fm.zoom); applyLook(); renderAll(); break;
         case "split": fm.split = Number(el.dataset.v); LS.set("split", fm.split); for (let k = 0; k < fm.split; k++) if (!tab(k).items.length && !tab(k).error) await load(k); renderAll(); break;

@@ -1,5 +1,8 @@
 # RAIDPool für Android
 
+## 0.5.15
+- Anzeige pausierter Übertragungen der Apps (Pause/Fortsetzen, Hinweis bei nicht erreichbarem Server).
+
 ## 0.5.14 – Download-Eingang
 - Neu: **Download-Eingang** (Reiter „Sortieren“). Neue Dateien und Ordner im Download-Ordner werden erkannt, sobald
   der Download fertig ist (Größe ändert sich nicht mehr, keine .part/.crdownload), und einsortiert:

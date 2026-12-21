@@ -874,12 +874,13 @@ namespace RAIDPoolApp
                         }
                         else
                         {
-                            var info = await AppMain.Api.Get("/api/fm/info?root=" + Uri.EscapeDataString(sr) + "&path=" + Uri.EscapeDataString(sp));
+                            var info = await LocalJobs.Net(() => AppMain.Api.Get("/api/fm/info?root=" + Uri.EscapeDataString(sr) + "&path=" + Uri.EscapeDataString(sp)));
                             j.Total += info?["size"]?.GetValue<long>() ?? 0;
                             j.TotalFiles += info?["dir"]?.GetValue<bool>() == true ? (int)(info?["files"]?.GetValue<long>() ?? 0) : 1;
                         }
                     }
                 }
+                catch (OperationCanceledException) { throw; }
                 catch { }
                 int n = 0;
                 if (!down)
@@ -901,7 +902,7 @@ namespace RAIDPoolApp
                     j.Token.ThrowIfCancellationRequested();
                     n += await DownloadTree(sr, sp, Resolve(droot, dpath).full);
                     j.Token.ThrowIfCancellationRequested();
-                    if (op == "move") await AppMain.Api.Post("/api/fm/delete", new { root = sr, paths = new[] { sp } });
+                    if (op == "move") await LocalJobs.Net(() => AppMain.Api.Post("/api/fm/delete", new { root = sr, paths = new[] { sp } }));
                 }
                 return n;
             }, () => { if (job.State == "fehler") Diag("übertragung fehler " + job.Error); Refresh(); });
@@ -944,12 +945,13 @@ namespace RAIDPoolApp
 
         internal static async Task<int> DownloadTree(string root, string path, string destDir)
         {
-            var info = await AppMain.Api.Get("/api/fm/info?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(path));
+            LocalJobs.Current?.Token.ThrowIfCancellationRequested();
+            var info = await LocalJobs.Net(() => AppMain.Api.Get("/api/fm/info?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(path)));
             string name = info?["name"]?.ToString() ?? Path.GetFileName(path);
             if (info?["dir"]?.GetValue<bool>() != true) { await AppMain.Api.Download(root, path, Unique(Path.Combine(destDir, name))); FileDone(info?["size"]?.GetValue<long>() ?? 0); return 1; }
             string sub = Path.Combine(destDir, name);
             Directory.CreateDirectory(sub);
-            var l = await AppMain.Api.Get("/api/fm/list?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(path));
+            var l = await LocalJobs.Net(() => AppMain.Api.Get("/api/fm/list?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(path)));
             int n = 0;
             foreach (var it in l?["items"]?.AsArray() ?? new JsonArray()) n += await DownloadTree(root, path + "/" + it?["name"], sub);
             return n;
@@ -962,9 +964,12 @@ namespace RAIDPoolApp
             var files = new List<(string local, string dir)>();
             async Task Walk(string l, string d)
             {
+                LocalJobs.Current?.Token.ThrowIfCancellationRequested();
                 if (File.Exists(l)) { files.Add((l, d)); return; }
                 string name = Path.GetFileName(l.TrimEnd('\\'));
-                try { await AppMain.Api.Post("/api/fm/mkdir", new { root, path = d, name }); } catch { }
+                try { await LocalJobs.Net(() => AppMain.Api.Post("/api/fm/mkdir", new { root, path = d, name })); }
+                catch (OperationCanceledException) { throw; }
+                catch { }   // gibt es schon
                 string sub = string.IsNullOrEmpty(d) ? name : d + "/" + name;
                 foreach (var f in Directory.EnumerateFileSystemEntries(l)) await Walk(f, sub);
             }
@@ -978,6 +983,7 @@ namespace RAIDPoolApp
                 try
                 {
                     job?.Token.ThrowIfCancellationRequested();
+                    if (job != null) await job.WaitReady(job.Token);   // angehalten oder Server weg: hier warten
                     await AppMain.Api.Upload(root, f.dir, Path.GetFileName(f.local), f.local);
                     FileDone(new FileInfo(f.local).Length); Interlocked.Increment(ref n);
                 }

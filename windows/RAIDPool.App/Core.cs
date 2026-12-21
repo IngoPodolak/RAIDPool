@@ -164,6 +164,7 @@ namespace RAIDPoolApp
             await Resolve();
             using var r = await http.SendAsync(Req(HttpMethod.Get, path));
             var txt = await r.Content.ReadAsStringAsync();
+            if ((int)r.StatusCode >= 502 && (int)r.StatusCode <= 504) throw new LocalJobs.ServerDown();
             if (!r.IsSuccessStatusCode) throw new Exception(ErrorOf(txt, r.StatusCode));
             return JsonNode.Parse(txt);
         }
@@ -175,6 +176,7 @@ namespace RAIDPoolApp
             req.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
             using var r = await http.SendAsync(req);
             var txt = await r.Content.ReadAsStringAsync();
+            if ((int)r.StatusCode >= 502 && (int)r.StatusCode <= 504) throw new LocalJobs.ServerDown();
             if (!r.IsSuccessStatusCode) throw new Exception(ErrorOf(txt, r.StatusCode));
             return JsonNode.Parse(txt);
         }
@@ -235,17 +237,21 @@ namespace RAIDPoolApp
         {
             await Resolve();
             using var tr = Transfers.Begin(Path.GetFileName(dest).Replace(".raidpool-tmp", ""), false);
-            var req = Req(HttpMethod.Get, "/api/fm/raw?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(path) + "&dl=1");
+            var job = LocalJobs.Current;
             try
             {
-                using var r = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, tr.Token);
-                r.EnsureSuccessStatusCode();
-                long total = r.Content.Headers.ContentLength ?? 0, done = 0;
-                tr.Report(0, total);
-                Directory.CreateDirectory(Path.GetDirectoryName(dest));
-                using var src = await r.Content.ReadAsStreamAsync(tr.Token);
-                using (var dst = File.Create(dest))
+                // Bricht die Verbindung ab (Server startet neu), wartet der Auftrag und lädt die Datei dann neu
+                await LocalJobs.Net(async () =>
                 {
+                    var req = Req(HttpMethod.Get, "/api/fm/raw?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(path) + "&dl=1");
+                    using var r = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, tr.Token);
+                    if ((int)r.StatusCode >= 502 && (int)r.StatusCode <= 504) throw new LocalJobs.ServerDown();
+                    r.EnsureSuccessStatusCode();
+                    long total = r.Content.Headers.ContentLength ?? 0, done = 0;
+                    tr.Report(0, total);
+                    Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                    using var src = await r.Content.ReadAsStreamAsync(tr.Token);
+                    using var dst = File.Create(dest);
                     var buf = new byte[1 << 20];
                     int n;
                     while ((n = await src.ReadAsync(buf, 0, buf.Length, tr.Token)) > 0)
@@ -253,8 +259,9 @@ namespace RAIDPoolApp
                         await dst.WriteAsync(buf, 0, n, tr.Token);
                         done += n; tr.Report(done, total);
                         if (total > 0) progress?.Report((double)done / total);
+                        if (job != null && job.Paused) await job.WaitReady(tr.Token);
                     }
-                }
+                }, tr.Token);
             }
             catch (OperationCanceledException) when (tr.Token.IsCancellationRequested)
             {
@@ -276,29 +283,22 @@ namespace RAIDPoolApp
             {
                 fs.Position = off;
                 int n = await fs.ReadAsync(buf, 0, (int)Math.Min(CH, total - off));
-                HttpResponseMessage r = null; string txt = null;
-                for (int attempt = 1; ; attempt++)
-                {   // Abschnitte sind über den Versatz wiederholbar: bei abgerissener Verbindung (z. B. vom Server
-                    // geschlossene Keep-Alive-Verbindung) einfach noch einmal senden
+                // Stücke sind über den Versatz wiederholbar: bei abgerissener Verbindung oder Server-Neustart wartet der
+                // Auftrag (pausiert mit Hinweis) und schickt dasselbe Stück noch einmal – der Server sagt, wo es weitergeht
+                long at = off;
+                string txt = await LocalJobs.Net(async () =>
+                {
                     var req = Req(HttpMethod.Put, "/api/fm/upload?root=" + Uri.EscapeDataString(root) + "&path=" + Uri.EscapeDataString(dir) +
-                        "&name=" + Uri.EscapeDataString(name) + "&offset=" + off + "&total=" + total + "&conflict=overwrite");
+                        "&name=" + Uri.EscapeDataString(name) + "&offset=" + at + "&total=" + total + "&conflict=overwrite");
                     req.Content = new ByteArrayContent(buf, 0, n);
                     req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
                     tr.Token.ThrowIfCancellationRequested();
-                    try
-                    {
-                        r = await http.SendAsync(req, tr.Token);
-                        txt = await r.Content.ReadAsStringAsync();
-                        if ((int)r.StatusCode >= 500 && attempt < 5) { r.Dispose(); await Task.Delay(1000 * attempt, tr.Token); continue; }
-                        break;
-                    }
-                    catch (Exception e) when (attempt < 5 && !tr.Token.IsCancellationRequested && (e is HttpRequestException || e is IOException || e is TaskCanceledException))
-                    {
-                        await Task.Delay(1000 * attempt, tr.Token);
-                    }
-                }
-                using var _r = r;
-                if (!r.IsSuccessStatusCode) throw new Exception(ErrorOf(txt, r.StatusCode));
+                    using var r = await http.SendAsync(req, tr.Token);
+                    var t = await r.Content.ReadAsStringAsync();
+                    if ((int)r.StatusCode >= 502 && (int)r.StatusCode <= 504) throw new LocalJobs.ServerDown();
+                    if (!r.IsSuccessStatusCode) throw new Exception(ErrorOf(t, r.StatusCode));
+                    return t;
+                }, tr.Token);
                 var j = JsonNode.Parse(txt);
                 if (j?["done"] != null) return;
                 off = j?["offset"]?.GetValue<long>() ?? off + n;

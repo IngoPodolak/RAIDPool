@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.56.92 – Übertragungen pausieren, Warten auf den Server
+- Windows-App 0.11.89: Übertragungen zwischen PC und Server lassen sich pausieren und fortsetzen (je Auftrag und
+  „Alle pausieren“), Abbrechen greift sofort – auch während Ordner angelegt werden.
+- Ist der Server während einer Übertragung nicht erreichbar (z. B. Neustart), pausiert der Auftrag mit dem Hinweis
+  „Server nicht erreichbar – warte, bis er wieder erreichbar ist“, prüft alle 5 Sekunden und macht danach an derselben
+  Stelle weiter (beim Hochladen ab dem letzten Stück, beim Herunterladen ab Anfang der Datei).
+- Android-App 0.5.15.
+
 ## 0.56.91 – Download-Eingang
 - Neu: **Download-Eingang** (Reiter „Sortieren“). Neue Dateien und Ordner im Download-Ordner werden erkannt, sobald
   der Download fertig ist (Größe ändert sich nicht mehr, keine .part/.crdownload), und einsortiert:

@@ -331,6 +331,8 @@ namespace RAIDPoolApp
                 else if (a == "close") Close();
             }
             if (cmd == "devcancel") LocalJobs.Cancel(m?["id"]?.ToString());
+            if (cmd == "devpause") LocalJobs.Pause(m?["id"]?.ToString(), true);
+            if (cmd == "devresume") LocalJobs.Pause(m?["id"]?.ToString(), false);
             if (cmd == "devclear") LocalJobs.ClearDone();
             if (cmd == "devjobs") LocalJobs.Push();
             if (cmd == "files") AppMain.Tray.OpenFiles(m?["root"]?.ToString(), m?["path"]?.ToString());
