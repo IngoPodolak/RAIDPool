@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.56.99
+- Download-Eingang, Filme und Serien strenger:
+  - Film nur bei einem Video (oder wenigen Teilen mit „Teil/CD/Part“) von mindestens 45 Minuten Laufzeit. Ordner mit
+    vielen Videos sind Sammlungen und kommen nach „Noch sortieren“ – vorher wurden daraus „Filme“ mit Teil 1 … 500.
+  - Ohne typischen Release-Namen nur noch, wenn TMDB genau diesen Titel kennt und das Video mindestens eine Stunde läuft;
+    TMDB-Titel werden nur übernommen, wenn Jahr oder Titel passen.
+  - Serie nur, wenn alle Videos eine Folgennummer (S01E02) derselben Serie haben und keine kurzen Clips sind
+    (unter 8 Minuten). Ein einzelnes Video mit Folgennummer in einem gemischten Ordner macht ihn nicht zur Serie.
+
 ## 0.56.98
 - Download-Eingang:
   - „Bilder“ nur noch für Fotos und Videos von Kamera oder Handy (Ordner wie DCIM, Kamera-Dateinamen wie IMG_/VID_/

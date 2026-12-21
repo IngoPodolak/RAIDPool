@@ -90,7 +90,7 @@ XXX_WORDS = {"xxx", "porn", "porno", "sex", "fuck", "fucked", "fucks", "fucking"
              "whore", "hure", "nackt", "bumsen", "blasen", "cum", "facial", "pov", "pawg", "teen18", "joi"}
 XXX_WEAK = {"sex", "sexy", "pov", "cum", "facial", "naked", "nude", "erotic", "erotik", "hardcore", "fetish", "joi",
             "nackt", "blasen", "tits", "boobs", "horny", "teen18", "hure", "whore", "slut", "squirt", "spritzen"}
-PLAN_VER = 5   # erhöhen, wenn sich die Erkennung ändert: offene Vorschläge werden dann neu erkannt
+PLAN_VER = 6   # erhöhen, wenn sich die Erkennung ändert: offene Vorschläge werden dann neu erkannt
 LABEL = {"movie": "Film", "series": "Serie", "music": "Musik", "xxx": "XXX", "doc": "Dokument", "image": "Bilder",
          "model": "3D-Modell", "rest": "Noch sortieren"}
 DEFAULTS = {"on": False, "auto": False, "settle": 5, "src": "Downloads", "movies": "Filme", "series": "Serien",
@@ -558,8 +558,7 @@ class Inbox:
         if not kind:
             if media and not auds and self.is_xxx(texts):
                 kind = "xxx"
-            elif any(parse_episode(os.path.basename(r)) for r, _f in vids) or (any(parse_episode(os.path.basename(x)) for x in inner_v)) \
-                    or (not vids and not auds and parse_episode(name) and inner_v):
+            elif self._series_like(name, vids, inner_v):
                 kind = "series"
             elif (vids or inner_v) and self._movie_like(name, vids, inner_v, c):
                 kind = "movie"
@@ -617,11 +616,30 @@ class Inbox:
             return True
         return biggest > 700e6 and size < 60e6
 
+    def _series_like(self, name, vids, inner):
+        """Folgen einer Serie: (fast) alle Videos haben S01E02 o. Ä. und gehören zur selben Serie; Folgen sind nicht
+        nur ein paar Minuten lang. Gemischte Sammelordner sind keine Serie."""
+        if not vids:
+            eps = [parse_episode(os.path.basename(x)) for x in inner]
+            return bool(inner) and all(eps) and len({norm(e["show"]) for e in eps if e["show"]}) <= 1
+        eps = [parse_episode(os.path.basename(r)) or parse_episode(name) for r, _f in vids]
+        if not all(eps):
+            return False
+        shows = {norm(e["show"]) for e in eps if e["show"]}
+        if len(shows) > 1:
+            return False
+        dur = ffprobe(vids[0][1]).get("duration", 0)
+        return not (0 < dur < 8 * 60)   # kurze Clips mit „S01E02“ im Namen sind keine Serienfolgen
+
     def _movie_like(self, name, vids, inner, c=None):
         if re.search(r"\b(mix|dj|megamix|live|konzert|concert|tutorial|aufzeichnung|recording)\b", name, re.I):
             return False
         if inner and not vids:
             return True
+        # Ein Film = ein Video (oder wenige Teile). Ordner mit vielen Videos sind Sammlungen, kein Film.
+        parts = [r for r, _f in vids if re.search(r"\b(teil|part|pt|cd|disc)[ ._-]*\d", r, re.I)]
+        if len(vids) > 3 and len(parts) < len(vids):
+            return False
         main = max(vids, key=lambda x: os.path.getsize(x[1]))
         dur = ffprobe(main[1]).get("duration", 0)
         size = os.path.getsize(main[1])
@@ -633,11 +651,16 @@ class Inbox:
             year = year or bool(pm["year"])
             tagged = tagged or bool(pm["source"] or any(is_tag(w) for w in words(n)))
             title = title or pm["title"]
-        if not (dur >= 45 * 60 or size >= 900e6):
+        if dur and dur < 45 * 60:
+            return False   # Spielfilme sind länger als 45 Minuten
+        if not dur and size < 2e9:
             return False
         if year and tagged:
             return True   # typischer Release-Name: Titel.Jahr.Sprache.Auflösung…
-        return bool(c and c.get("tmdb") and self._tmdb(c, "movie", title, None))   # sonst nur, wenn TMDB den Film kennt
+        if not (c and c.get("tmdb")) or not title or len(norm(title)) < 4 or (dur and dur < 60 * 60):
+            return False
+        t = self._tmdb(c, "movie", title, None)   # sonst nur, wenn TMDB genau diesen Titel kennt
+        return bool(t and t.get("title") and norm(t["title"]) == norm(title))
 
     def _arch_list(self, path):
         exe = shutil.which("7z") or shutil.which("7zz") or shutil.which("7za")
@@ -711,7 +734,9 @@ class Inbox:
         if vids and not prop["dir"]:
             pm = parse_movie(vids[0][0])
         t = self._tmdb(c, "movie", pm["title"], pm["year"])
-        if t and t.get("title"):
+        # TMDB-Titel nur übernehmen, wenn er sicher derselbe Film ist (gleiches Jahr ±1 oder gleicher Titel)
+        if t and t.get("title") and ((pm["year"] and t.get("year") and abs(t["year"] - pm["year"]) <= 1)
+                                     or norm(t["title"]) == norm(pm["title"])):
             pm["title"], pm["year"] = t["title"], t.get("year") or pm["year"]
         if title:
             m = re.match(r"^(.*?)\s*\((\d{4})\)\s*$", title)
