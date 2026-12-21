@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.103
+- Download-Eingang/KI: geduldiger mit langsamen Rechnern ohne Grafikkarte – bis zu 15 Minuten Wartezeit pro Antwort statt 4, damit abgebrochene Anfragen sich nicht im KI-Server stauen.
+- Download-Eingang/KI: kürzere Anfrage (die 20 größten Dateien), Modell bleibt 30 Minuten geladen.
+- Download-Eingang/KI: Einträge werden nach einem Fehler bis zu zweimal erneut versucht statt übersprungen.
+
 ## 0.56.102
 - Download-Eingang: neue Option „KI prüft alle Vorschläge“ – die lokale KI sortiert dann nicht nur Unklares, sondern alles; eigene Korrekturen bleiben unangetastet.
 - Download-Eingang: „KI-Ergebnisse verwerfen und neu prüfen“ setzt bisherige KI-Antworten zurück und lässt alle offenen Vorschläge neu prüfen.

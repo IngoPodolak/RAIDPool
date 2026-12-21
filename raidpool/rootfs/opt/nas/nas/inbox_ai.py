@@ -36,11 +36,12 @@ Erfinde nichts: Titel, Jahr, Interpret usw. nur, wenn sie im Namen stehen oder d
 
 def describe(name, files, durations):
     lines = [f"Eintrag: {name}", f"Dateien ({len(files)}):"]
-    for r, size in files[:40]:
+    files = sorted(files, key=lambda x: -x[1])   # die größten zuerst – kurz halten, die KI läuft auf der CPU
+    for r, size in files[:20]:
         d = durations.get(r)
         lines.append(f"- {r} ({size / 1e6:.0f} MB{f', {d / 60:.0f} min' if d else ''})")
-    if len(files) > 40:
-        lines.append(f"- … und {len(files) - 40} weitere")
+    if len(files) > 20:
+        lines.append(f"- … und {len(files) - 20} weitere")
     return "\n".join(lines)
 
 
@@ -53,6 +54,7 @@ class InboxAI:
         self.done = 0
         self.last_error = None
         self.pulling = None
+        self.tries = {}
         threading.Thread(target=self._worker, daemon=True, name="inbox-ai").start()
 
     # ------------------------------------------------------------ Ollama
@@ -100,6 +102,7 @@ class InboxAI:
                 self.last_error = f"Modell laden: {err}"
             finally:
                 self.pulling = None
+        self.tries = {}
         threading.Thread(target=go, daemon=True).start()
         return {"ok": True, "pulling": model}
 
@@ -119,10 +122,15 @@ class InboxAI:
             except Exception as err:  # noqa: BLE001
                 self.last_error = str(err)
                 log.info("Download-Eingang/KI: %s", err)
+                n = self.tries[pid] = self.tries.get(pid, 0) + 1
                 time.sleep(20)   # Ollama aus? nicht im Sekundentakt weiterprobieren
-            finally:
-                self.queued.discard(pid)
-                self.current = None
+                if n < 3:        # später noch einmal versuchen statt fallen lassen
+                    self.q.put(pid)
+                    self.current = None
+                    continue
+            self.tries.pop(pid, None)
+            self.queued.discard(pid)
+            self.current = None
 
     # ------------------------------------------------------------ Fragen und prüfen
     def ask(self, pid):
@@ -147,9 +155,11 @@ class InboxAI:
                 durations[r] = ffprobe(f).get("duration") or 0
         _u, model = self._cfg()
         res = self._call("/api/chat", {"model": model, "stream": False, "format": "json",
-                                       "options": {"temperature": 0, "num_ctx": 4096},
+                                       "keep_alive": "30m",
+                                       "options": {"temperature": 0, "num_ctx": 2048, "num_predict": 200},
                                        "messages": [{"role": "system", "content": PROMPT},
-                                                    {"role": "user", "content": describe(p["name"], sized, durations)}]})
+                                                    {"role": "user", "content": describe(p["name"], sized, durations)}]},
+                         timeout=900)   # ohne Grafikkarte kann eine Antwort dauern; abgebrochene Anfragen liefen sonst weiter
         try:
             a = json.loads((res.get("message") or {}).get("content") or "{}")
         except ValueError:
