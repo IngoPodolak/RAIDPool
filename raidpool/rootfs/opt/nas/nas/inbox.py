@@ -45,7 +45,7 @@ SOFT_EXT = {".exe", ".msi", ".bat", ".cmd", ".ps1", ".sh", ".dll", ".winmd", ".a
 WEB_DOC = {".txt", ".md", ".html", ".htm", ".mht", ".dlc", ".ccf", ".rsdf", ".container"}
 IMG_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".heif", ".avif", ".svg", ".cr2", ".nef",
            ".arw", ".dng", ".raf", ".orf", ".rw2"}
-PERSONAL_RE = (r"(\b(dcim|camera|kamera|whatsapp|100media|100andro|100canon|100nikon|100msdcf)\b|^(img|vid|pxl|dji|dsc|dscn|dscf|mvi|gopr|gx\d\d|"
+PERSONAL_RE = (r"(\b(dcim|camera|kamera|whatsapp|100media|100andro|100canon|100nikon|100msdcf|sd[ -]?karten?|sdcard)\b|^(img|vid|pxl|dji|dsc|dscn|dscf|mvi|gopr|gx\d\d|"
                r"pano|mvimg)[_-]?\d|^p\d{7}\b|^\d{8}_\d{6})")
 TRUE_JUNK = {".nfo", ".sfv", ".url", ".md5", ".sha1", ".srr", ".db", ".ini", ".website", ".par2", ".diz", ".lnk"}
 JUNK_EXT = {".nfo", ".sfv", ".url", ".txt", ".md5", ".sha1", ".srr", ".jpg", ".jpeg", ".png", ".gif", ".exe", ".lnk",
@@ -90,7 +90,7 @@ XXX_WORDS = {"xxx", "porn", "porno", "sex", "fuck", "fucked", "fucks", "fucking"
              "whore", "hure", "nackt", "bumsen", "blasen", "cum", "facial", "pov", "pawg", "teen18", "joi"}
 XXX_WEAK = {"sex", "sexy", "pov", "cum", "facial", "naked", "nude", "erotic", "erotik", "hardcore", "fetish", "joi",
             "nackt", "blasen", "tits", "boobs", "horny", "teen18", "hure", "whore", "slut", "squirt", "spritzen"}
-PLAN_VER = 6   # erhöhen, wenn sich die Erkennung ändert: offene Vorschläge werden dann neu erkannt
+PLAN_VER = 7   # erhöhen, wenn sich die Erkennung ändert: offene Vorschläge werden dann neu erkannt
 LABEL = {"movie": "Film", "series": "Serie", "music": "Musik", "xxx": "XXX", "doc": "Dokument", "image": "Bilder",
          "model": "3D-Modell", "rest": "Noch sortieren"}
 DEFAULTS = {"on": False, "auto": False, "settle": 5, "src": "Downloads", "movies": "Filme", "series": "Serien",
@@ -593,22 +593,7 @@ class Inbox:
         named = [r for r, _f in files[:200] if re.search(PERSONAL_RE, os.path.basename(r), re.I) or re.search(PERSONAL_RE, r, re.I)]
         if named and len(named) >= max(1, min(len(files), 200) * 0.5):
             return True
-        checked = 0
-        for r, f in files:
-            if os.path.splitext(r)[1].lower() not in (".jpg", ".jpeg", ".heic", ".tif", ".tiff", ".dng"):
-                continue
-            checked += 1
-            try:
-                from PIL import Image  # noqa: PLC0415
-                with Image.open(f) as im:
-                    ex = im.getexif()
-                    if ex.get(0x010F) or ex.get(0x0110):   # Kamera-Hersteller oder -Modell
-                        return True
-            except Exception:  # noqa: BLE001
-                pass
-            if checked >= 3:
-                break
-        return False
+        return False   # Kamera-Daten allein reichen nicht (auch Bilder aus dem Netz haben sie oft)
 
     @staticmethod
     def _sample(rel, size, biggest):

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.100
+- Download-Eingang: „Bilder“ nur noch an Ordner- bzw. Dateinamen von Kamera/Handy erkennen (DCIM, Camera, SD-Karte,
+  WhatsApp, IMG_/VID_/DSC …). Kamera-Angaben in den Bilddaten allein reichen nicht mehr – die haben auch viele Bilder
+  aus dem Netz (Wallpaper, Cover).
+
 ## 0.56.99
 - Download-Eingang, Filme und Serien strenger:
   - Film nur bei einem Video (oder wenigen Teilen mit „Teil/CD/Part“) von mindestens 45 Minuten Laufzeit. Ordner mit
