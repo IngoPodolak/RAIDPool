@@ -41,6 +41,7 @@ function szRuleName(id) {
 }
 
 async function szLoad() {
+  try { sz.inbox = await api("inbox/status"); } catch (e) { sz.inbox = null; }
   sz.status = await api("sorter/status");
   const profs = sz.status.profiles;
   if (sz.profId && !profs.find((p) => p.id === sz.profId)) sz.profId = null;
@@ -89,6 +90,7 @@ window.renderSorter = async function (auto) {
         Verschoben wird erst nach deiner Freigabe; jeder Lauf lässt sich später rückgängig machen.</div>
     </div>
   </div>
+  ${ibCard()}
   ${szJobCard(st)}
   ${szPreviewCard(st)}
   ${szEditor()}
@@ -639,4 +641,109 @@ function szRunsCard(st) {
 window.szUndo = (id, n) => {
   if (!confirm(`Diesen Lauf rückgängig machen? ${fmtNum(n)} Verschiebungen werden in umgekehrter Reihenfolge zurückgenommen. Was seitdem anderweitig verschoben oder geändert wurde, bleibt, wie es ist.`)) return;
   act(() => api("sorter/undo", { run: id }), "Wird rückgängig gemacht …");
+};
+
+// ------------------------------------------------------------------ Download-Eingang
+const IB_KINDS = [["movie", "Film"], ["series", "Serie"], ["music", "Musik"], ["xxx", "XXX"], ["doc", "Dokument"], ["rest", "Noch sortieren"]];
+const IB_COL = { movie: "#e8833a", series: "#4f8ef7", music: "#a875e8", xxx: "#e5484d", doc: "#2e9e5b", rest: "#8a8f98" };
+const IB_DIRS = [["src", "Download-Ordner (wird beobachtet)"], ["movies", "Filme"], ["series", "Serien"], ["music", "Musik"],
+  ["xxx", "XXX (noch sortieren)"], ["docs", "Dokumente (noch sortieren)"], ["rest", "Alles andere (noch sortieren)"]];
+sz.ibOpen = sz.ibOpen || {};
+const ibBase = (p) => String(p || "").split("/").pop();
+function ibBadge(k, label) { return `<span class="badge" style="background:${IB_COL[k] || "#888"};color:#fff">${esc(label || k)}</span>`; }
+
+function ibCard() {
+  const ib = sz.inbox; if (!ib) return "";
+  const c = ib.config;
+  const pend = ib.pending || [];
+  const dirs = `<details ${c.on ? "" : "open"} style="margin-top:10px"><summary class="small">Ordner und Erkennung</summary>
+    <div class="settings-grid" style="margin-top:8px">
+      ${IB_DIRS.map(([k, lab]) => `<div class="field"><label>${esc(lab)}</label><div class="row" style="gap:6px">
+        <input type="text" id="ib-${k}" value="${esc(c[k] || "")}" class="notr" style="flex:1"><button class="btn" onclick="ibPick('${k}')">…</button></div></div>`).join("")}
+      <div class="field"><label>Wartezeit nach dem letzten Schreiben (Minuten)</label><input type="number" id="ib-settle" min="1" max="120" value="${esc(c.settle)}"></div>
+      <div class="field"><label>TMDB-Schlüssel (optional: deutsche Titel, Jahr, Folgentitel)</label>
+        <input type="password" id="ib-tmdb" placeholder="${c.tmdb ? "gespeichert – leer lassen zum Behalten" : "API-Lesezugriffs-Token von themoviedb.org"}"></div>
+    </div>
+    <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="ib-unpack" ${c.unpack ? "checked" : ""}> Archive (RAR, ZIP, 7z) entpacken, danach in den Papierkorb</label>
+    <div class="row spread" style="margin-top:8px"><span class="small muted">Film- und Serienordner bekommen eine „Herkunft.txt“ mit Original-Dateiname, Release, Gruppe und Quelle.</span>
+      <button class="btn primary" onclick="ibSave()">Speichern</button></div></details>`;
+  const list = pend.length ? `<div class="row spread" style="margin:14px 0 6px"><b>${fmtNum(pend.length)} Vorschläge</b>
+      <div class="row" style="gap:6px"><button class="btn primary" onclick="ibApply(null)">Alle übernehmen</button></div></div>
+    <div class="ib-list">${pend.map(ibItem).join("")}</div>`
+    : `<div class="small muted" style="margin-top:12px">${c.on ? (ib.waiting ? `${fmtNum(ib.waiting)} neue Einträge warten, bis der Download fertig ist …` : "Keine neuen Downloads.") : "Ausgeschaltet."}</div>`;
+  const logs = (ib.log || []).slice(0, sz.ibAll ? 150 : 12);
+  const logHtml = logs.length ? `<details style="margin-top:14px" ${sz.ibLogOpen ? "open" : ""} ontoggle="sz.ibLogOpen=this.open"><summary><b>Protokoll</b> <span class="small muted">was wohin verschoben und umbenannt wurde</span></summary>
+    <div class="row" style="gap:6px;margin:8px 0"><button class="btn" onclick="ibCsv()">Als CSV laden</button>${(ib.log || []).length > 12 ? `<button class="btn" onclick="sz.ibAll=!sz.ibAll;renderSorter()">${sz.ibAll ? "Weniger" : "Alle zeigen"}</button>` : ""}</div>
+    <div class="table-wrap"><table class="small"><tr><th>Wann</th><th>Art</th><th>Download</th><th>Neu</th><th></th></tr>
+    ${logs.map((e) => `<tr style="${e.undone ? "opacity:.5" : ""}"><td>${fmtTime(e.t)}${e.auto ? ` <span class="badge">auto</span>` : ""}</td><td>${ibBadge(e.kind, e.label)}</td>
+      <td class="notr" style="max-width:280px;word-break:break-all">${esc(e.name)}</td>
+      <td class="notr" style="word-break:break-all">${(e.moves || []).slice(0, 6).map((m) => esc(m.to)).join("<br>")}${(e.moves || []).length > 6 ? `<br>… und ${fmtNum(e.moves.length - 6)} weitere` : ""}${e.trashed ? `<div class="muted">${fmtNum(e.trashed)} Reste in den Papierkorb</div>` : ""}</td>
+      <td>${e.undone ? "rückgängig" : `<button class="btn" onclick='ibUndo(${js(e.id)})'>Rückgängig</button>`}</td></tr>`).join("")}
+    </table></div></details>` : "";
+  return `<div class="card"><div class="row spread" style="flex-wrap:wrap;gap:10px">
+      <div><h3 style="margin:0">Download-Eingang</h3><div class="small muted">Neue Downloads erkennen, umbenennen und einsortieren – Filme, Serien, Musik, XXX, Dokumente, Rest.</div></div>
+      <div class="row" style="gap:10px;flex-wrap:wrap">
+        <select onchange="ibSet({auto: this.value === 'auto'})"><option value="manual" ${c.auto ? "" : "selected"}>Vorschläge zum Freigeben</option><option value="auto" ${c.auto ? "selected" : ""}>Automatisch einsortieren</option></select>
+        <label class="fm-switch" title="Download-Ordner beobachten"><input type="checkbox" ${c.on ? "checked" : ""} onchange="ibSet({on: this.checked})"><i></i></label>
+      </div></div>
+    ${ib.error ? `<div class="banner warn" style="margin-top:8px">${esc(ib.error)}</div>` : ""}
+    ${c.on ? `<div class="small muted" style="margin-top:6px">Beobachtet <span class="mono notr">${esc(c.src)}</span>${ib.last_scan ? ` · zuletzt geprüft ${fmtTime(ib.last_scan)}` : ""}${ib.baseline ? ` · ${fmtNum(ib.baseline)} Einträge von vor dem Einschalten bleiben unberührt (<a href="#" onclick="ibExisting();return false">doch einsortieren …</a>)` : ""}
+      · <a href="#" onclick="ibScan();return false">jetzt prüfen</a></div>` : ""}
+    ${dirs}${list}${logHtml}</div>`;
+}
+
+function ibItem(p) {
+  const open = !!sz.ibOpen[p.id];
+  const moves = (p.actions || []).filter((a) => a.op === "move");
+  const trash = (p.actions || []).filter((a) => a.op === "trash").length;
+  const unpack = (p.actions || []).some((a) => a.op === "unpack");
+  const target = moves.length ? moves[0].to : "";
+  const editable = ["movie", "series", "music"].includes(p.kind);
+  const ph = p.kind === "movie" ? "Titel (Jahr)" : p.kind === "series" ? "Serienname" : "Interpret - Album";
+  return `<div class="ib-item">
+    <div class="row spread" style="gap:10px;align-items:flex-start">
+      <div style="min-width:0;flex:1">
+        <div class="row" style="gap:8px;flex-wrap:wrap"><select onchange='ibReplan(${js(p.id)}, this.value)' title="Art ändern">${IB_KINDS.map(([k, l]) => `<option value="${k}" ${k === p.kind ? "selected" : ""}>${l}</option>`).join("")}</select>
+          <span class="small muted">${fmtBytes(p.size)} · ${fmtNum(p.files)} Datei${p.files === 1 ? "" : "en"}</span>${p.error ? `<span class="badge warn">${esc(p.error)}</span>` : ""}</div>
+        <div class="notr small" style="margin-top:6px;word-break:break-all;opacity:.8">${esc(p.name)}</div>
+        <div class="notr" style="margin-top:4px;word-break:break-all">→ <b>${esc(target || (unpack ? "wird nach dem Entpacken erkannt" : "–"))}</b>${moves.length > 1 ? ` <span class="small muted">und ${fmtNum(moves.length - 1)} weitere</span>` : ""}</div>
+        <div class="small muted">${unpack ? "Archiv wird entpackt · " : ""}${trash ? `${fmtNum(trash)} Reste in den Papierkorb · ` : ""}<a href="#" onclick='sz.ibOpen[${js(p.id)}]=!sz.ibOpen[${js(p.id)}];renderSorter();return false'>${open ? "weniger" : "alle Schritte"}</a></div>
+        ${open ? `<div class="small notr" style="margin-top:6px">${(p.actions || []).map((a) => a.op === "move" ? `<div>↪ ${esc(ibBase(a.from))} → ${esc(a.to)}</div>` : a.op === "trash" ? `<div class="muted">🗑 ${esc(ibBase(a.from))}</div>` : a.op === "unpack" ? `<div>📦 entpacken</div>` : a.op === "note" ? `<div class="muted">✎ Herkunft.txt in ${esc(a.folder)}</div>` : "").join("")}</div>` : ""}
+        ${editable ? `<div class="row" style="gap:6px;margin-top:8px"><input type="text" class="notr" id="ibt-${esc(p.id)}" value="${esc(p.title_override || p.title || "")}" placeholder="${ph}" style="flex:1;min-width:160px">
+          <button class="btn" onclick='ibReplan(${js(p.id)}, null, $("#ibt-${p.id}").value)' title="Mit diesem Namen neu planen">Name übernehmen</button></div>` : ""}
+      </div>
+      <div class="row" style="gap:6px;flex-shrink:0"><button class="btn primary" onclick='ibApply([${js(p.id)}])'>Übernehmen</button><button class="btn" onclick='ibSkip(${js(p.id)})' title="Liegen lassen, nicht mehr vorschlagen">Überspringen</button></div>
+    </div></div>`;
+}
+
+window.ibSet = (o) => act(() => api("inbox/config", o), o.on === true ? "Eingeschaltet – was jetzt schon im Download-Ordner liegt, bleibt unberührt" : "Gespeichert").then(() => renderSorter());
+window.ibSave = () => {
+  const o = { settle: +$("#ib-settle").value || 5, unpack: $("#ib-unpack").checked };
+  for (const [k] of IB_DIRS) o[k] = $("#ib-" + k).value;
+  const t = $("#ib-tmdb").value.trim(); if (t) o.tmdb = t;
+  return act(() => api("inbox/config", o), "Gespeichert").then(() => renderSorter());
+};
+window.ibPick = (k) => {
+  const c = sz.inbox.config;
+  window.pickFolder({ title: "Ordner wählen", pool: c.pool, path: $("#ib-" + k).value || "", allowRoot: true,
+    onPick: (pool, path) => { if (pool !== c.pool) return toast("Bitte im selben Pool bleiben"); $("#dlg").close(); $("#ib-" + k).value = path; } });
+};
+window.ibApply = (ids) => {
+  const n = ids ? ids.length : (sz.inbox.pending || []).length;
+  return act(() => api("inbox/apply", ids ? { ids } : { all: true }), n === 1 ? "Einsortiert" : `${n} einsortiert`).then(() => renderSorter());
+};
+window.ibSkip = (id) => act(() => api("inbox/skip", { ids: [id] }), "Bleibt liegen").then(() => renderSorter());
+window.ibReplan = (id, kind, title) => act(() => api("inbox/replan", { id, kind, title }), "Neu geplant").then(() => renderSorter());
+window.ibUndo = (id) => {
+  if (!confirm("Zurück in den Download-Ordner legen? Umbenennungen werden zurückgenommen, die Zeilen in „Herkunft.txt“ entfernt. Gelöschte Reste bleiben im Papierkorb.")) return;
+  act(() => api("inbox/undo", { id }), "Zurückgelegt").then(() => renderSorter());
+};
+window.ibScan = () => act(() => api("inbox/scan", {}), "Wird geprüft …").then(() => setTimeout(renderSorter, 3000));
+window.ibExisting = () => {
+  if (!confirm("Auch alles, was beim Einschalten schon im Download-Ordner lag, als Vorschläge einsortieren? (Verschoben wird erst, wenn du es übernimmst – außer der Modus steht auf „Automatisch“.)")) return;
+  act(() => api("inbox/existing", {}), "Wird geprüft – Vorschläge erscheinen nach und nach").then(() => renderSorter());
+};
+window.ibCsv = async () => {
+  const r = await api("inbox/csv");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([r.csv], { type: "text/csv" })); a.download = r.name; a.click();
 };

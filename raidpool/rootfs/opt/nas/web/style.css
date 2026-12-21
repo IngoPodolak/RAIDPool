@@ -226,3 +226,8 @@ a { color: var(--accent); }
   header nav button { white-space: nowrap; flex: none; padding: 8px 10px; }
   header nav .nav-search { margin-left: 0; }
 }
+
+/* Download-Eingang */
+.ib-list { display: flex; flex-direction: column; gap: 8px; }
+.ib-item { border: 1px solid var(--line, rgba(128,128,128,.25)); border-radius: 12px; padding: 10px 12px; }
+.ib-item select { padding: 3px 8px; }

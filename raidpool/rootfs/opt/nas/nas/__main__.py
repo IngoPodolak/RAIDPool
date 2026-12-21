@@ -30,7 +30,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.90"
+VERSION = "0.56.91"
 
 log = logging.getLogger("nas")
 
@@ -118,6 +118,8 @@ class App:
         self.cloud = Cloud(self)
         from .immich import Immich
         self.immich = Immich(self)
+        from .inbox import Inbox
+        self.inbox = Inbox(self)
         from .report import Report
         self.report = Report(self)
         from .webdav import WebDav
@@ -687,6 +689,10 @@ class App:
             return self.ha.mounts()
         if path == "smb/conf":
             return {"text": self.smb.render_conf()}
+        if path == "inbox/status":
+            return self.inbox.status()
+        if path == "inbox/csv":
+            return {"csv": "\ufeff" + self.inbox.csv(), "name": "Download-Eingang-Protokoll.csv"}
         if path == "sorter/status":
             return self.sorter.status()
         if path == "sorter/items":
@@ -1102,6 +1108,23 @@ class App:
             self.net.remove(body["id"])
             self.disks.refresh()
             return {"ok": True}
+        if path.startswith("inbox/"):
+            a = path[6:]
+            if a == "config":
+                return self.inbox.set_config(body)
+            if a == "apply":
+                return self.inbox.apply(None if body.get("all") else body.get("ids") or [])
+            if a == "skip":
+                return self.inbox.skip(body.get("ids") or [])
+            if a == "replan":
+                return self.inbox.replan(body["id"], body.get("kind"), body.get("title"))
+            if a == "undo":
+                return self.inbox.undo(body["id"])
+            if a == "scan":
+                threading.Thread(target=self.inbox.scan, daemon=True).start()
+                return {"ok": True}
+            if a == "existing":
+                return self.inbox.include_existing()
         if path.startswith("sorter/"):
             a = path[7:]
             if a == "profile":

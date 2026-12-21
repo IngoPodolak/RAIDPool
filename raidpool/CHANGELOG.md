@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.56.91 – Download-Eingang
+- Neu: **Download-Eingang** (Reiter „Sortieren“). Neue Dateien und Ordner im Download-Ordner werden erkannt, sobald
+  der Download fertig ist (Größe ändert sich nicht mehr, keine .part/.crdownload), und einsortiert:
+  - Filme → „Filme/Titel (Jahr)/Titel (Jahr).mkv“, Edition oder Schnittfassung im Dateinamen
+    (z. B. {edition-Director's Cut}, wird von Plex erkannt), Untertitel werden mit umbenannt.
+  - Serien → in den Serienordner ohne Staffelordner: „Serie S01E02 - Folgentitel.mkv“; neue Serien bekommen einen Ordner.
+  - Musik → „Musik/Interpret/Album“ (aus den Tags oder dem Ordnernamen), XXX und Dokumente in ihre
+    „Noch sortieren“-Ordner, alles andere nach „Downloads/Noch sortieren“.
+  - Reste (NFO, Beispielvideos, Links …) in den Papierkorb, Archive werden auf Wunsch entpackt.
+  - „Herkunft.txt“ in jedem Film- und Serienordner: Original-Dateiname, Release, Gruppe und Quelle je Datei.
+  - Erst Vorschläge zum Freigeben (Art und Name änderbar), später auf Wunsch automatisch. Protokoll mit
+    Rückgängig und CSV-Export. Was beim Einschalten schon im Download-Ordner liegt, bleibt unberührt.
+  - Optional mit TMDB-Schlüssel: deutsche Titel, Jahr und Folgentitel.
+- Windows-App 0.11.88, Android-App 0.5.14.
+
 ## 0.56.90 – Immich im Dateimanager
 - Neuer Bereich „Fotos (Immich)“ in der Seitenleiste: Alben (mit Titelbild und Anzahl), Personen (runde Gesichter),
   Orte (Land › Stadt), Zeitachse (Jahre, nach Monaten gruppiert), Favoriten und Papierkorb erscheinen als Ordner.

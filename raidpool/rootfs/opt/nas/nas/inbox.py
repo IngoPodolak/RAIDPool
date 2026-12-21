@@ -1,0 +1,915 @@
+"""Download-Eingang: neue Dateien im Download-Ordner erkennen, umbenennen und einsortieren.
+
+Erkannt wird an Datei- und Ordnername (Release-Namen), Dateityp, Größe, Laufzeit und Musik-Tags:
+- Filme   → <Filme>/<Titel> (<Jahr>)/<Titel> (<Jahr>) {edition-…}.mkv   (Edition/Schnittfassung im Namen, wie Plex)
+- Serien  → <Serien>/<Serie>/<Serie> S01E02 - <Folgentitel>.mkv           (ohne Staffelordner)
+- Musik   → <Musik>/<Interpret>/<Album>/…
+- XXX     → <XXX-Eingang>/…   (unverändert)
+- Dokumente → <Dokumente-Eingang>/…
+- alles andere → <Downloads>/Noch sortieren/…
+Reste (NFO, Beispielvideos, Links …) kommen in den Papierkorb. In jedem Film- und Serienordner steht in
+„Herkunft.txt“, welcher Original-Dateiname (Release, Gruppe, Quelle) zu welcher Datei gehört. Jede Aktion steht im
+Protokoll und lässt sich rückgängig machen. Zuerst als Vorschläge zum Freigeben, später auf Wunsch automatisch.
+"""
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import threading
+import time
+import urllib.parse
+import urllib.request
+import uuid
+
+from . import config
+from .fileman import kind_of
+
+log = logging.getLogger("nas")
+
+DIR = os.path.join(config.DATA_DIR, "inbox")
+STATE = os.path.join(DIR, "state.json")
+LOG = os.path.join(DIR, "log.jsonl")
+PARTIAL = (".part", ".crdownload", ".!qb", ".tmp", ".aria2", ".download", ".partial", ".opdownload", ".!ut", ".bc!")
+JUNK_EXT = {".nfo", ".sfv", ".url", ".txt", ".md5", ".sha1", ".srr", ".jpg", ".jpeg", ".png", ".gif", ".exe", ".lnk",
+            ".htm", ".html", ".db", ".ini", ".website", ".par2", ".diz"}
+SUB_EXT = {".srt", ".sub", ".idx", ".ass", ".ssa", ".sup", ".vtt"}
+DOC_EXT = {".pdf", ".doc", ".docx", ".odt", ".rtf", ".xls", ".xlsx", ".ods", ".csv", ".ppt", ".pptx", ".odp", ".epub",
+           ".txt", ".md"}
+ARCH_RE = re.compile(r"\.(zip|7z|rar|r\d\d|\d{3})$", re.I)
+FIRST_ARCH_RE = re.compile(r"(\.part0*1\.rar|(?<!\.part\d)(?<!\.part\d\d)\.rar|\.zip|\.7z|\.7z\.001|\.zip\.001)$", re.I)
+YEAR_RE = re.compile(r"^(19[2-9]\d|20[0-4]\d)$")
+EP_RE = re.compile(r"\bS(\d{1,2})\s*[._ -]?\s*E(\d{1,3})(?:\s*-?\s*E(\d{1,3}))?\b", re.I)
+EP2_RE = re.compile(r"\b(\d{1,2})x(\d{2,3})\b", re.I)
+SEASON_RE = re.compile(r"\bS(\d{1,2})\b", re.I)
+# Begriffe, mit denen der eigentliche Titel endet (Sprache, Auflösung, Quelle, Codec …)
+TAGS = {"german", "deutsch", "ger", "eng", "english", "dl", "ml", "multi", "dubbed", "subbed", "ac3", "ac3d", "dts",
+        "dtshd", "dd", "dd5", "ddp", "ddp5", "eac3", "aac", "truehd", "atmos", "flac", "mp3", "480p", "576p", "720p",
+        "1080p", "1080i", "2160p", "4k", "uhd", "hd", "sd", "bluray", "blu-ray", "bdrip", "brrip", "bd", "bd25", "bd50",
+        "uhdbd", "remux", "web", "webrip", "web-dl", "webdl", "webhd", "hdtv", "hdtvrip", "dvdrip", "dvd", "dvd9", "dvdr",
+        "tvrip", "x264", "x265", "h264", "h265", "h.264", "h.265", "hevc", "avc", "xvid", "divx", "av1", "vc1", "10bit",
+        "8bit", "hdr", "hdr10", "hdr10plus", "dv", "dovi", "sdr", "ws", "internal", "repack", "proper", "rerip", "complete",
+        "nf", "amzn", "atvp", "dsnp", "hmax", "ma", "it", "fs", "readnfo", "dubbed", "ld", "md", "line", "mic", "cam",
+        "ts", "tc", "r5", "unrated", "uncut", "extended", "remastered", "imax", "directors", "dc", "theatrical", "kinofassung"}
+SOURCES = [("UHDBD", "UHD-Blu-ray"), ("BLURAY", "Blu-ray"), ("BDRIP", "Blu-ray"), ("BRRIP", "Blu-ray"), ("REMUX", "Blu-ray-Remux"),
+           ("WEB-DL", "Web"), ("WEBRIP", "Web"), ("WEB", "Web"), ("HDTV", "TV"), ("DVDRIP", "DVD"), ("DVD", "DVD"), ("TVRIP", "TV")]
+EDITIONS = [  # (Muster, Anzeige)
+    (r"extended[ ._-]*(?:edition|version|cut)?", "Extended"),
+    (r"director'?s?[ ._-]*cut|\bdc\b", "Director's Cut"),
+    (r"final[ ._-]*cut", "Final Cut"), (r"ultimate[ ._-]*(?:edition|cut)?", "Ultimate Edition"),
+    (r"special[ ._-]*edition", "Special Edition"), (r"collector'?s?[ ._-]*edition", "Collector's Edition"),
+    (r"anniversary[ ._-]*edition|\d+th[ ._-]*anniversary", "Anniversary Edition"),
+    (r"\buncut\b", "Uncut"), (r"\bunrated\b", "Unrated"), (r"\buncensored\b", "Uncensored"),
+    (r"\bremastered\b", "Remastered"), (r"\bimax\b", "IMAX"), (r"\bredux\b", "Redux"), (r"\bcriterion\b", "Criterion"),
+    (r"theatrical[ ._-]*(?:cut|version)?|kinofassung", "Kinofassung"), (r"open[ ._-]*matte", "Open Matte"),
+    (r"black[ ._-]*(?:and|&)[ ._-]*(?:white|chrome)|\bchrome[ ._-]*edition", "Schwarz-Weiß"),
+]
+XXX_WORDS = {"xxx", "porn", "porno", "sex", "fuck", "fucked", "fucks", "fucking", "fick", "fickt", "ficken", "anal", "milf",
+             "stepbro", "stepsis", "stepmom", "stepdad", "stepsister", "stepbrother", "stepson", "onlyfans", "fansly", "nude",
+             "naked", "blowjob", "cumshot", "creampie", "hentai", "threesome", "lesbian", "camgirl", "chaturbate",
+             "stripchat", "pornhub", "xvideos", "xhamster", "brazzers", "bangbros", "realitykings", "naughtyamerica",
+             "titten", "muschi", "spritzen", "squirt", "cock", "pussy", "tits", "boobs", "horny", "deepthroat", "gangbang",
+             "bukkake", "orgasm", "masturbat", "dildo", "hardcore", "erotic", "erotik", "bdsm", "fetish", "sexy", "slut",
+             "whore", "hure", "nackt", "bumsen", "blasen", "cum", "facial", "pov", "pawg", "teen18", "joi"}
+XXX_WEAK = {"sex", "sexy", "pov", "cum", "facial", "naked", "nude", "erotic", "erotik", "hardcore", "fetish", "joi",
+            "nackt", "blasen", "tits", "boobs", "horny", "teen18", "hure", "whore", "slut", "squirt", "spritzen"}
+LABEL = {"movie": "Film", "series": "Serie", "music": "Musik", "xxx": "XXX", "doc": "Dokument", "rest": "Noch sortieren"}
+DEFAULTS = {"on": False, "auto": False, "settle": 5, "src": "Downloads", "movies": "Filme", "series": "Serien",
+            "music": "Musik", "xxx": "XXX/Noch sortieren", "docs": "Dokumente/Noch sortieren", "rest": "Downloads/Noch sortieren",
+            "tmdb": "", "unpack": True}
+
+
+def norm(s):
+    """Vergleichsform: klein, ohne Satzzeichen/Leerzeichen, & = und."""
+    s = (s or "").casefold().replace("&", "and").replace("ß", "ss")
+    return re.sub(r"[^0-9a-zäöü]+", "", s)
+
+
+def safe(s):
+    s = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", s or "").strip(" .")
+    return re.sub(r"\s{2,}", " ", s)[:180] or "Unbenannt"
+
+
+def words(name):
+    """Release-Name → Wörter (Punkte/Unterstriche sind Leerzeichen; Bindestrich vor der Gruppe bleibt erkennbar)."""
+    s = re.sub(r"[._]+", " ", name)
+    s = re.sub(r"\[[^\]]*\]|\{[^}]*\}", " ", s)
+    return [w for w in re.split(r"\s+", s) if w]
+
+
+def is_tag(w):
+    lw = w.casefold().strip("()[]-")
+    return lw in TAGS or bool(re.match(r"^\d{3,4}[pi]$", lw)) or bool(re.match(r"^(dd|ddp|ac3|dts|aac)\d", lw))
+
+
+def edition_of(name):
+    s = re.sub(r"[._]+", " ", name)
+    found = []
+    for pat, lab in EDITIONS:
+        if re.search(pat, s, re.I) and lab not in found:
+            found.append(lab)
+    if "Extended" in found and "Director's Cut" in found:
+        found.remove("Extended")
+        found[found.index("Director's Cut")] = "Extended Director's Cut"
+    return " ".join(found)
+
+
+def group_of(name):
+    m = re.search(r"-([A-Za-z0-9]{2,20})(?:\.[A-Za-z0-9]{2,4})?$", name.strip())
+    return m.group(1) if m else ""
+
+
+def source_of(name):
+    up = re.sub(r"[._ ]+", " ", name.upper())
+    for k, lab in SOURCES:
+        if re.search(r"\b" + re.escape(k) + r"\b", up):
+            res = re.search(r"\b(2160P|1080P|720P|576P|480P)\b", up)
+            return lab + (" " + res.group(1).lower() if res else "")
+    return ""
+
+
+def titlecase(ws):
+    """Schreibweise des Release übernehmen; nur komplett klein geschriebene Namen bekommen große Anfangsbuchstaben."""
+    if not ws:
+        return ""
+    if any(not w.islower() for w in ws if any(ch.isalpha() for ch in w)):
+        return " ".join(ws).strip(" -")
+    return " ".join(w[:1].upper() + w[1:] if i == 0 or len(w) > 3 else w for i, w in enumerate(ws)).strip(" -")
+
+
+def parse_movie(name):
+    """Titel, Jahr, Edition, Teil aus einem Release-Namen."""
+    stem = re.sub(r"\.[A-Za-z0-9]{2,4}$", "", name)
+    ws = words(stem)
+    year, yi = None, None
+    for i, w in enumerate(ws):
+        if i > 0 and YEAR_RE.match(w.strip("()[]")):
+            year, yi = int(w.strip("()[]")), i
+    end = yi if yi is not None else next((i for i, w in enumerate(ws) if i > 0 and is_tag(w)), len(ws))
+    title_ws = [w for w in ws[:end] if not re.match(r"^-\w+$", w)]
+    part = None
+    m = re.search(r"\b(?:teil|part|pt|cd|disc)[ ._-]*(\d{1,2})\b", stem, re.I)
+    if m:
+        part = int(m.group(1))
+        title_ws = [w for w in title_ws if w.casefold() not in ("teil", "part", "pt", "cd", "disc") and w != m.group(1)]
+    title = titlecase(title_ws) or stem
+    # Edition steht manchmal vor dem Jahr im Titel – dann aus dem Titel nehmen
+    ed = edition_of(stem)
+    for pat, _lab in EDITIONS:
+        title = re.sub(pat, "", title, flags=re.I).strip(" -")
+    return {"title": re.sub(r"\s{2,}", " ", title).strip() or stem, "year": year, "edition": ed, "part": part,
+            "group": group_of(stem), "source": source_of(stem)}
+
+
+def parse_episode(name):
+    stem = re.sub(r"\.[A-Za-z0-9]{2,4}$", "", name)
+    m = EP_RE.search(re.sub(r"[._]+", " ", stem)) or EP2_RE.search(re.sub(r"[._]+", " ", stem))
+    if not m:
+        return None
+    s, e = int(m.group(1)), int(m.group(2))
+    e2 = int(m.group(3)) if m.re is EP_RE and m.group(3) else None
+    flat = re.sub(r"[._]+", " ", stem)
+    before, after = flat[:m.start()], flat[m.end():]
+    show_ws = [w for w in before.split() if w]
+    year = None
+    if show_ws and YEAR_RE.match(show_ws[-1].strip("()")):
+        year = int(show_ws.pop().strip("()"))
+    ep_ws = []
+    for w in after.split():
+        if is_tag(w) or YEAR_RE.match(w) or w.startswith("-"):
+            break
+        ep_ws.append(w)
+    return {"show": titlecase(show_ws).strip(" -"), "year": year, "season": s, "ep": e, "ep2": e2,
+            "eptitle": titlecase(ep_ws).strip(" -"), "group": group_of(stem), "source": source_of(stem)}
+
+
+def ffprobe(path):
+    exe = shutil.which("ffprobe")
+    if not exe:
+        return {}
+    try:
+        r = subprocess.run([exe, "-v", "quiet", "-print_format", "json", "-show_format", path],
+                           capture_output=True, text=True, timeout=30, check=False)
+        f = (json.loads(r.stdout or "{}").get("format") or {})
+        tags = {k.lower(): v for k, v in (f.get("tags") or {}).items()}
+        return {"duration": float(f.get("duration") or 0), "tags": tags}
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {}
+
+
+class Inbox:
+    def __init__(self, app):
+        self.app = app
+        self.lock = threading.RLock()
+        os.makedirs(DIR, exist_ok=True)
+        try:
+            with open(STATE, encoding="utf-8") as fh:
+                self.state = json.load(fh)
+        except (OSError, ValueError):
+            self.state = {}
+        self.state.setdefault("seen", {})       # Name → [Signatur, seit]
+        self.state.setdefault("pending", {})    # Vorschläge
+        self.state.setdefault("ignored", [])    # übersprungen
+        self.busy = False
+        self.last_scan = 0
+        self.last_error = None
+        threading.Thread(target=self._loop, daemon=True, name="inbox").start()
+
+    # ------------------------------------------------------------ Einstellungen
+    def cfg(self):
+        c = dict(DEFAULTS)
+        c.update(self.app.settings.data.get("inbox") or {})
+        if not c.get("pool"):
+            c.update(self._guess())
+        return c
+
+    def _guess(self):
+        """Pool und Ordner vorschlagen: „Downloads“ direkt im Pool oder eine Ebene tiefer."""
+        for p in self.app.settings.data.get("pools") or []:
+            try:
+                root = self._root(p["id"])
+                bases = [""] + sorted(d for d in os.listdir(root) if not d.startswith(".") and os.path.isdir(os.path.join(root, d)))
+            except (ValueError, OSError):
+                continue
+            for base in bases:
+                if os.path.isdir(os.path.join(root, base, "Downloads")):
+                    j = lambda x: "/".join(y for y in (base, x) if y)  # noqa: E731
+                    return {"pool": p["id"], "src": j("Downloads"), "movies": j("Filme"), "series": j("Serien"),
+                            "music": j("Musik"), "xxx": j("XXX/Noch sortieren"), "docs": j("Dokumente/Noch sortieren"),
+                            "rest": j("Downloads/Noch sortieren")}
+        return {}
+
+    def set_config(self, body):
+        with self.app.settings.lock:
+            c = dict(self.app.settings.data.get("inbox") or {})
+            was_on = bool(c.get("on"))
+            for k in DEFAULTS:
+                if k in body:
+                    c[k] = body[k]
+            if "pool" in body:
+                c["pool"] = body["pool"]
+            if not c.get("pool"):
+                c.update({k: v for k, v in self._guess().items() if not c.get(k)})
+            for k in ("src", "movies", "series", "music", "xxx", "docs", "rest"):
+                if k in c and isinstance(c[k], str):
+                    c[k] = c[k].strip().strip("/")
+            self.app.settings.data["inbox"] = c
+            self.app.settings.save()
+        if c.get("on") and not was_on and not self.state.get("baseline_set"):
+            self._baseline()   # beim ersten Einschalten: was schon da liegt, bleibt unberührt
+        return self.status()
+
+    def _baseline(self):
+        c = self.cfg()
+        try:
+            src = os.path.join(self._root(c["pool"]), c["src"])
+            names = [n for n in os.listdir(src)]
+        except (OSError, ValueError, KeyError):
+            names = []
+        with self.lock:
+            self.state["baseline"] = names
+            self.state["baseline_set"] = True
+            self._save()
+
+    def include_existing(self):
+        """Auch das, was beim Einschalten schon da lag, einsortieren (als Vorschläge)."""
+        with self.lock:
+            self.state["baseline"] = []
+            self.state["seen"] = {}
+            self._save()
+        threading.Thread(target=self.scan, daemon=True).start()
+        return {"ok": True}
+
+    def _save(self):
+        with self.lock:
+            tmp = STATE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(self.state, fh, ensure_ascii=False)
+            os.replace(tmp, STATE)
+
+    def _root(self, pid):
+        pool = self.app.settings.pool(pid)
+        if not pool or not self.app.pools.is_mounted(pool):
+            raise ValueError("Pool ist nicht eingehängt")
+        return os.path.realpath(self.app.pools.mountpoint(pool))
+
+    # ------------------------------------------------------------ Beobachten
+    def _loop(self):
+        time.sleep(30)
+        while True:
+            try:
+                if self.cfg().get("on"):
+                    self.scan()
+            except Exception as err:  # noqa: BLE001
+                self.last_error = str(err)
+                log.warning("Download-Eingang: %s", err)
+            time.sleep(60)
+
+    def _sig(self, full):
+        """Größe, Anzahl, jüngste Änderung – und ob noch etwas lädt."""
+        if os.path.isfile(full):
+            st = os.stat(full)
+            return [st.st_size, 1, int(st.st_mtime)], full.lower().endswith(PARTIAL)
+        size = n = mt = 0
+        partial = False
+        for dp, _ds, fs in os.walk(full):
+            for f in fs:
+                try:
+                    st = os.lstat(os.path.join(dp, f))
+                except OSError:
+                    continue
+                size += st.st_size
+                n += 1
+                mt = max(mt, int(st.st_mtime))
+                if f.lower().endswith(PARTIAL):
+                    partial = True
+        return [size, n, mt], partial
+
+    def scan(self):
+        if self.busy:
+            return
+        self.busy = True
+        try:
+            c = self.cfg()
+            root = self._root(c["pool"])
+            src = os.path.join(root, c["src"])
+            if not os.path.isdir(src):
+                raise ValueError(f"Download-Ordner „{c['src']}“ fehlt")
+            skip = {c[k].rsplit("/", 1)[-1] for k in ("rest", "xxx", "docs") if c.get(k, "").startswith(c["src"] + "/")}
+            skip |= set(self.state.get("baseline") or []) | set(self.state.get("ignored") or [])
+            pend_src = {p["name"] for p in self.state["pending"].values()}
+            now = time.time()
+            settle = max(1, float(c.get("settle") or 5)) * 60
+            for name in sorted(os.listdir(src)):
+                if name in skip or name.startswith(".") or name in pend_src or name in ("Thumbs.db", "desktop.ini"):
+                    continue
+                full = os.path.join(src, name)
+                sig, partial = self._sig(full)
+                old = self.state["seen"].get(name)
+                if partial or not old or old[0] != sig:
+                    self.state["seen"][name] = [sig, now]
+                    continue
+                if now - old[1] < settle or now - sig[2] < settle:
+                    continue
+                prop = self.plan(c, root, name)
+                self.state["seen"].pop(name, None)
+                if c.get("auto"):
+                    self._apply(prop, c, root)
+                else:
+                    self.state["pending"][prop["id"]] = prop
+            for name in list(self.state["seen"]):
+                if not os.path.lexists(os.path.join(src, name)):
+                    self.state["seen"].pop(name, None)
+            for pid, p in list(self.state["pending"].items()):
+                if not os.path.lexists(os.path.join(root, p["src"])):
+                    self.state["pending"].pop(pid, None)   # inzwischen von Hand weggeräumt
+            self.last_scan = time.time()
+            self.last_error = None
+            self._save()
+        finally:
+            self.busy = False
+
+    # ------------------------------------------------------------ Erkennen
+    def _files(self, full):
+        if os.path.isfile(full):
+            return [(os.path.basename(full), full)]
+        out = []
+        for dp, _ds, fs in os.walk(full):
+            for f in fs:
+                out.append((os.path.relpath(os.path.join(dp, f), full), os.path.join(dp, f)))
+        return out
+
+    def _xxx_names(self):
+        """Namen, die sicher zu XXX gehören: eigene Listen (nur auf dem Server) und vorhandene Unterordner von XXX."""
+        names = set()
+        try:
+            from . import sorter  # noqa: PLC0415
+            names |= {norm(s) for s in sorter.DEFAULT_SITES if len(norm(s)) >= 4}
+        except Exception:  # noqa: BLE001
+            pass
+        c = self.cfg()
+        try:
+            base = os.path.join(self._root(c["pool"]), c["xxx"].split("/")[0])
+            for d in os.listdir(base):
+                n = norm(d)
+                if len(n) >= 6 and os.path.isdir(os.path.join(base, d)):
+                    names.add(n)
+        except (OSError, ValueError):
+            pass
+        return names
+
+    def is_xxx(self, texts):
+        joined = " ".join(texts)
+        ws = {w for w in re.split(r"[^0-9a-zäöü]+", joined.casefold()) if w}
+        strong = (ws & XXX_WORDS) - XXX_WEAK
+        if strong or any(w.startswith("masturbat") for w in ws):
+            return True
+        if len(ws & XXX_WEAK) >= 2:   # „Sex and the City“ allein reicht nicht
+            return True
+        flat = norm(joined)
+        return any(n in flat for n in self._xxx_names())
+
+    def plan(self, c, root, name, force=None, title=None):
+        """Vorschlag für einen neuen Eintrag im Download-Ordner."""
+        src_rel = f"{c['src']}/{name}"
+        full = os.path.join(root, src_rel)
+        files = self._files(full)
+        prop = {"id": uuid.uuid4().hex[:10], "name": name, "src": src_rel, "dir": os.path.isdir(full), "t": time.time(),
+                "size": sum(os.path.getsize(f) for _r, f in files if os.path.exists(f)), "files": len(files), "actions": [],
+                "kind": "rest", "info": {}, "note": ""}
+        # Archive: Inhalt ansehen (entpackt wird erst beim Übernehmen)
+        arch = [(r, f) for r, f in files if FIRST_ARCH_RE.search(r)]
+        inner = []
+        if arch and c.get("unpack", True):
+            for _r, f in arch:
+                inner += self._arch_list(f)
+        media_names = [r for r, _f in files if not ARCH_RE.search(r)] + inner
+        vids = [(r, f) for r, f in files if kind_of(r) == "video" and not self._sample(r, f, files)]
+        auds = [(r, f) for r, f in files if kind_of(r) == "audio"]
+        docs = [(r, f) for r, f in files if os.path.splitext(r)[1].lower() in DOC_EXT - {".txt", ".md"}]
+        inner_v = [x for x in inner if kind_of(x) == "video" and "sample" not in x.casefold()]
+        texts = [name] + [r for r, _f in files[:200]] + inner[:200]
+        kind = force
+        if not kind:
+            if self.is_xxx(texts):
+                kind = "xxx"
+            elif any(parse_episode(os.path.basename(r)) for r, _f in vids) or (any(parse_episode(os.path.basename(x)) for x in inner_v)) \
+                    or (not vids and not auds and parse_episode(name) and inner_v):
+                kind = "series"
+            elif vids or inner_v:
+                kind = "movie" if self._movie_like(name, vids, inner_v) else "rest"
+            elif auds and len(auds) >= max(1, len(files) // 3):
+                kind = "music"
+            elif docs and len(docs) >= max(1, len([1 for r, _f in files if os.path.splitext(r)[1].lower() not in JUNK_EXT])):
+                kind = "doc"
+            else:
+                kind = "rest"
+        prop["kind"] = kind
+        prop["unpack"] = bool(arch and inner and kind in ("movie", "series", "music"))
+        getattr(self, "_plan_" + kind)(c, root, prop, full, files, vids, auds, title)
+        prop["label"] = LABEL[kind]
+        del media_names
+        return prop
+
+    @staticmethod
+    def _sample(rel, full, files):
+        if re.search(r"(^|[^a-z])(sample|trailer|probe)([^a-z]|$)", rel, re.I):
+            return True
+        biggest = max((os.path.getsize(f) for _r, f in files if os.path.exists(f)), default=0)
+        try:
+            return biggest > 700e6 and os.path.getsize(full) < 60e6
+        except OSError:
+            return False
+
+    def _movie_like(self, name, vids, inner):
+        if inner and not vids:
+            return True
+        main = max(vids, key=lambda x: os.path.getsize(x[1]))
+        dur = ffprobe(main[1]).get("duration", 0)
+        size = os.path.getsize(main[1])
+        release = False
+        for n in (name, os.path.basename(main[0])):
+            pm = parse_movie(n)
+            release = release or bool(pm["year"] or pm["source"] or any(is_tag(w) for w in words(n)))
+        return (dur >= 45 * 60 or size >= 900e6) and bool(release)
+
+    def _arch_list(self, path):
+        exe = shutil.which("7z") or shutil.which("7zz") or shutil.which("7za")
+        if not exe:
+            return []
+        try:
+            r = subprocess.run([exe, "l", "-slt", "-p-", path], capture_output=True, text=True, timeout=60, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            return []
+        return [ln[7:].strip() for ln in r.stdout.splitlines() if ln.startswith("Path = ") and ln[7:].strip() != path]
+
+    def _existing(self, root, base, wanted, alts=()):
+        """Vorhandenen Ordner mit gleichem Namen (Schreibweise egal) wiederverwenden."""
+        try:
+            names = os.listdir(os.path.join(root, base))
+        except OSError:
+            return None
+        keys = [norm(wanted)] + [norm(a) for a in alts if a]
+        for n in names:
+            if norm(n) in keys and os.path.isdir(os.path.join(root, base, n)):
+                return n
+        return None
+
+    def _tmdb(self, c, kind, q, year=None, season=None, ep=None):
+        key = (c.get("tmdb") or "").strip()
+        if not key or not q:
+            return None
+        try:
+            def get(path, **params):
+                params.update(language="de-DE")
+                auth = {"Authorization": "Bearer " + key} if len(key) > 40 else {}
+                if not auth:
+                    params["api_key"] = key
+                req = urllib.request.Request("https://api.themoviedb.org/3" + path + "?" + urllib.parse.urlencode(params),
+                                             headers=dict(auth, Accept="application/json"))
+                with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310
+                    return json.loads(r.read())
+            if kind == "movie":
+                res = (get("/search/movie", query=q, **({"year": year} if year else {})).get("results") or [])[:1]
+                if res:
+                    d = res[0]
+                    return {"title": d.get("title"), "year": int((d.get("release_date") or "0")[:4] or 0) or year}
+            else:
+                res = (get("/search/tv", query=q).get("results") or [])[:1]
+                if res:
+                    out = {"show": res[0].get("name")}
+                    if season is not None and ep is not None:
+                        try:
+                            e = get(f"/tv/{res[0]['id']}/season/{season}/episode/{ep}")
+                            out["eptitle"] = e.get("name")
+                        except Exception:  # noqa: BLE001
+                            pass
+                    return out
+        except Exception as err:  # noqa: BLE001
+            log.info("TMDB: %s", err)
+        return None
+
+    # ------------------------------------------------------------ Pläne je Art
+    def _junk(self, prop, files, keep):
+        for r, _f in files:
+            if r not in keep:
+                prop["actions"].append({"op": "trash", "from": f"{prop['src']}/{r}" if prop["dir"] else prop["src"]})
+        if prop["dir"]:
+            prop["actions"].append({"op": "trash", "from": prop["src"], "dir": True})
+
+    def _plan_movie(self, c, root, prop, full, files, vids, auds, title):
+        if prop.get("unpack"):
+            prop["actions"].append({"op": "unpack", "from": prop["src"]})
+        base_name = prop["name"] if prop["dir"] else (vids[0][0] if vids else prop["name"])
+        pm = parse_movie(base_name)
+        if vids and not prop["dir"]:
+            pm = parse_movie(vids[0][0])
+        t = self._tmdb(c, "movie", pm["title"], pm["year"])
+        if t and t.get("title"):
+            pm["title"], pm["year"] = t["title"], t.get("year") or pm["year"]
+        if title:
+            m = re.match(r"^(.*?)\s*\((\d{4})\)\s*$", title)
+            pm["title"], pm["year"] = (m.group(1), int(m.group(2))) if m else (title, pm["year"])
+        folder = safe(f"{pm['title']} ({pm['year']})" if pm["year"] else pm["title"])
+        folder = self._existing(root, c["movies"], folder, [pm["title"], f"{pm['title']} {pm['year']}"]) or folder
+        prop["info"] = pm
+        prop["title"] = folder
+        keep = set()
+        main = sorted(vids, key=lambda x: -os.path.getsize(x[1]))
+        for i, (r, _f) in enumerate(main):
+            p = parse_movie(os.path.basename(r)) if len(main) > 1 else pm
+            ext = os.path.splitext(r)[1].lower()
+            nm = safe(f"{pm['title']} ({pm['year']})" if pm["year"] else pm["title"])
+            ed = pm["edition"] or p["edition"]
+            part = p.get("part") or (i + 1 if len(main) > 1 else None)
+            new = nm + (f" - Teil {part}" if part else "") + (f" {{edition-{ed}}}" if ed else "") + ext
+            prop["actions"].append({"op": "move", "from": self._srcpath(prop, r), "to": f"{c['movies']}/{folder}/{safe(new)}",
+                                    "orig": os.path.basename(r), "release": prop["name"], "group": p["group"] or pm["group"],
+                                    "source": p["source"] or pm["source"]})
+            keep.add(r)
+            stem = os.path.splitext(r)[0]
+            for r2, _f2 in files:   # Untertitel mitnehmen
+                e2 = os.path.splitext(r2)[1].lower()
+                if e2 in SUB_EXT and (os.path.splitext(r2)[0].startswith(stem) or len(main) == 1):
+                    lang = ".de" if re.search(r"ger|deu|german", r2, re.I) else (".en" if re.search(r"eng", r2, re.I) else "")
+                    forced = ".forced" if re.search(r"forced", r2, re.I) else ""
+                    prop["actions"].append({"op": "move", "from": self._srcpath(prop, r2),
+                                            "to": f"{c['movies']}/{folder}/{safe(os.path.splitext(new)[0] + lang + forced)}{e2}"})
+                    keep.add(r2)
+        prop["actions"].append({"op": "note", "folder": f"{c['movies']}/{folder}"})
+        self._junk(prop, files, keep)
+
+    def _plan_series(self, c, root, prop, full, files, vids, auds, title):
+        if prop.get("unpack"):
+            prop["actions"].append({"op": "unpack", "from": prop["src"]})
+        keep = set()
+        show_folder = None
+        for r, _f in sorted(vids):
+            pe = parse_episode(os.path.basename(r)) or parse_episode(prop["name"])
+            if not pe:
+                continue
+            outer = parse_episode(prop["name"]) or {}
+            show = title or pe["show"] or outer.get("show") or "Unbekannte Serie"
+            t = None if title else self._tmdb(c, "tv", show, season=pe["season"], ep=pe["ep"])
+            if t and t.get("show"):
+                show = t["show"]
+            if t and t.get("eptitle") and not pe["eptitle"]:
+                pe["eptitle"] = t["eptitle"]
+            if show_folder is None:
+                alts = [pe["show"], f"{pe['show']} ({pe['year']})" if pe["year"] else "", f"{pe['show']} {pe['year']}" if pe["year"] else ""]
+                show_folder = self._existing(root, c["series"], show, alts) or safe(show)
+                prop["info"] = {"show": show_folder}
+                prop["title"] = show_folder
+            code = f"S{pe['season']:02d}E{pe['ep']:02d}" + (f"-E{pe['ep2']:02d}" if pe.get("ep2") else "")
+            ext = os.path.splitext(r)[1].lower()
+            new = f"{show_folder} {code}" + (f" - {pe['eptitle']}" if pe["eptitle"] else "") + ext
+            prop["actions"].append({"op": "move", "from": self._srcpath(prop, r), "to": f"{c['series']}/{show_folder}/{safe(new)}",
+                                    "orig": os.path.basename(r), "release": prop["name"], "group": pe["group"], "source": pe["source"]})
+            keep.add(r)
+            stem = os.path.splitext(r)[0]
+            for r2, _f2 in files:
+                e2 = os.path.splitext(r2)[1].lower()
+                if e2 in SUB_EXT and os.path.splitext(r2)[0].startswith(stem):
+                    prop["actions"].append({"op": "move", "from": self._srcpath(prop, r2),
+                                            "to": f"{c['series']}/{show_folder}/{safe(os.path.splitext(new)[0])}{e2}"})
+                    keep.add(r2)
+        if show_folder:
+            prop["actions"].append({"op": "note", "folder": f"{c['series']}/{show_folder}"})
+        if not keep and not prop.get("unpack"):
+            prop["kind"] = "rest"
+            prop["actions"] = []
+            return self._plan_rest(c, root, prop, full, files, vids, auds, title)
+        self._junk(prop, files, keep)
+
+    def _plan_music(self, c, root, prop, full, files, vids, auds, title):
+        if prop.get("unpack"):
+            prop["actions"].append({"op": "unpack", "from": prop["src"]})
+        tags = {}
+        artists = set()
+        for _r, f in auds[:12]:
+            t = ffprobe(f).get("tags") or {}
+            if t.get("artist"):
+                artists.add(norm(t["artist"]))
+            tags = tags or t
+        artist = tags.get("album_artist") or tags.get("albumartist") or (tags.get("artist") if len(artists) <= 1 else "")
+        album = tags.get("album") or ""
+        nm = re.sub(r"[._]+", " ", re.sub(r"_-_", " - ", prop["name"]))
+        if not artist or not album:
+            m = re.match(r"^(.+?)\s+-\s+(.+?)(?:\s*[-(]\s*((?:19|20)\d\d)[^)]*\)?.*)?$", nm)
+            if m:
+                artist = artist or m.group(1).strip()
+                album = album or m.group(2).strip()
+        if len(artists) > 1 and not tags.get("album_artist"):
+            artist = artist or "Sampler"
+        if title and " - " in title:
+            artist, album = [x.strip() for x in title.split(" - ", 1)]
+        artist = safe(artist or "Unbekannter Interpret")
+        album = safe(album or (prop["name"] if prop["dir"] else "Einzelne Titel"))
+        artist = self._existing(root, c["music"], artist) or artist
+        prop["info"] = {"artist": artist, "album": album}
+        prop["title"] = f"{artist} - {album}"
+        dest = f"{c['music']}/{artist}/{album}"
+        if prop["dir"]:
+            prop["actions"].append({"op": "move", "from": prop["src"], "to": dest, "orig": prop["name"], "merge": True})
+        else:
+            prop["actions"].append({"op": "move", "from": prop["src"], "to": f"{dest}/{prop['name']}", "orig": prop["name"]})
+
+    def _plan_xxx(self, c, root, prop, full, files, vids, auds, title):
+        prop["title"] = prop["name"]
+        prop["actions"].append({"op": "move", "from": prop["src"], "to": f"{c['xxx']}/{prop['name']}", "orig": prop["name"]})
+
+    def _plan_doc(self, c, root, prop, full, files, vids, auds, title):
+        prop["title"] = prop["name"]
+        prop["actions"].append({"op": "move", "from": prop["src"], "to": f"{c['docs']}/{prop['name']}", "orig": prop["name"]})
+
+    def _plan_rest(self, c, root, prop, full, files, vids, auds, title):
+        prop["kind"] = "rest"
+        prop["title"] = prop["name"]
+        prop["actions"].append({"op": "move", "from": prop["src"], "to": f"{c['rest']}/{prop['name']}", "orig": prop["name"]})
+
+    @staticmethod
+    def _srcpath(prop, rel):
+        return f"{prop['src']}/{rel}" if prop["dir"] else prop["src"]
+
+    # ------------------------------------------------------------ Übernehmen
+    def replan(self, pid, kind=None, title=None):
+        with self.lock:
+            p = self.state["pending"].get(pid)
+            if not p:
+                raise ValueError("Vorschlag nicht gefunden")
+            c = self.cfg()
+            new = self.plan(c, self._root(c["pool"]), p["name"], force=kind or None, title=(title or "").strip() or None)
+            new["id"] = pid
+            new["title_override"] = (title or "").strip() or None
+            self.state["pending"][pid] = new
+            self._save()
+            return new
+
+    def apply(self, ids=None):
+        c = self.cfg()
+        root = self._root(c["pool"])
+        done, errs = 0, []
+        with self.lock:
+            todo = [p for k, p in list(self.state["pending"].items()) if ids is None or k in ids]
+        for p in todo:
+            try:
+                self._apply(p, c, root)
+                done += 1
+            except Exception as err:  # noqa: BLE001
+                errs.append(f"{p['name']}: {err}")
+                p["error"] = str(err)
+            with self.lock:
+                if not p.get("error"):
+                    self.state["pending"].pop(p["id"], None)
+        self._save()
+        return {"ok": not errs, "done": done, "errors": errs}
+
+    def skip(self, ids):
+        with self.lock:
+            for k in ids:
+                p = self.state["pending"].pop(k, None)
+                if p:
+                    self.state["ignored"].append(p["name"])
+            self._save()
+        return {"ok": True}
+
+    def _apply(self, p, c, root):
+        journal = []
+        p.pop("error", None)
+        unpacked = None
+        for a in p["actions"]:
+            if a["op"] == "unpack":
+                unpacked = self._unpack(os.path.join(root, a["from"]), journal)
+        if unpacked:   # nach dem Entpacken neu planen (die Dateien gibt es jetzt wirklich)
+            q = self.plan(c, root, p["name"], force=p["kind"], title=p.get("title_override"))
+            p["actions"] = [a for a in q["actions"] if a["op"] != "unpack"]
+            for a in p["actions"]:
+                if a["op"] == "trash" and ARCH_RE.search(a["from"]):
+                    a["archive"] = True
+        moved = []
+        for a in p["actions"]:
+            if a["op"] != "move":
+                continue
+            s, d = os.path.join(root, a["from"]), os.path.join(root, a["to"])
+            if not os.path.lexists(s):
+                continue
+            os.makedirs(os.path.dirname(d), exist_ok=True)
+            if a.get("merge") and os.path.isdir(d) and os.path.isdir(s):
+                for dp, _ds, fs in os.walk(s):
+                    for f in fs:
+                        src_f = os.path.join(dp, f)
+                        dst_f = self._unique(os.path.join(d, os.path.relpath(src_f, s)))
+                        os.makedirs(os.path.dirname(dst_f), exist_ok=True)
+                        self._mv(src_f, dst_f, journal)
+                shutil.rmtree(s, ignore_errors=True)
+                moved.append(a)
+                continue
+            d = self._unique(d)
+            a["to"] = os.path.relpath(d, root)
+            self._mv(s, d, journal)
+            moved.append(a)
+        notes = {}
+        for a in moved:
+            if a.get("orig") and p["kind"] in ("movie", "series"):
+                folder = os.path.dirname(a["to"])
+                line = (f"{time.strftime('%Y-%m-%d')}  {os.path.basename(a['to'])}  ←  {a['orig']}"
+                        + (f"  ·  Release: {a['release']}" if a.get("release") and a["release"] != os.path.splitext(a["orig"])[0] else "")
+                        + (f"  ·  Gruppe: {a['group']}" if a.get("group") else "")
+                        + (f"  ·  Quelle: {a['source']}" if a.get("source") else ""))
+                notes.setdefault(folder, []).append(line)
+        for folder, lines in notes.items():
+            f = os.path.join(root, folder, "Herkunft.txt")
+            new = not os.path.exists(f)
+            with open(f, "a", encoding="utf-8") as fh:
+                if new:
+                    fh.write("Herkunft der Dateien in diesem Ordner (neuer Name ← Original-Dateiname · Release · Gruppe · Quelle)\n\n")
+                fh.write("\n".join(lines) + "\n")
+            journal.append(["note", f, lines])
+        trash = [a["from"] for a in p["actions"] if a["op"] == "trash" and os.path.lexists(os.path.join(root, a["from"]))
+                 and not a.get("dir")]
+        dirs = [a["from"] for a in p["actions"] if a["op"] == "trash" and a.get("dir") and os.path.isdir(os.path.join(root, a["from"]))]
+        rootid = "pool:" + c["pool"]
+        try:
+            if trash:
+                self.app.fm.delete(rootid, trash)
+            if dirs:
+                self.app.fm.delete(rootid, dirs)
+            if trash or dirs:
+                journal.append(["trash", trash + dirs])
+        except Exception as err:  # noqa: BLE001
+            log.info("Download-Eingang: Reste nicht gelöscht: %s", err)
+        entry = {"id": p["id"], "t": time.time(), "name": p["name"], "kind": p["kind"], "label": LABEL[p["kind"]],
+                 "moves": [{"from": a["from"], "to": a["to"]} for a in moved], "trashed": len(trash) + len(dirs),
+                 "journal": journal, "auto": bool(c.get("auto"))}
+        with open(LOG, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        return entry
+
+    def _mv(self, s, d, journal):
+        try:
+            os.rename(s, d)
+        except OSError:
+            shutil.move(s, d)
+        journal.append(["move", s, d])
+        try:
+            self.app.fm._notify("rename", s, d)
+        except Exception:  # noqa: BLE001
+            pass
+
+    @staticmethod
+    def _unique(path):
+        if not os.path.lexists(path):
+            return path
+        stem, ext = os.path.splitext(path)
+        k = 2
+        while os.path.lexists(f"{stem} ({k}){ext}"):
+            k += 1
+        return f"{stem} ({k}){ext}"
+
+    def _unpack(self, full, journal):
+        exe = shutil.which("7z") or shutil.which("7zz") or shutil.which("7za")
+        if not exe:
+            raise ValueError("7-Zip fehlt – Archiv kann nicht entpackt werden")
+        files = [full] if os.path.isfile(full) else [os.path.join(dp, f) for dp, _d, fs in os.walk(full) for f in fs]
+        target = full if os.path.isdir(full) else os.path.dirname(full)
+        n = 0
+        for f in files:
+            if not FIRST_ARCH_RE.search(os.path.basename(f)):
+                continue
+            r = subprocess.run([exe, "x", "-y", "-p-", "-aos", f"-o{os.path.dirname(f) if os.path.isdir(full) else target}", f],
+                               capture_output=True, text=True, timeout=6 * 3600, check=False)
+            if r.returncode not in (0, 1):
+                raise ValueError("Entpacken fehlgeschlagen (Passwort oder beschädigt?)")
+            n += 1
+        journal.append(["unpack", full])
+        return n > 0
+
+    # ------------------------------------------------------------ Protokoll
+    def entries(self, limit=300):
+        try:
+            with open(LOG, encoding="utf-8") as fh:
+                lines = fh.readlines()
+        except OSError:
+            return []
+        out = []
+        for ln in lines[-limit:]:
+            try:
+                e = json.loads(ln)
+            except ValueError:
+                continue
+            e.pop("journal", None)
+            out.append(e)
+        return list(reversed(out))
+
+    def undo(self, eid):
+        """Verschiebungen zurück in den Download-Ordner; Herkunft-Zeilen entfernen. Reste bleiben im Papierkorb."""
+        with open(LOG, encoding="utf-8") as fh:
+            lines = fh.readlines()
+        keep, target = [], None
+        for ln in lines:
+            try:
+                e = json.loads(ln)
+            except ValueError:
+                continue
+            if e.get("id") == eid and not e.get("undone"):
+                target = e
+                e["undone"] = time.time()
+            keep.append(json.dumps(e, ensure_ascii=False) + "\n")
+        if not target:
+            raise ValueError("Eintrag nicht gefunden")
+        for j in reversed(target.get("journal") or []):
+            if j[0] == "move" and os.path.lexists(j[2]):
+                os.makedirs(os.path.dirname(j[1]), exist_ok=True)
+                self._mv(j[2], self._unique(j[1]), [])
+            elif j[0] == "note":
+                try:
+                    with open(j[1], encoding="utf-8") as fh:
+                        txt = fh.read()
+                    for ln in j[2]:
+                        txt = txt.replace(ln + "\n", "")
+                    if not any(ln.strip() for ln in txt.splitlines()[1:]):
+                        os.remove(j[1])   # nur noch die Überschrift: ganz weg
+                    else:
+                        with open(j[1], "w", encoding="utf-8") as fh:
+                            fh.write(txt)
+                except OSError:
+                    pass
+        for j in target.get("journal") or []:   # leer gewordene neue Ordner (Film, Serie, Album) wieder weg
+            if j[0] == "move":
+                d = os.path.dirname(j[2])
+                try:
+                    if os.path.isdir(d) and not os.listdir(d):
+                        os.rmdir(d)
+                except OSError:
+                    pass
+        with open(LOG + ".tmp", "w", encoding="utf-8") as fh:
+            fh.writelines(keep)
+        os.replace(LOG + ".tmp", LOG)
+        with self.lock:
+            self.state["ignored"].append(target["name"])   # nicht gleich wieder einsortieren
+            self._save()
+        return {"ok": True, "trashed": target.get("trashed", 0)}
+
+    def csv(self):
+        import csv as _csv  # noqa: PLC0415
+        import io  # noqa: PLC0415
+        buf = io.StringIO()
+        w = _csv.writer(buf, delimiter=";")
+        w.writerow(["Zeit", "Art", "Download", "von", "nach", "rückgängig"])
+        for e in self.entries(100000):
+            for m in e.get("moves") or [{"from": "", "to": ""}]:
+                w.writerow([time.strftime("%Y-%m-%d %H:%M", time.localtime(e["t"])), e.get("label"), e.get("name"),
+                            m["from"], m["to"], "ja" if e.get("undone") else ""])
+        return buf.getvalue()
+
+    def status(self):
+        c = self.cfg()
+        cc = dict(c)
+        cc["tmdb"] = bool(c.get("tmdb"))
+        with self.lock:
+            pend = sorted(self.state["pending"].values(), key=lambda p: -p["t"])
+            waiting = len(self.state["seen"])
+        return {"config": cc, "pending": pend, "log": self.entries(150), "waiting": waiting, "busy": self.busy,
+                "last_scan": self.last_scan, "error": self.last_error, "ignored": len(self.state.get("ignored") or []),
+                "baseline": len(self.state.get("baseline") or [])}
