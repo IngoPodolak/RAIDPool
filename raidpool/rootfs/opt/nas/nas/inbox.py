@@ -252,6 +252,38 @@ def guess_episode(rel, folder, season_hint=None):
             "eptitle": titlecase(title_ws).strip(" -"), "group": group_of(base), "source": source_of(base)}
 
 
+class PasswordNeeded(ValueError):
+    """Archiv mit Passwort, keins aus den bekannten Listen passt."""
+    def __init__(self, archive):
+        super().__init__(f"„{os.path.basename(archive)}“ ist mit einem Passwort geschützt – bitte Passwort eingeben")
+        self.archive = archive
+
+
+def jd_passwords():
+    """Passwortliste von JDownloader (Einstellung „Archiv entpacken → Passwörter“), falls dessen App-Ordner lesbar ist."""
+    out = []
+    try:
+        from .fileman import ha_area_path  # noqa: PLC0415
+        base = ha_area_path("addon_configs")
+        import glob  # noqa: PLC0415
+        files = glob.glob(os.path.join(base or "/nonexistent", "*jdownloader*", "cfg",
+                                       "org.jdownloader.extensions.extraction.ExtractionExtension.passwordlist.json"))
+        files += glob.glob(os.path.join(base or "/nonexistent", "*jdownloader*", "cfg",
+                                        "org.jdownloader.extensions.extraction.ExtractionExtension.json"))
+        for f in files:
+            try:
+                with open(f, encoding="utf-8") as fh:
+                    data = json.load(fh)
+            except (OSError, ValueError):
+                continue
+            if isinstance(data, dict):
+                data = data.get("passwordlist") or []
+            out += [str(x) for x in data if isinstance(x, (str, int)) and str(x)]
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
 def ffprobe(path):
     exe = shutil.which("ffprobe")
     if not exe:
@@ -525,9 +557,15 @@ class Inbox:
                     continue   # leer oder Download noch nicht da (z. B. nur Container/Link) – liegen lassen
                 prop = self.plan(c, root, name)
                 self.state["seen"].pop(name, None)
+                applied = False
                 if c.get("auto") and not self._wants_ai(prop, c):
-                    self._apply(prop, c, root)
-                else:
+                    try:
+                        self._apply(prop, c, root)
+                        applied = True
+                    except Exception as err:  # noqa: BLE001 – z. B. Passwort nötig: als Vorschlag stehen lassen
+                        prop["error"] = str(err)
+                        prop["need_pw"] = isinstance(err, PasswordNeeded)
+                if not applied:
                     self.state["pending"][prop["id"]] = prop
                     if self._wants_ai(prop, c):
                         self.ai.enqueue(prop["id"])
@@ -756,11 +794,15 @@ class Inbox:
         exe = shutil.which("7z") or shutil.which("7zz") or shutil.which("7za")
         if not exe:
             return []
-        try:
-            r = subprocess.run([exe, "l", "-slt", "-p-", path], capture_output=True, text=True, timeout=60, check=False)
-        except (OSError, subprocess.TimeoutExpired):
-            return []
-        return [ln[7:].strip() for ln in r.stdout.splitlines() if ln.startswith("Path = ") and ln[7:].strip() != path]
+        rc, out = self._7z(exe, ["l", "-slt", "-p-", path], 60)
+        if rc != 0 and re.search(r"(?i)password|encrypted", out):   # Namen verschlüsselt: mit bekannten Passwörtern
+            for pw in self._passwords():
+                rc, out = self._7z(exe, ["l", "-slt", "-p" + pw, path], 60)
+                if rc == 0:
+                    break
+            else:
+                return ["(verschlüsselt)"]   # Inhalt unbekannt – entpackt wird mit Passwort-Abfrage
+        return [ln[7:].strip() for ln in out.splitlines() if ln.startswith("Path = ") and ln[7:].strip() != path]
 
     def _existing(self, root, base, wanted, alts=()):
         """Vorhandenen Ordner mit gleichem Namen (Schreibweise egal) wiederverwenden."""
@@ -988,7 +1030,7 @@ class Inbox:
             self._save()
             return new
 
-    def place(self, sources, kind, pid, parent, title, src_loc, season=None):
+    def place(self, sources, kind, pid, parent, title, src_loc, season=None, password=None):
         """Dateien/Ordner direkt als Film oder Serie einsortieren – beim Ziehen auf einen Film/eine Serie (Plex).
         Gleiche Regeln wie der Download-Eingang: Umbenennen, Herkunft.txt, Reste in den Papierkorb, Eintrag im Protokoll
         (dort auch Rückgängig)."""
@@ -996,7 +1038,7 @@ class Inbox:
         root = self._root(pid)
         if not parent:
             raise ValueError("Der Ordner liegt direkt in der obersten Ebene des Pools – dort wird nicht einsortiert")
-        moved, skipped, folders, notes = 0, 0, set(), []
+        moved, skipped, folders, notes, locked = 0, 0, set(), [], []
         for it in sources:
             spid, srel = src_loc(it)
             if spid != pid:
@@ -1005,14 +1047,23 @@ class Inbox:
                       season_hint=season)
             prop = self.plan(c2, root, os.path.basename(srel), force=kind, title=title)
             prop["title_override"] = title   # bleibt auch nach dem Entpacken (dort wird neu geplant)
+            prop["password"] = password
             if prop["kind"] != kind or not (prop.get("unpack") or any(a["op"] == "move" for a in prop["actions"])):
                 skipped += 1
                 notes.append(f"{prop['name']}: " + ("keine Folgennummer (z. B. S01E02) im Namen" if kind == "series"
                                                      else "kein Video gefunden"))
                 continue
-            entry = self._apply(prop, c2, root)
+            try:
+                entry = self._apply(prop, c2, root)
+            except PasswordNeeded as err:
+                locked.append({"item": it, "archive": os.path.basename(err.archive)})
+                continue
             moved += len([m for m in entry["moves"] if kind_of(m["to"]) == "video"]) or len(entry["moves"])
             folders |= {os.path.dirname(m["to"]) for m in entry["moves"]}
+        if locked:   # Passwort nötig: die Oberfläche fragt nach und schickt diese Einträge noch einmal
+            return {"ok": bool(moved), "lib": True, "moved": moved, "skipped": skipped, "notes": notes,
+                    "folders": sorted(folders), "need_password": [x["archive"] for x in locked],
+                    "retry": [x["item"] for x in locked], "wrong": bool(password)}
         if not moved and notes:
             raise ValueError("Nichts einsortiert – " + "; ".join(notes[:3]))
         return {"ok": True, "lib": True, "moved": moved, "skipped": skipped, "notes": notes, "folders": sorted(folders)}
@@ -1030,11 +1081,22 @@ class Inbox:
             except Exception as err:  # noqa: BLE001
                 errs.append(f"{p['name']}: {err}")
                 p["error"] = str(err)
+                p["need_pw"] = isinstance(err, PasswordNeeded)
+            p.pop("password", None)
             with self.lock:
                 if not p.get("error"):
                     self.state["pending"].pop(p["id"], None)
         self._save()
         return {"ok": not errs, "done": done, "errors": errs}
+
+    def password(self, pid, pw):
+        """Passwort für ein Archiv im Download-Eingang eingeben und gleich übernehmen."""
+        with self.lock:
+            p = self.state["pending"].get(pid)
+            if not p:
+                raise ValueError("Vorschlag nicht gefunden")
+            p["password"] = str(pw or "")
+        return self.apply([pid])
 
     def skip(self, ids):
         with self.lock:
@@ -1051,7 +1113,7 @@ class Inbox:
         unpacked = None
         for a in p["actions"]:
             if a["op"] == "unpack":
-                unpacked = self._unpack(os.path.join(root, a["from"]), journal)
+                unpacked = self._unpack(os.path.join(root, a["from"]), journal, p.get("password"))
         if unpacked:   # nach dem Entpacken neu planen (die Dateien gibt es jetzt wirklich)
             name = os.path.basename(unpacked) if isinstance(unpacked, str) else p["name"]
             q = self.plan(c, root, name, force=p["kind"], title=p.get("title_override"))
@@ -1143,24 +1205,82 @@ class Inbox:
             k += 1
         return f"{stem} ({k}){ext}"
 
-    def _unpack(self, full, journal):
+    # ------------------------------------------------------------ Archive mit Passwort
+    def _passwords(self, extra=None):
+        own = list(self.app.settings.data.get("inbox_passwords") or [])
+        out = []
+        for pw in ([extra] if extra else []) + own + jd_passwords():
+            if pw and pw not in out:
+                out.append(pw)
+        return out
+
+    def _remember_pw(self, pw):
+        """Eingegebenes Passwort für später merken (nur auf dem Server, nicht in JDownloader)."""
+        if not pw or pw in jd_passwords():
+            return
+        with self.app.settings.lock:
+            lst = [x for x in self.app.settings.data.get("inbox_passwords") or [] if x != pw]
+            self.app.settings.data["inbox_passwords"] = [pw] + lst[:199]
+            self.app.settings.save()
+
+    @staticmethod
+    def _7z(exe, args, timeout=600):
+        try:
+            r = subprocess.run([exe] + args, capture_output=True, text=True, timeout=timeout, check=False)
+            return r.returncode, (r.stdout or "") + (r.stderr or "")
+        except (OSError, subprocess.TimeoutExpired) as err:
+            return 99, str(err)
+
+    def _arch_pw(self, exe, path, extra=None):
+        """Passwort eines Archivs finden: None = keins nötig, sonst das passende. Probiert eingegebenes, gemerkte
+        und die Liste von JDownloader – geprüft an der kleinsten Datei, damit es schnell geht."""
+        rc, out = self._7z(exe, ["l", "-slt", "-p-", path], 120)
+        head_locked = rc != 0 and re.search(r"(?i)password|encrypted", out)
+        target = None
+        if not head_locked:
+            enc, cur = [], {}
+            for ln in out.splitlines() + [""]:
+                if not ln.strip():
+                    if cur.get("Encrypted") == "+" and cur.get("Folder") != "+" and cur.get("Path"):
+                        enc.append((int(cur.get("Size") or 0), cur["Path"]))
+                    cur = {}
+                elif " = " in ln:
+                    k, v = ln.split(" = ", 1)
+                    cur[k.strip()] = v.strip()
+            if not enc:
+                return None
+            target = min(enc)[1]
+        for pw in self._passwords(extra):
+            if head_locked:
+                ok = self._7z(exe, ["l", "-p" + pw, path], 120)[0] == 0
+            else:
+                ok = self._7z(exe, ["t", "-p" + pw, path, target], 1800)[0] == 0
+            if ok:
+                if pw == extra:
+                    self._remember_pw(pw)
+                return pw
+        raise PasswordNeeded(path)
+
+    def _unpack(self, full, journal, password=None):
         exe = shutil.which("7z") or shutil.which("7zz") or shutil.which("7za")
         if not exe:
             raise ValueError("7-Zip fehlt – Archiv kann nicht entpackt werden")
         files = [full] if os.path.isfile(full) else [os.path.join(dp, f) for dp, _d, fs in os.walk(full) for f in fs]
+        firsts = [f for f in files if FIRST_ARCH_RE.search(os.path.basename(f))]
+        pws = {f: self._arch_pw(exe, f, password) for f in firsts}   # vorher: ohne passendes Passwort nichts anfassen
         target = full
         if os.path.isfile(full):   # einzelnes Archiv: in einen eigenen Ordner mit seinem Namen entpacken
             stem = re.sub(r"(?i)(\.part0*1)?\.(zip|rar|7z|tar|tgz|gz|bz2|xz)$", "", os.path.basename(full)) or "Entpackt"
             target = self._unique(os.path.join(os.path.dirname(full), stem))
             os.makedirs(target)
         n = 0
-        for f in files:
-            if not FIRST_ARCH_RE.search(os.path.basename(f)):
-                continue
-            r = subprocess.run([exe, "x", "-y", "-p-", "-aos", f"-o{os.path.dirname(f) if os.path.isdir(full) else target}", f],
+        for f in firsts:
+            pw = pws.get(f)
+            r = subprocess.run([exe, "x", "-y", "-p" + pw if pw else "-p-", "-aos",
+                                f"-o{os.path.dirname(f) if os.path.isdir(full) else target}", f],
                                capture_output=True, text=True, timeout=6 * 3600, check=False)
             if r.returncode not in (0, 1):
-                raise ValueError("Entpacken fehlgeschlagen (Passwort oder beschädigt?)")
+                raise ValueError("Entpacken fehlgeschlagen (Archiv beschädigt oder unvollständig?)")
             n += 1
         journal.append(["unpack", full])
         if os.path.isfile(full):

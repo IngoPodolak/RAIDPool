@@ -1743,7 +1743,7 @@ class FileManager:
             for it in items:
                 if it.get("root") not in self.libs():
                     self._need_write(it.get("root"))
-            return lib.drop(dest.get("path"), items)
+            return lib.drop(dest.get("path"), items, body.get("password") or None)
         r = self._imm_transfer(op, items, dest, bool(body.get("keep")))
         if r:
             return r

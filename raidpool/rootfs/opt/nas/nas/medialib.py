@@ -297,7 +297,7 @@ class MediaLib:
     def search(self, q):
         return []
 
-    def drop(self, path, sources):
+    def drop(self, path, sources, password=None):
         raise ValueError("Hier kann nichts abgelegt werden")
 
     # gemeinsam für das Ablegen: Pool-Ort einer Quelle
@@ -658,7 +658,7 @@ class Plex(MediaLib):
             folder = os.path.dirname(folder)   # Staffelordner: die Serie liegt eine Ebene höher
         return kind, loc[0], os.path.dirname(folder), os.path.basename(folder), sec
 
-    def drop(self, path, sources):
+    def drop(self, path, sources, password=None):
         self.ensure_sync(wait=True)
         kind, pid, parent, title, sec = self._target(path)
         parts = (path or "").strip("/").split("/")
@@ -666,7 +666,7 @@ class Plex(MediaLib):
         if kind == "series" and len(parts) >= 3:   # auf eine Staffel gezogen: gilt, wenn der Name keine Staffel nennt
             m = re.match(r"Staffel (\d+)$", parts[2])
             season = int(m.group(1)) if m else 0 if parts[2] == "Specials" else None
-        done = self.app.inbox.place(sources, kind, pid, parent, title, self._src_loc, season=season)
+        done = self.app.inbox.place(sources, kind, pid, parent, title, self._src_loc, season=season, password=password)
         try:   # Plex den Ordner neu einlesen lassen
             for folder in {d for d in done["folders"]}:
                 ap = self.to_app(pid, folder)
@@ -674,6 +674,9 @@ class Plex(MediaLib):
         except Exception as err:  # noqa: BLE001 – eingeräumt ist schon, nur das Neu-Einlesen fehlt
             log.info("Plex neu einlesen: %s", err)
         self.synced = time.time() - SYNC_EVERY + 45   # gleich danach neu abgleichen
+        if not done["moved"]:
+            done["msg"] = "Passwort nötig"
+            return done
         done["msg"] = (f"{done['moved']} Datei{'en' if done['moved'] != 1 else ''} umbenannt und einsortiert"
                        + (f" – {done['skipped']} übersprungen" if done["skipped"] else "") + " · Plex liest den Ordner neu ein")
         return done
@@ -881,7 +884,7 @@ class Siteloader(MediaLib):
                     n += 1
         return out
 
-    def drop(self, path, sources):
+    def drop(self, path, sources, password=None):
         """Dateien an einen Darsteller übergeben: in den Eingangsordner von Siteloader legen, dort prüfen und einsortieren."""
         self.ensure_sync(wait=True)
         parts = (path or "").strip("/").split("/")
@@ -904,6 +907,27 @@ class Siteloader(MediaLib):
             raise ValueError("Der Sammlungsordner von Siteloader wurde im Pool nicht gefunden")
         pid, base_rel = loc
         root = self._pool_root(pid)
+        # Archive (ZIP/RAR/7z) werden entpackt – vorher das Passwort klären, damit nichts halb verschoben wird
+        from .inbox import FIRST_ARCH_RE, PasswordNeeded  # noqa: PLC0415
+        exe = shutil.which("7z") or shutil.which("7zz") or shutil.which("7za")
+        pws, locked, plain = {}, [], []
+        for it in sources:
+            spid, srel = self._src_loc(it)
+            sfull = os.path.join(self._pool_root(spid), srel)
+            arcs = [sfull] if os.path.isfile(sfull) and FIRST_ARCH_RE.search(os.path.basename(sfull)) else \
+                [os.path.join(dp, f) for dp, _d, fs in os.walk(sfull) for f in fs if FIRST_ARCH_RE.search(f)] if os.path.isdir(sfull) else []
+            if arcs and not exe:
+                raise ValueError("7-Zip fehlt – Archiv kann nicht entpackt werden")
+            try:
+                for a in arcs:
+                    pws[a] = self.app.inbox._arch_pw(exe, a, password)  # noqa: SLF001
+                plain.append(it)
+            except PasswordNeeded as err:
+                locked.append({"item": it, "archive": os.path.basename(err.archive)})
+        if locked and not plain:
+            return {"ok": False, "lib": True, "moved": 0, "msg": "Passwort nötig", "wrong": bool(password),
+                    "need_password": [x["archive"] for x in locked], "retry": [x["item"] for x in locked]}
+        sources = plain
         uid = secrets.token_hex(8)
         dest = os.path.join(root, base_rel, inbox, uid)
         os.makedirs(dest)
@@ -920,6 +944,20 @@ class Siteloader(MediaLib):
                 else:
                     shutil.move(sfull, target)
                 moved.append((sfull, target))
+            for s_, t_ in list(moved):   # Archive im Eingangsordner entpacken (Siteloader nimmt nur Medien, das Archiv bleibt unbeachtet)
+                arcs = [t_] if os.path.isfile(t_) and FIRST_ARCH_RE.search(os.path.basename(t_)) else \
+                    [os.path.join(dp, f) for dp, _d, fs in os.walk(t_) for f in fs if FIRST_ARCH_RE.search(f)] if os.path.isdir(t_) else []
+                for a in arcs:
+                    orig = s_ if a == t_ else os.path.join(s_, os.path.relpath(a, t_))
+                    pw = pws.get(orig)
+                    out = os.path.join(os.path.dirname(a), re.sub(r"(?i)(\.part0*1)?\.(zip|rar|7z)$", "", os.path.basename(a)))
+                    r = self.app.inbox._7z(exe, ["x", "-y", "-p" + pw if pw else "-p-", "-aos", f"-o{out}", a], 6 * 3600)  # noqa: SLF001
+                    if r[0] not in (0, 1):
+                        raise ValueError(f"„{os.path.basename(a)}“ ließ sich nicht entpacken")
+            # Archive (auch weitere Teile) in den Papierkorb von RAIDPool – der Inhalt ist ja jetzt da
+            from .inbox import ARCH_RE  # noqa: PLC0415
+            arch_rel = [os.path.relpath(os.path.join(dp, f), root) for dp, _d, fs in os.walk(dest) for f in fs if ARCH_RE.search(f)]
+
             if not moved:
                 raise ValueError("Nichts zum Übergeben gefunden")
             r = self._req("import", method="POST", body={"person": p["id"], "upload": uid}) or {}
@@ -931,7 +969,15 @@ class Siteloader(MediaLib):
                     pass
             shutil.rmtree(dest, ignore_errors=True)
             raise
+        if arch_rel:   # erst nach erfolgreicher Übergabe
+            try:
+                self.app.fm.delete("pool:" + pid, arch_rel)
+            except Exception as err:  # noqa: BLE001
+                log.info("Siteloader: Archive nicht gelöscht: %s", err)
         self.synced = time.time() - SYNC_EVERY + 60
-        return {"ok": True, "moved": len(moved), "import": r.get("import_id"),
+        res = {"ok": True, "moved": len(moved), "import": r.get("import_id"),
                 "msg": f"{len(moved)} an Siteloader übergeben – {r.get('person') or parts[1]}: wird geprüft, umbenannt und "
                        f"einsortiert (Doppelte werden gelöscht)"}
+        if locked:
+            res.update(need_password=[x["archive"] for x in locked], retry=[x["item"] for x in locked], wrong=bool(password))
+        return res

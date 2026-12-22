@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.56.108 – Archive mit Passwort
+- Geschützte ZIP-, RAR- und 7z-Archive: RAIDPool probiert zuerst die Passwortliste von JDownloader (wenn dessen
+  App-Ordner lesbar ist) und früher eingegebene Passwörter – geprüft an der kleinsten Datei im Archiv, damit es schnell
+  geht. Passt keins, fragt RAIDPool nach dem Passwort: beim Ziehen auf Plex oder Siteloader in einem Fenster, im
+  Download-Eingang mit einem Passwortfeld am Vorschlag. Ein passendes Passwort wird für später gemerkt (nur in den
+  Einstellungen von RAIDPool auf dem Server).
+- Vorher wird nichts verschoben oder entpackt; im automatischen Modus bleibt ein solches Archiv als Vorschlag stehen.
+- Auch beim Ziehen auf einen Darsteller werden Archive jetzt entpackt; die Archive kommen danach in den Papierkorb.
+
 ## 0.56.107 – Ordnernamen und Archive beim Einsortieren
 - Ist eine Datei selbst nicht erkennbar (z. B. Zufallsname oder nur „05 Titel.mkv“), wird es mit dem Ordnernamen
   versucht: „Serie Staffel 2/05 Titel.mkv“ wird zu „Serie S02E05 - Titel“, ein Film in „Titel 2021/xyz.mkv“ zu

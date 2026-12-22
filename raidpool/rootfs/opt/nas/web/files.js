@@ -1784,6 +1784,14 @@
     if (!files.length) return toast("Ordner lassen sich nicht teilen – nur Dateien");
     HOST.postMessage({ cmd: "share", items: files.map((x) => ({ name: x.name, size: x.size || 0, raw: new URL(rawUrl(t.root, x.rel, true), location.href).href })) });
   }
+  async function askPassword(names, wrong) {
+    const a = await modal(`<h3>🔒 Passwort nötig</h3>
+      <p><b class="notr">${(names || []).slice(0, 3).map(esc).join(", ")}</b> ${(names || []).length > 1 ? "sind" : "ist"} mit einem Passwort geschützt.</p>
+      <p class="muted small">${wrong ? '<b style="color:var(--bad,#e5484d)">Das Passwort passt nicht.</b> ' : ""}Geprüft wurden schon die Passwortliste von JDownloader und früher eingegebene Passwörter. Ein passendes Passwort merkt sich RAIDPool für das nächste Mal.</p>
+      <input type="text" name="pw" autocomplete="off" spellcheck="false" class="notr" placeholder="Passwort">
+      <div class="fm-mact"><button class="fm-btn" data-r="cancel">Abbrechen</button><button class="fm-btn primary" data-r="ok">Entpacken</button></div>`);
+    return a && a.v === "ok" && a.form.pw ? a.form.pw : null;
+  }
   async function libDrop(items, dest) {
     const target = base(dest.path) || rootOf(dest.root).name;
     const sl = dest.root === "siteloader";
@@ -1795,7 +1803,14 @@
       <div class="fm-mact"><button class="fm-btn primary" data-r="ok">${sl ? "Übergeben" : "Einsortieren"}</button><button class="fm-btn" data-r="cancel">Abbrechen</button></div>`);
     if (!a || a.v !== "ok") return;
     try {
-      const r = await api("fm/transfer", { op: "move", items, dest });
+      let r = await api("fm/transfer", { op: "move", items, dest });
+      while (r.need_password && r.retry && r.retry.length) {   // Archiv mit Passwort, keins aus den Listen passt
+        if (r.moved) toast(r.msg || "Teilweise erledigt");
+        const pw = await askPassword(r.need_password, r.wrong);
+        if (pw == null) { if (!r.moved) toast("Abgebrochen – nichts verschoben"); break; }
+        r = await api("fm/transfer", { op: "move", items: r.retry, dest, password: pw });
+      }
+      if (r.need_password) return;
       toast(r.msg || "Erledigt");
       if (r.notes && r.notes.length) setTimeout(() => toast(r.notes.slice(0, 2).join(" · ")), 2500);
       if (fm.clip && fm.clip.op === "move") fm.clip = null;
