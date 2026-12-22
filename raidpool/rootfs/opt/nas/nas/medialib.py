@@ -661,7 +661,12 @@ class Plex(MediaLib):
     def drop(self, path, sources):
         self.ensure_sync(wait=True)
         kind, pid, parent, title, sec = self._target(path)
-        done = self.app.inbox.place(sources, kind, pid, parent, title, self._src_loc)
+        parts = (path or "").strip("/").split("/")
+        season = None
+        if kind == "series" and len(parts) >= 3:   # auf eine Staffel gezogen: gilt, wenn der Name keine Staffel nennt
+            m = re.match(r"Staffel (\d+)$", parts[2])
+            season = int(m.group(1)) if m else 0 if parts[2] == "Specials" else None
+        done = self.app.inbox.place(sources, kind, pid, parent, title, self._src_loc, season=season)
         try:   # Plex den Ordner neu einlesen lassen
             for folder in {d for d in done["folders"]}:
                 ap = self.to_app(pid, folder)

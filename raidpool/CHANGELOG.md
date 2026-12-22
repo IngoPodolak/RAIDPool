@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.56.107 – Ordnernamen und Archive beim Einsortieren
+- Ist eine Datei selbst nicht erkennbar (z. B. Zufallsname oder nur „05 Titel.mkv“), wird es mit dem Ordnernamen
+  versucht: „Serie Staffel 2/05 Titel.mkv“ wird zu „Serie S02E05 - Titel“, ein Film in „Titel 2021/xyz.mkv“ zu
+  „Titel (2021)“. Beim Ziehen auf eine Staffel gilt diese Staffel, wenn der Name keine nennt. Gilt auch im
+  Download-Eingang.
+- ZIP-, RAR- und 7z-Dateien werden beim Einsortieren von Filmen, Serien und Musik vorher entpackt – auch einzelne
+  Archive (in einen eigenen Ordner), das Archiv kommt danach in den Papierkorb.
+
 ## 0.56.106 – Plex und Siteloader im Dateimanager
 - Neu unter „Mediatheken“ im Dateimanager: **Plex** und **Siteloader**, aufgebaut wie die Immich-Anbindung. RAIDPool
   findet beide Apps in Home Assistant selbst (Plex-Zugang aus dessen Einstellungen, Siteloader-Schlüssel aus dem

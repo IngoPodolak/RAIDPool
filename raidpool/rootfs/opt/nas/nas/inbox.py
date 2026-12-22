@@ -203,6 +203,55 @@ def parse_episode(name):
             "eptitle": titlecase(ep_ws).strip(" -"), "group": group_of(stem), "source": source_of(stem)}
 
 
+SEASON_WORD_RE = re.compile(r"(?:\bstaffel|\bseason|\bseries|\bS)[ ._-]*0*(\d{1,2})\b", re.I)
+EPNUM_RE = re.compile(r"(?:\b(?:e|ep|episode|folge|teil|part)[ ._-]*)0*(\d{1,3})\b", re.I)
+
+
+def guess_episode(rel, folder, season_hint=None):
+    """Folge erkennen – erst am Dateinamen, dann mit den Ordnernamen (z. B. „Serie S02/05 Titel.mkv“ oder
+    „Serie Staffel 2/Folge 5.mkv“). Fehlt die Staffel überall, zählt die Staffel, auf die gezogen wurde."""
+    base = os.path.basename(rel)
+    pe = parse_episode(base)
+    if pe:
+        return pe
+    dirs = [d for d in [folder] + rel.replace("\\", "/").split("/")[:-1] if d]
+    joined = " ".join(dirs[-2:] + [base])
+    pe = parse_episode(joined)
+    if pe:
+        if not pe["show"]:
+            pe["show"] = (parse_episode(folder) or {}).get("show") or ""
+        return pe
+    season = None
+    for d in reversed(dirs):
+        m = SEASON_WORD_RE.search(re.sub(r"[._]+", " ", d))
+        if m:
+            season = int(m.group(1))
+            break
+    if season is None:
+        season = season_hint
+    stem = re.sub(r"[._]+", " ", os.path.splitext(base)[0])
+    m = EPNUM_RE.search(stem)
+    if not m:   # nur eine Zahl im Namen (z. B. „05 Der Anfang“), aber keine Jahreszahl oder Auflösung
+        nums = [x for x in re.findall(r"(?<![\dx])(\d{1,3})(?![\dp])", stem) if not re.fullmatch(r"26[45]|480|576|720", x)]
+        m = re.search(r"(?<![\dx])0*(%s)(?![\dp])" % nums[0], stem) if len(nums) == 1 else None
+    if season is None or not m:
+        return None
+    ep = int(m.group(1))
+    if not 0 < ep < 400:
+        return None
+    rest = stem[m.end():].strip(" -_")
+    title_ws = []
+    for w in rest.split():
+        if is_tag(w) or YEAR_RE.match(w):
+            break
+        title_ws.append(w)
+    show_src = next((d for d in dirs if not re.fullmatch(r"(?i)\s*(staffel|season|s)\s*\d+\s*", d)), "")
+    show = re.split(r"(?i)[ ._-]+(?:staffel|season|s)[ ._-]*\d", show_src)[0] if show_src else ""
+    show_words = [w for w in re.sub(r"[._]+", " ", show).split() if not is_tag(w)]
+    return {"show": titlecase(show_words).strip(" -"), "year": None, "season": season, "ep": ep, "ep2": None,
+            "eptitle": titlecase(title_ws).strip(" -"), "group": group_of(base), "source": source_of(base)}
+
+
 def ffprobe(path):
     exe = shutil.which("ffprobe")
     if not exe:
@@ -661,9 +710,9 @@ class Inbox:
         """Folgen einer Serie: (fast) alle Videos haben S01E02 o. Ä. und gehören zur selben Serie; Folgen sind nicht
         nur ein paar Minuten lang. Gemischte Sammelordner sind keine Serie."""
         if not vids:
-            eps = [parse_episode(os.path.basename(x)) for x in inner]
-            return bool(inner) and all(eps) and len({norm(e["show"]) for e in eps if e["show"]}) <= 1
-        eps = [parse_episode(os.path.basename(r)) or parse_episode(name) for r, _f in vids]
+            eps = [guess_episode(x, name) for x in inner if kind_of(x) == "video"]
+            return bool(eps) and all(eps) and len({norm(e["show"]) for e in eps if e["show"]}) <= 1
+        eps = [guess_episode(r, name) or parse_episode(name) for r, _f in vids]
         if not all(eps):
             return False
         shows = {norm(e["show"]) for e in eps if e["show"]}
@@ -774,6 +823,12 @@ class Inbox:
         pm = parse_movie(base_name)
         if vids and not prop["dir"]:
             pm = parse_movie(vids[0][0])
+        elif prop["dir"] and len(vids) == 1:
+            pf = parse_movie(os.path.basename(vids[0][0]))
+            if not pm["year"] and pf["year"]:          # Ordnername ohne Jahr, Datei mit: die Datei ist aussagekräftiger
+                pm = pf
+            elif pm["year"] and not pm["edition"] and pf["edition"]:
+                pm["edition"] = pf["edition"]
         t = self._tmdb(c, "movie", pm["title"], pm["year"])
         # TMDB-Titel nur übernehmen, wenn er sicher derselbe Film ist (gleiches Jahr ±1 oder gleicher Titel)
         if t and t.get("title") and ((pm["year"] and t.get("year") and abs(t["year"] - pm["year"]) <= 1)
@@ -817,7 +872,8 @@ class Inbox:
         keep = set()
         show_folder = None
         for r, _f in sorted(vids):
-            pe = parse_episode(os.path.basename(r)) or parse_episode(prop["name"])
+            pe = guess_episode(r, prop["name"] if prop["dir"] else "", c.get("season_hint")) \
+                or (parse_episode(prop["name"]) if len(vids) == 1 else None)
             if not pe:
                 continue
             outer = parse_episode(prop["name"]) or {}
@@ -932,7 +988,7 @@ class Inbox:
             self._save()
             return new
 
-    def place(self, sources, kind, pid, parent, title, src_loc):
+    def place(self, sources, kind, pid, parent, title, src_loc, season=None):
         """Dateien/Ordner direkt als Film oder Serie einsortieren – beim Ziehen auf einen Film/eine Serie (Plex).
         Gleiche Regeln wie der Download-Eingang: Umbenennen, Herkunft.txt, Reste in den Papierkorb, Eintrag im Protokoll
         (dort auch Rückgängig)."""
@@ -945,9 +1001,11 @@ class Inbox:
             spid, srel = src_loc(it)
             if spid != pid:
                 raise ValueError(f"„{os.path.basename(srel)}“ liegt in einem anderen Pool als das Ziel")
-            c2 = dict(c, pool=pid, src=os.path.dirname(srel), movies=parent, series=parent, auto=False)
+            c2 = dict(c, pool=pid, src=os.path.dirname(srel), movies=parent, series=parent, auto=False, unpack=True,
+                      season_hint=season)
             prop = self.plan(c2, root, os.path.basename(srel), force=kind, title=title)
-            if prop["kind"] != kind or not any(a["op"] == "move" for a in prop["actions"]):
+            prop["title_override"] = title   # bleibt auch nach dem Entpacken (dort wird neu geplant)
+            if prop["kind"] != kind or not (prop.get("unpack") or any(a["op"] == "move" for a in prop["actions"])):
                 skipped += 1
                 notes.append(f"{prop['name']}: " + ("keine Folgennummer (z. B. S01E02) im Namen" if kind == "series"
                                                      else "kein Video gefunden"))
@@ -995,8 +1053,13 @@ class Inbox:
             if a["op"] == "unpack":
                 unpacked = self._unpack(os.path.join(root, a["from"]), journal)
         if unpacked:   # nach dem Entpacken neu planen (die Dateien gibt es jetzt wirklich)
-            q = self.plan(c, root, p["name"], force=p["kind"], title=p.get("title_override"))
+            name = os.path.basename(unpacked) if isinstance(unpacked, str) else p["name"]
+            q = self.plan(c, root, name, force=p["kind"], title=p.get("title_override"))
             p["actions"] = [a for a in q["actions"] if a["op"] != "unpack"]
+            if isinstance(unpacked, str):   # das Archiv selbst und den Entpack-Ordner danach in den Papierkorb
+                p["actions"] += [{"op": "trash", "from": p["src"]}]
+                if not any(a["op"] == "trash" and a.get("dir") and a["from"] == q["src"] for a in p["actions"]):
+                    p["actions"].append({"op": "trash", "from": q["src"], "dir": True})
             for a in p["actions"]:
                 if a["op"] == "trash" and ARCH_RE.search(a["from"]):
                     a["archive"] = True
@@ -1085,7 +1148,11 @@ class Inbox:
         if not exe:
             raise ValueError("7-Zip fehlt – Archiv kann nicht entpackt werden")
         files = [full] if os.path.isfile(full) else [os.path.join(dp, f) for dp, _d, fs in os.walk(full) for f in fs]
-        target = full if os.path.isdir(full) else os.path.dirname(full)
+        target = full
+        if os.path.isfile(full):   # einzelnes Archiv: in einen eigenen Ordner mit seinem Namen entpacken
+            stem = re.sub(r"(?i)(\.part0*1)?\.(zip|rar|7z|tar|tgz|gz|bz2|xz)$", "", os.path.basename(full)) or "Entpackt"
+            target = self._unique(os.path.join(os.path.dirname(full), stem))
+            os.makedirs(target)
         n = 0
         for f in files:
             if not FIRST_ARCH_RE.search(os.path.basename(f)):
@@ -1096,6 +1163,10 @@ class Inbox:
                 raise ValueError("Entpacken fehlgeschlagen (Passwort oder beschädigt?)")
             n += 1
         journal.append(["unpack", full])
+        if os.path.isfile(full):
+            if not n:
+                shutil.rmtree(target, ignore_errors=True)
+            return target if n else False
         return n > 0
 
     # ------------------------------------------------------------ Protokoll
