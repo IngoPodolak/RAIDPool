@@ -14,6 +14,7 @@
     folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
     share: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 11.5a1.5 1.5 0 1 0 0-.01M9 17a3 3 0 0 1 6 0",
     image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01",
+    person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0",
     video: "M4 6h12v12H4zM16 10l5-3v10l-5-3",
     audio: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
     pdf: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4",
@@ -108,7 +109,7 @@
     const b = Math.max(10, Math.round(size * 0.55));
     return `<span class="fm-fwrap" style="width:${size}px;height:${size}px">${baseIco}<i class="fm-fbadge" style="--b:${ty.c};width:${b}px;height:${b}px">${svgPlain(ty.g, Math.round(b * 0.66))}</i></span>`;
   };
-  const rootIco = (r) => (r.kind === "immich" ? "image" : r.kind === "cloud" ? ({ onedrive: "onedrive", drive: "gdrive" }[r.provider] || "cloud") : r.kind);
+  const rootIco = (r) => (r.kind === "immich" ? "image" : r.kind === "lib" ? (r.icon === "person" ? "person" : "video") : r.kind === "cloud" ? ({ onedrive: "onedrive", drive: "gdrive" }[r.provider] || "cloud") : r.kind);
   const join = (a, b) => (a ? a + "/" + b : b);
   const parent = (p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
   const base = (p) => (p.includes("/") ? p.slice(p.lastIndexOf("/") + 1) : p);
@@ -119,7 +120,11 @@
   const mbase = (root) => (window.rpMediaBase && location.host === "raidpool.offline" && !String(root || "").startsWith("local:") ? window.rpMediaBase + "/" : "");
   const rawUrl = (root, path, dl) => !dl && window.rpLocalHosts && window.rpLocalHosts[root] ? window.rpLocalHosts[root] + String(path || "").split("/").map(encodeURIComponent).join("/")
     : (dl ? "" : mbase(root)) + "api/fm/raw?" + q({ root, path, dl: dl ? 1 : null });
-  const thumbUrl = (root, path, size = 320) => mbase(root) + "api/fm/thumb?" + q({ root, path, size });
+  // Mediatheken (Plex, Siteloader): Cover/Szenen-/Profilbilder kommen aus der App
+  const isLib = (root) => (fm.roots || []).some((r) => r.id === root && r.kind === "lib");
+  const libUrl = (root, key, size = 320) => mbase(root) + "api/fm/libthumb?" + q({ root, key, size });
+  const thumbUrl = (root, path, size = 320) => { const k = fm.libTh && fm.libTh[root + "|" + path];
+    return k ? libUrl(root, k, size) : mbase(root) + "api/fm/thumb?" + q({ root, path, size }); };
   // Immich: Cover und Gesichter
   const immUrl = (id, person, size = 320) => mbase("immich") + "api/fm/immthumb?" + q({ id, person, size });
   // gehört dieser Ort zur Immich-Bibliothek? (dann löschen/umbenennen/verschieben über Immich)
@@ -310,6 +315,9 @@
       }
       const r = await api("fm/list?" + q({ root: t.root, path: t.path, hidden: LS.get("hidden", false) ? 1 : null }));
       t.archive = !!r.archive; t.imm = r.immich || null;
+      if (r.lib && t._libfPath !== t.root + "|" + t.path) { t.libf = {}; t._libfPath = t.root + "|" + t.path; }
+      t.lib = r.lib || null;
+      if (r.lib) { fm.libTh = fm.libTh || {}; for (const x of r.items) if (x.thumb) fm.libTh[t.root + "|" + join(t.path, x.name)] = x.thumb; }
       t.items = r.items.map((x) => Object.assign(x, { rel: join(t.path, x.name), _root: t.root })).filter((x) => !isGhost(t.root, x.rel));
       t.writable = r.writable;
       t.mirror = r.mirror || null;
@@ -421,6 +429,7 @@
       else if (t._ftView) { t.view = LS.get("view", "details"); t._ftView = false; }
     }
     if (root === "immich") { t.view = immAssets(path) ? "photos" : "tiles"; t._immView = true; t.media = null; }
+    else if (isLib(root)) { t.view = "tiles"; t._immView = true; t.media = null; }
     else if (t._immView) { t.view = LS.get("view", "details"); t._immView = false; t.media = null; }
     fm.active = i; fm._navAt = Date.now();
     if (root && root !== PC && root !== TRASH && !mobile()) { openTreeTo(root, path + "/x"); }   // Baum links bis zum Ziel aufklappen
@@ -612,8 +621,17 @@
     for (const x of s) if (x._subs && !subOpen(t, x)) for (const y of x._subs) if (!seen.has(y.rel)) { seen.add(y.rel); out.push(y); }
     return out;
   }
+  function libMatch(t, x) {   // Filter der Mediatheken (Genre, Jahrzehnt, Status, Darsteller …): je Gruppe eines der gewählten
+    for (const [k, vs] of Object.entries(t.libf || {})) {
+      if (!vs || !vs.length) continue;
+      const have = (x.facets || {})[k] || [];
+      if (!vs.some((v) => have.includes(v))) return false;
+    }
+    return true;
+  }
   function visible(t) {
-    const src = t.search ? t.search.results.map((x) => Object.assign(x, { rel: x.path })) : t.items;
+    let src = t.search ? t.search.results.map((x) => Object.assign(x, { rel: x.path })) : t.items;
+    if (t.lib && !t.search && t.libf) src = src.filter((x) => libMatch(t, x));
     let list = sorted(t, src);
     pairUp(list);
     // RAW direkt unter ihr normales Bild – außer beim Sortieren/Gruppieren nach Dateityp
@@ -648,7 +666,10 @@
   const LOCALDOCTH = /\.(pdf|docx?|xlsx?|pptx?|ppsx|odt|ods|odp|rtf|psd|ai|eps|svg|stl|3mf|obj|epub|txt|md)$/i;
   const hasTh = (t, x) => !x.dir && (x.kind === "image" || (x.kind === "video" && vOk(x)) || DOCTH.test(x.name) || (String(t.root || "").startsWith("local:") && LOCALDOCTH.test(x.name)));
   function tileTh(t, x) {
-    if (t.root === "immich" && x.dir && (x.cover || x.face)) return `<div class="fm-th hasimg ${x.face ? "fm-thface" : "fm-thcover"}"><img loading="lazy" decoding="async" src="${x.face ? immUrl(null, x.face) : immUrl(x.cover, null)}" alt="" onerror="this.parentNode.classList.remove('hasimg');this.remove()"><span class="fm-thico">${fico(x, tileIco())}</span>${x.count != null || x.sub ? `<span class="fm-immcnt">${[x.sub, x.count != null ? fmtNum(x.count) : ""].filter(Boolean).join(" · ")}</span>` : ""}`;
+    if (x.thumb && isLib(t.root)) {
+      const cnt = x.count != null || (x.dir && x.sub) ? `<span class="fm-immcnt">${[x.dir ? x.sub : "", x.count != null ? fmtNum(x.count) : ""].filter(Boolean).map(esc).join(" · ")}</span>` : "";
+      return `<div class="fm-th hasimg ${x.face ? "fm-thface" : x.poster ? "fm-thcover fm-thposter" : x.wide ? "fm-thcover fm-thwide" : "fm-thcover"}"><img loading="lazy" decoding="async" src="${libUrl(t.root, x.thumb, x.poster ? 640 : 320)}" alt="" onerror="this.parentNode.classList.remove('hasimg');this.remove()"><span class="fm-thico">${fico(x, tileIco())}</span>${x.seen ? '<span class="fm-libseen" title="Gesehen">✓</span>' : ""}${cnt}`;
+    }    if (t.root === "immich" && x.dir && (x.cover || x.face)) return `<div class="fm-th hasimg ${x.face ? "fm-thface" : "fm-thcover"}"><img loading="lazy" decoding="async" src="${x.face ? immUrl(null, x.face) : immUrl(x.cover, null)}" alt="" onerror="this.parentNode.classList.remove('hasimg');this.remove()"><span class="fm-thico">${fico(x, tileIco())}</span>${x.count != null || x.sub ? `<span class="fm-immcnt">${[x.sub, x.count != null ? fmtNum(x.count) : ""].filter(Boolean).join(" · ")}</span>` : ""}`;
     const th = hasTh(t, x);
     if (th) return `<div class="fm-th hasimg"><img loading="lazy" decoding="async" src="${thumbUrl(t.root, x.rel)}" alt="" onerror="this.parentNode.classList.remove('hasimg');this.remove()"><span class="fm-thico">${fico(x, tileIco())}</span><span class="fm-tbadge">${fico(x, 16)}</span>`;
     if (x.dir) {
@@ -989,7 +1010,7 @@
       out.push(`<a class="fm-tn fm-binside ${cur === TRASH + "|" ? "on" : ""}" style="padding-left:6px" data-a="tree-go" data-root="${TRASH}" data-path="" data-drop="trash" title="Papierkorb – Gelöschtes zurückholen">
         <span class="fm-chev"></span>${svg("trash", 16)}<span class="fm-tl">Papierkorb</span>${T && T.total ? `<span class="fm-tm">${fmtBytes(T.total)}</span>` : ""}</a>`);
     }
-    const secs = [[window.rpAndroid ? "Dieses Gerät" : "Dieser PC", (r) => r.local && !r.cloud], ["Cloud", (r) => (r.local && r.cloud) || (!r.local && r.kind === "cloud")], ["Meine Freigaben", (r) => !r.local && r.kind === "share"], ["Home Assistant", (r) => !r.local && r.kind === "ha"], ["Fotos (Immich)", (r) => r.kind === "immich"], ["Pools", (r) => !r.local && r.kind === "pool"], ["Weitere Platten", (r) => !r.local && (r.kind === "disk" || r.kind === "usb")], ["Netzwerk", (r) => !r.local && r.kind === "net"]];
+    const secs = [[window.rpAndroid ? "Dieses Gerät" : "Dieser PC", (r) => r.local && !r.cloud], ["Cloud", (r) => (r.local && r.cloud) || (!r.local && r.kind === "cloud")], ["Meine Freigaben", (r) => !r.local && r.kind === "share"], ["Home Assistant", (r) => !r.local && r.kind === "ha"], ["Fotos (Immich)", (r) => r.kind === "immich"], ["Mediatheken", (r) => r.kind === "lib"], ["Pools", (r) => !r.local && r.kind === "pool"], ["Weitere Platten", (r) => !r.local && (r.kind === "disk" || r.kind === "usb")], ["Netzwerk", (r) => !r.local && r.kind === "net"]];
     for (const [title, f] of secs) {
       const rs = fm.roots.filter(f); if (!rs.length) continue;
       blk("sec:" + title); const pcHere = title === "Dieser PC" || (!window.rpHost && !pcSec); if (pcHere) pcSec = true;
@@ -1297,6 +1318,19 @@
     return `${fmtNum(all.length)} Elemente${t.search ? ` gefunden${t.search.content ? ` (davon ${fmtNum(t.search.content)} im Inhalt)` : ""}${t.search.image ? ` (${fmtNum(t.search.image)} über den Bildinhalt)` : ""}${t.search.source === "immich" ? " – Suche nach Bildinhalt in Immich" : ""}${t.search.source === "index" ? " (Index)" : ""}${t.search.partial ? " – Suche abgebrochen, zu viele Ordner" : ""}` : ""}` +
       (s.length ? ` · ${fmtNum(s.length)} ausgewählt${size ? " · " + fmtBytes(size) : ""}` : "") + (t.writable === false || fm.readOnly ? ` · <span class="fm-ro">nur lesen</span>` : "");
   }
+  function libHead(t) {
+    const h = t.lib && t.lib.head; if (!h) return "";
+    return `<div class="fm-immhead fm-libhead">${h.thumb ? `<img class="${h.face ? "fm-immface" : "fm-libposter"}" src="${libUrl(t.root, h.thumb, 640)}" alt="" onerror="this.remove()">` : ""}
+      <div><div class="fm-immtitle notr">${esc(h.title || base(t.path))}</div><div class="muted">${[h.kind, ...(h.meta || [])].filter(Boolean).map(esc).join(" · ")}</div>
+      ${h.text ? `<div class="fm-libtext">${esc(h.text)}</div>` : ""}${t.lib.drop ? `<div class="muted small">${t.root === "siteloader" ? "Dateien hierher ziehen: Siteloader prüft sie, benennt sie um und sortiert sie bei diesem Darsteller ein." : "Dateien hierher ziehen: Sie werden umbenannt und in diesen Ordner einsortiert – wie beim Download-Eingang."}</div>` : ""}</div></div>`;
+  }
+  function libChips(t) {
+    const fs = (t.lib && t.lib.facets) || []; if (!fs.length) return "";
+    const on = t.libf || {};
+    const any = Object.values(on).some((v) => v && v.length);
+    return `<div class="fm-libchips">${fs.map((f) => `<div class="fm-libgrp"><span class="fm-libgl">${esc(f.label)}</span>${f.values.slice(0, f.key === "genre" || f.key === "person" ? 24 : 40).map(([v, n]) =>
+      `<button class="fm-libchip${(on[f.key] || []).includes(v) ? " on" : ""}" data-a="libf" data-k="${esc(f.key)}" data-v="${esc(v)}">${esc(v)} <small>${fmtNum(n)}</small></button>`).join("")}</div>`).join("")}${any ? `<button class="fm-libchip clr" data-a="libf" data-k="" data-v="">Filter zurücksetzen</button>` : ""}</div>`;
+  }
   function body(t, i) {
     if (t.error) return `<div class="fm-empty">⚠️ ${esc(t.error)}</div>`;
     if (t.root === PC) return pcView();
@@ -1306,7 +1340,9 @@
     if (t.view === "photos") return photosView(t);
     if (t.view === "media") return mediaView(t);
     const list = visible(t);
+    const libTop = t.lib && !t.search ? libHead(t) + libChips(t) : "";
     if (!list.length && t.loading) return `<div style="padding:8px 12px">${Array.from({ length: 8 }, (_, i) => `<div class="skel" style="height:28px;margin:8px 0;width:${90 - (i % 3) * 15}%;border-radius:10px"></div>`).join("")}</div>`;
+    if (!list.length && t.lib && !t.search) return libHead(t) + libChips(t) + `<div class="fm-empty">${t.loading ? "Lädt …" : Object.values(t.libf || {}).some((v) => v && v.length) ? "Nichts passt zu den gewählten Filtern." : "Hier ist noch nichts."}${t.lib.drop ? `<br><span class="muted">Dateien aus einem anderen Bereich hierher ziehen zum Einsortieren.</span>` : ""}</div>`;
     if (!list.length) return `<div class="fm-empty">${t.loading ? "Lädt …" : t.search ? "Nichts gefunden." : "Dieser Ordner ist leer."}<br><span class="muted">Dateien hierher ziehen zum Hochladen.</span></div>`;
     const shown = list.slice(0, t.limit);
     const more = list.length > t.limit ? `<button class="fm-btn soft fm-more" data-a="more">Weitere ${fmtNum(list.length - t.limit)} anzeigen</button>` : "";
@@ -1321,13 +1357,13 @@
       : x._of ? `<span class="fm-rawtag raw" title="Gehört zu ${esc(x._of.name)}">${esc(subLabel(x))}</span>` : "");
     const selC = (x) => pairC(x) + (t.sel.has(x.rel) ? " sel" : "") + (fm.clip && fm.clip.op === "move" && fm.clip.items.some((c) => c.root === t.root && c.path === x.rel) ? " cut" : "");
     // Ziehen wie im Windows-Explorer: in Liste und Details nur am Symbol oder Namen – sonst zieht man ein Auswahlrechteck
-    const attrs = (x, rowDrag) => `data-rel="${esc(x.rel)}" ${rowDrag ? 'draggable="true"' : ""} ${x.dir ? 'data-drop="item"' : ""}`;
+    const attrs = (x, rowDrag) => `data-rel="${esc(x.rel)}" ${rowDrag ? 'draggable="true"' : ""} ${x.dir && (!isLib(t.root) || x.drop) ? 'data-drop="item"' : ""}`;
     const chk = (x) => `<span class="fm-cb" data-a="cb" role="checkbox" aria-checked="${t.sel.has(x.rel)}"></span>`;
     if (t.view !== "details") t._locCol = false;
     if (t.view === "tiles") {
-      return `<div class="fm-tiles">${shown.map((x) => x.head ? head(x) : `<div class="fm-tile${selC(x)}" ${attrs(x, true)}>${chk(x)}
+      return libTop + `<div class="fm-tiles${t.lib ? " fm-libtiles" : ""}">${shown.map((x) => x.head ? head(x) : `<div class="fm-tile${selC(x)}" ${attrs(x, true)}>${chk(x)}
         ${tileTh(t, x)}${x.kind === "video" ? `<span class="fm-vplay">▶</span>` : ""}</div>
-        <div class="fm-tn2 notr" title="${esc(x.name)}">${esc(dname(x))}</div>${rawTag(x)}<div class="fm-tsub">${x.dir ? "Ordner" : fmtBytes(x.size)}</div></div>`).join("")}</div>${more}`;
+        <div class="fm-tn2 notr" title="${esc(x.name)}">${esc(dname(x))}</div>${rawTag(x)}<div class="fm-tsub">${isLib(t.root) && (x.sub || x.dir) ? esc(x.dir ? (x.poster ? "" : x.sub || "") : x.sub) || (x.dir ? "" : fmtBytes(x.size)) : x.dir ? "Ordner" : fmtBytes(x.size)}</div></div>`).join("")}</div>${more}`;
     }
     if (PHONE() && (t.view === "list" || t.view === "details")) {
       const cl = (x) => (x.dev ? `<span class="ph-st dev" title="Offline auf diesem Gerät">${window.rpLoc ? rpLoc.D(x.dev, 14) : svg("check", 13)}</span>`
@@ -1509,6 +1545,7 @@
       if (d.ft && window.ftBtn) kv("Inhaltssuche", window.ftBtn({ pool: d.ft.pool, path: d.path, own: d.ft.own ?? null, inh: d.ft.inherited,
         after: () => { fm.infoData = null; loadInfo(); } }));
       if (d.immich) rows.push(immInfo(d.immich));
+      if (d.libinfo) rows.push(libInfo(d.libinfo, d.root));
       { const it0 = filesOf(t).find((y) => y.rel === d.path); if (it0 && it0._raw) kv("RAW dazu", `<span class="notr">${esc(it0._raw.name)}</span>`); if (it0 && it0._rawOf) kv("Gehört zu", `<span class="notr">${esc(it0._rawOf.name)}</span>`); }
     } else if (fm.itab === "details") {
       if (d.dir) { kv("Dateien", fmtNum(d.files)); kv("Unterordner", fmtNum(d.dirs)); kv("Größe gesamt", fmtBytes(d.size)); }
@@ -1542,6 +1579,17 @@
     void t;
   }
   // Angaben aus Immich: Personen, Ort mit Karte, Erkanntes, Favorit/Bewertung, Alben
+  function libInfo(m, rootId) {   // Plex/Siteloader: Titel, Inhalt, Status
+    const SRC = { geladen: "Geladen", importiert: "Importiert", andere: "Andere Quelle", gefunden: "Gefunden" };
+    const bits = [m.kind, m.dur ? Math.round(m.dur / 60) + " min" : "", typeof m.rating === "number" ? "★ " + m.rating.toFixed(1) : "",
+      m.seen === true ? "Gesehen" : m.seen === false ? "Ungesehen" : "", m.source ? SRC[m.source] || m.source : "",
+      m.taken ? new Date(m.taken * 1000).toLocaleDateString() : ""].filter(Boolean);
+    return `<div class="fm-immbox">${m.thumb ? `<img class="${m.person ? "fm-immface" : "fm-libposter"}" src="${libUrl(rootId, m.thumb, 320)}" alt="" onerror="this.remove()">` : ""}
+      ${m.title ? `<div class="notr"><b>${esc(m.title)}</b></div>` : ""}<div class="muted small">${bits.map(esc).join(" · ")}</div>
+      ${(m.genres || []).length ? `<div class="small">${m.genres.map(esc).join(", ")}</div>` : ""}
+      ${m.orig ? `<div class="small muted notr">Originalname: ${esc(m.orig)}</div>` : ""}
+      ${m.summary ? `<div class="small">${esc(m.summary)}</div>` : ""}</div>`;
+  }
   function immInfo(m) {
     const chip = (path, label, img) => `<a class="fm-immchip" data-a="tree-go" data-root="immich" data-path="${esc(path)}">${img || ""}<span class="notr">${esc(label)}</span></a>`;
     const place = [m.city, m.state, m.country].filter(Boolean);
@@ -1736,6 +1784,24 @@
     if (!files.length) return toast("Ordner lassen sich nicht teilen – nur Dateien");
     HOST.postMessage({ cmd: "share", items: files.map((x) => ({ name: x.name, size: x.size || 0, raw: new URL(rawUrl(t.root, x.rel, true), location.href).href })) });
   }
+  async function libDrop(items, dest) {
+    const target = base(dest.path) || rootOf(dest.root).name;
+    const sl = dest.root === "siteloader";
+    const n = items.length;
+    const a = await modal(`<h3>${sl ? "An Siteloader übergeben" : "In Plex einsortieren"}</h3>
+      <p><b class="notr">${n === 1 ? esc(base(items[0].path)) : n + " Elemente"}</b> → <b class="notr">${esc(target)}</b></p>
+      <p class="muted">${sl ? "Die Dateien werden verschoben. Siteloader vergleicht jede Datei Byte für Byte mit der Sammlung, benennt Neues nach dem Darsteller um und sortiert es in seinen Ordner ein. Doppelte werden gelöscht, ähnliche Dateien bleiben in Siteloader zur Entscheidung."
+        : "Wie beim Download-Eingang: Die Videos werden passend benannt (Titel, Jahr, Edition bzw. Serie SxxEyy – Folgentitel) und in den Ordner verschoben, der Originalname kommt in „Herkunft.txt“, Reste wie Samples landen im Papierkorb. Im Download-Eingang lässt sich das rückgängig machen. Plex liest den Ordner danach neu ein."}</p>
+      <div class="fm-mact"><button class="fm-btn primary" data-r="ok">${sl ? "Übergeben" : "Einsortieren"}</button><button class="fm-btn" data-r="cancel">Abbrechen</button></div>`);
+    if (!a || a.v !== "ok") return;
+    try {
+      const r = await api("fm/transfer", { op: "move", items, dest });
+      toast(r.msg || "Erledigt");
+      if (r.notes && r.notes.length) setTimeout(() => toast(r.notes.slice(0, 2).join(" · ")), 2500);
+      if (fm.clip && fm.clip.op === "move") fm.clip = null;
+      setTimeout(() => { for (let j = 0; j < fm.split; j++) if (tab(j)) load(j, true).then(() => renderPane(j)); }, 1500);
+    } catch (e) { toast("Fehler: " + e.message); }
+  }
   function download(rootId, items) {
     if (window.rpAndroid && HOST) {   // Android-App: in „Downloads“ speichern
       const one = items.length === 1 && !items[0].dir;
@@ -1752,6 +1818,7 @@
   }
   async function transfer(op, items, dest, conflict = "ask", keep) {
     if (!items.length) return;
+    if (isLib(dest.root)) return libDrop(items, dest);
     try {
       if (keep === undefined && op === "move" && (dest.root === "immich" || immLib(dest.root, dest.path)) && items.every((x) => x.root === "immich" || immLib(x.root, x.path))) {
         const a = await modal(`<h3>In anderes Album</h3><p class="muted">Die Fotos gehören zu Immich. RAIDPool ändert das Album in Immich – Immich legt die Dateien danach selbst in den passenden Ordner.</p>
@@ -3602,6 +3669,9 @@
           if (grpState(t, Number(el.dataset.g)) === "true") r.forEach((x) => t.sel.delete(x)); else r.forEach((x) => t.sel.add(x));
           updateSel(i); break; }
         case "cball": if (allState(t) === "true") { t.sel.clear(); updateSel(i); } else selectAll(i); break;
+        case "libf": { const k = el.dataset.k, v = el.dataset.v; t.libf = t.libf || {};
+          if (!k) t.libf = {}; else { const cur = new Set(t.libf[k] || []); if (cur.has(v)) cur.delete(v); else cur.add(v); t.libf[k] = [...cur]; }
+          renderPane(i); break; }
         case "sortcol": if (el.dataset.v) { t.sort = { k: el.dataset.v, d: t.sort.k === el.dataset.v ? -t.sort.d : 1 }; LS.set("sort", t.sort); renderPane(i); } break;
         case "colmenu": colMenu(e); break;
         case "more": t.limit += 3000; renderPane(i); break;
@@ -3942,6 +4012,13 @@
         LS.set("favs", fm.favs); renderSide();
         toast(n ? "An Favoriten angeheftet" : "Nur Ordner lassen sich anheften");
         return;
+      }
+      if (isLib(tg.root)) {   // auf einen Film, eine Serie oder einen Darsteller gezogen
+        let s2 = drag; drag = null;
+        if (!s2) { try { s2 = JSON.parse(e.dataTransfer.getData("application/x-rp-fm") || "null"); } catch (err) { s2 = null; } }
+        if (!s2) return toast("Bitte die Dateien zuerst auf den Server laden und dann aus dem Dateimanager hierher ziehen");
+        if (s2.root === tg.root) return toast("Das liegt schon hier");
+        return transfer("move", s2.items.map((p) => ({ root: s2.root, path: p })), { root: tg.root, path: tg.path });
       }
       if (!rootOf(tg.root).writable) return toast("Ziel ist schreibgeschützt");
       let src = drag;

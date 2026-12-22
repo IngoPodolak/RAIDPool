@@ -567,7 +567,7 @@ class Inbox:
 
     def plan(self, c, root, name, force=None, title=None):
         """Vorschlag für einen neuen Eintrag im Download-Ordner."""
-        src_rel = f"{c['src']}/{name}"
+        src_rel = f"{c['src']}/{name}" if c.get("src") else name
         full = os.path.join(root, src_rel)
         files = self._files(full)
         sizes = {}
@@ -931,6 +931,33 @@ class Inbox:
             self.state["pending"][pid] = new
             self._save()
             return new
+
+    def place(self, sources, kind, pid, parent, title, src_loc):
+        """Dateien/Ordner direkt als Film oder Serie einsortieren – beim Ziehen auf einen Film/eine Serie (Plex).
+        Gleiche Regeln wie der Download-Eingang: Umbenennen, Herkunft.txt, Reste in den Papierkorb, Eintrag im Protokoll
+        (dort auch Rückgängig)."""
+        c = self.cfg()
+        root = self._root(pid)
+        if not parent:
+            raise ValueError("Der Ordner liegt direkt in der obersten Ebene des Pools – dort wird nicht einsortiert")
+        moved, skipped, folders, notes = 0, 0, set(), []
+        for it in sources:
+            spid, srel = src_loc(it)
+            if spid != pid:
+                raise ValueError(f"„{os.path.basename(srel)}“ liegt in einem anderen Pool als das Ziel")
+            c2 = dict(c, pool=pid, src=os.path.dirname(srel), movies=parent, series=parent, auto=False)
+            prop = self.plan(c2, root, os.path.basename(srel), force=kind, title=title)
+            if prop["kind"] != kind or not any(a["op"] == "move" for a in prop["actions"]):
+                skipped += 1
+                notes.append(f"{prop['name']}: " + ("keine Folgennummer (z. B. S01E02) im Namen" if kind == "series"
+                                                     else "kein Video gefunden"))
+                continue
+            entry = self._apply(prop, c2, root)
+            moved += len([m for m in entry["moves"] if kind_of(m["to"]) == "video"]) or len(entry["moves"])
+            folders |= {os.path.dirname(m["to"]) for m in entry["moves"]}
+        if not moved and notes:
+            raise ValueError("Nichts einsortiert – " + "; ".join(notes[:3]))
+        return {"ok": True, "lib": True, "moved": moved, "skipped": skipped, "notes": notes, "folders": sorted(folders)}
 
     def apply(self, ids=None):
         c = self.cfg()

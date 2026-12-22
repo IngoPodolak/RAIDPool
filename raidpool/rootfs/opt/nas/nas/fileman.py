@@ -412,6 +412,14 @@ class FileManager:
         if imm and imm.enabled():
             out.append({"id": "immich", "name": "Immich", "kind": "immich", "mounted": True, "free": None,
                         "total": None, "writable": False, "libs": imm.libraries()})
+        if not self.limited():
+            for key, lib in self.libs().items():
+                try:
+                    if lib.enabled():
+                        out.append({"id": key, "name": lib.title, "kind": "lib", "icon": lib.icon, "mounted": True,
+                                    "free": None, "total": None, "writable": False, "libs": lib.libraries()})
+                except Exception as err:  # noqa: BLE001
+                    log.debug("%s: %s", key, err)
         return {"roots": out, "read_only": bool(self.app.options.get("read_only"))}
 
     def _base(self, root):
@@ -472,6 +480,15 @@ class FileManager:
             raise ValueError("Ungültiger Pfad")
         if self.limited() and not (root or "").startswith("share:"):
             raise ValueError("Kein Zugriff")
+        lib = self.lib(root)
+        if lib:   # virtuelle Ordner von Plex/Siteloader: Dateien liegen im Pool
+            if lib.is_file(path):
+                pid, rel = lib.resolve(path)
+                b2, full, _ = self.resolve("pool:" + pid, rel, must_exist)
+                return b2, full, path
+            if allow_top:
+                return None, None, path
+            raise ValueError("Bitte eine Datei öffnen")
         if root == "immich":   # virtuelle Ordner von Immich: Dateien liegen im Pool
             if self.imm_is_file(path):
                 pid, rel, _aid = self.app.immich.resolve(path)
@@ -501,6 +518,38 @@ class FileManager:
         if must_exist and not os.path.lexists(full):
             raise ValueError("Nicht gefunden")
         return base, full, path
+
+    # ------------------------------------------------------------ Mediatheken (Plex, Siteloader)
+    def libs(self):
+        return getattr(self.app, "libs", None) or {}
+
+    def lib(self, root):
+        lib = self.libs().get(root)
+        if not lib:
+            return None
+        if self.limited():
+            raise ValueError("Kein Zugriff")
+        return lib
+
+    def lib_thumb(self, root, key, size=320):
+        """Cover, Szenenbilder und Profilbilder aus Plex/Siteloader – zwischengespeichert."""
+        lib = self.lib(root)
+        if not lib or not key:
+            raise ValueError("Kein Bild")
+        size = 640 if size > 320 else 320
+        h = hashlib.sha1(f"lib|{root}|{key}|{size}".encode()).hexdigest()
+        out = os.path.join(THUMB_DIR, h[:2], h + ".img")
+        try:
+            if os.path.exists(out) and time.time() - os.path.getmtime(out) < 7 * 86400:
+                return out
+        except OSError:
+            pass
+        body, _ct = lib.thumb(key, size)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out + ".tmp", "wb") as fh:
+            fh.write(body)
+        os.replace(out + ".tmp", out)
+        return out
 
     # ------------------------------------------------------------ Immich
     def imm_is_file(self, path):
@@ -589,12 +638,14 @@ class FileManager:
 
     def is_top(self, root, rel):
         """Oberste Ebene eines Orts – darf nicht umbenannt, gelöscht oder verschoben werden."""
+        if root in self.libs():
+            return not self.libs()[root].is_file(rel)
         return not rel or (root == "ha" and "/" not in rel) or root == "immich"
 
     def in_archive(self, root, path):
         """Pfad zeigt in ein Archiv hinein (oder auf ein Archiv) → (Archivdatei, innerer Pfad), sonst None."""
         from . import archview  # noqa: PLC0415
-        if root in ("ha", "immich"):
+        if root in ("ha", "immich") or root in self.libs():
             return None
         base, _, _ = self.resolve(root, "", allow_top=True)   # gleiche Zugriffsprüfung wie überall
         if not base:
@@ -602,6 +653,11 @@ class FileManager:
         return archview.split(base, path)
 
     def list(self, root, path, hidden=False):
+        lib = self.lib(root)
+        if lib:
+            path = (path or "").strip("/")
+            items, info = lib.list(path)
+            return {"root": root, "path": path, "items": items, "lib": info, "writable": False}
         if root == "immich":
             if self.limited():
                 raise ValueError("Kein Zugriff")
@@ -665,6 +721,12 @@ class FileManager:
             return True   # Fehler wie gewohnt in list() melden
 
     def tree(self, root, path):
+        lib = self.lib(root)
+        if lib:
+            p = (path or "").strip("/")
+            items, _info = lib.list(p)
+            return {"root": root, "path": p, "dirs": [{"name": i["name"], "path": f"{p}/{i['name']}".strip("/")}
+                                                      for i in items if i["dir"]]}
         if root == "immich":
             items = self.app.immich.list((path or "").strip("/"))
             p = (path or "").strip("/")
@@ -690,6 +752,18 @@ class FileManager:
         return {"root": root, "path": path, "dirs": out}
 
     def info(self, root, path):
+        lib = self.lib(root)
+        if lib:
+            p = (path or "").strip("/")
+            if not lib.is_file(p):
+                return {"root": root, "path": p, "name": p.rsplit("/", 1)[-1] or lib.title, "dir": True, "kind": "folder",
+                        "size": 0, "files": None, "dirs": None, "mtime": 0, "ctime": 0, "atime": 0, "writable": False}
+            out = self._info(root, p)
+            try:
+                out["libinfo"] = lib.info(p)
+            except Exception as err:  # noqa: BLE001
+                log.debug("%s-Infos: %s", root, err)
+            return out
         if root == "immich" and not self.imm_is_file(path):
             p = (path or "").strip("/")
             return {"root": root, "path": p, "name": p.rsplit("/", 1)[-1] or "Immich", "dir": True, "kind": "folder",
@@ -839,6 +913,9 @@ class FileManager:
                 r = self.search(root, a, q, limit)
                 res += r["results"]
             return {"results": res[:limit], "source": "live"}
+        lib = self.lib(root)
+        if lib:
+            return {"results": lib.search(" ".join(words)), "source": root}
         if root == "immich":   # Suche nach Bildinhalt (Immich)
             q = " ".join(words)
             items = self.app.immich.list("Suche/" + q)
@@ -898,6 +975,14 @@ class FileManager:
 
     # ------------------------------------------------------------ Fotos/Medien mit Aufnahmedatum
     def media(self, root, path, recursive=True, kinds=("image", "video")):
+        lib = self.lib(root)
+        if lib:
+            path = (path or "").strip("/")
+            items, _info = lib.list(path)
+            return {"root": root, "path": path, "pending": 0,
+                    "items": [dict(path=f"{path}/{i['name']}", name=i["name"], kind=i["kind"], size=i["size"],
+                                   mtime=i["mtime"], taken=i.get("taken") or i["mtime"], w=i.get("w"), h=i.get("h"),
+                                   thumb=i.get("thumb")) for i in items if not i["dir"] and i["kind"] in kinds]}
         if root == "immich":   # Aufnahmedaten kommen direkt aus Immich
             path = (path or "").strip("/")
             items = [dict(path=f"{path}/{i['name']}", name=i["name"], kind=i["kind"], size=i["size"], mtime=i["mtime"],
@@ -1075,6 +1160,13 @@ class FileManager:
         return out
 
     def thumb(self, root, path, size=320):
+        lib = self.lib(root)
+        if lib:
+            _, full, _ = self.resolve(root, path)
+            loc = self._pool_of(full)
+            if not loc:
+                raise ValueError("Kein Bild")
+            return self.thumb(loc[0], loc[1], size)
         if root == "immich":
             try:
                 _, full, _ = self.resolve(root, path)
@@ -1644,6 +1736,14 @@ class FileManager:
         dest = body.get("dest") or {}
         if not items:
             raise ValueError("Nichts ausgewählt")
+        lib = self.lib(dest.get("root"))
+        if lib:   # auf einen Film, eine Serie oder einen Darsteller gezogen
+            if self.app.options.get("read_only"):
+                raise ValueError("RAIDPool ist schreibgeschützt")
+            for it in items:
+                if it.get("root") not in self.libs():
+                    self._need_write(it.get("root"))
+            return lib.drop(dest.get("path"), items)
         r = self._imm_transfer(op, items, dest, bool(body.get("keep")))
         if r:
             return r

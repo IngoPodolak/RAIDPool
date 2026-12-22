@@ -93,6 +93,7 @@ window.renderHa = async function () {
 
   <h2 class="ih" style="margin-top:8px">${bico("photo", "#f2994a", true)} Fotos mit Immich</h2>
   <div class="card" id="imm-card"><div class="muted small">Lädt …</div></div>
+  <div class="card" id="lib-card"><div class="muted small">Lädt …</div></div>
 
   <h2 class="ih" style="margin-top:8px">${bico("lang", "#a875e8", true)} Sprache</h2>
   <div class="card row spread"><div class="small">Sprache für Meldungen in Home Assistant, Push-Nachrichten, den Wochenbericht und die Namen der Entitäten.
@@ -125,7 +126,7 @@ window.renderHa = async function () {
       <span class="muted">${d.ok ? fmtTime(d.time) : d.error ? esc(d.error) : "noch nicht geschrieben"}</span>`).join("<br>")}</div>`
       : '<div class="muted small">Noch kein Pool – nichts zu sichern.</div>'}
     <div class="muted small" style="margin-top:6px">Wird bei jeder Änderung automatisch auf jede Pool-Platte geschrieben (Ordner <code>.raidpool</code>).</div>
-  </div>`;  immCard();
+  </div>`;  immCard(); libCard();
 };
 
 window.haFiles = (o) => act(() => api("ha/files", o), "Gespeichert");
@@ -228,6 +229,41 @@ async function immCard() {
         <button class="btn primary" onclick="immSave()">Speichern</button></div></details>
     ${s.enabled ? `<div class="bc-actions"><button class="btn" onclick="act(()=>api('immich/sync',{}),'Abgleich gestartet').then(()=>setTimeout(immCard,4000))">Jetzt abgleichen</button></div>` : ""}`;
 }
+// Plex und Siteloader: Mediatheken im Dateimanager (Filme/Serien mit Covern, Darsteller und Zeitachse)
+const LIBTXT = {
+  plex: ["Plex im Dateimanager", "Filme und Serien mit Covern, Staffeln und Folgen unter „Mediatheken“ – mit Filtern nach Genre, Jahrzehnt und Gesehen-Status. Dateien auf einen Film oder eine Serie ziehen sortiert sie ein wie der Download-Eingang; Plex liest den Ordner danach neu ein.",
+    "http://127.0.0.1:32400", "Plex-Token (X-Plex-Token)", "Leer lassen, wenn Plex als App in Home Assistant läuft – RAIDPool liest den Zugang dann aus deren Einstellungen."],
+  siteloader: ["Siteloader im Dateimanager", "Darsteller mit Profilbild, Zeitachse, Neu hinzugefügt, Videos und Bilder unter „Mediatheken“ – mit Filtern nach Art, Jahr, Monat und Herkunft. Dateien auf einen Darsteller ziehen übergibt sie an Siteloader: prüfen, umbenennen, einsortieren.",
+    "http://siteloader:8099", "API-Schlüssel (Siteloader → Einstellungen)", "Leer lassen, wenn Siteloader als App in Home Assistant läuft – RAIDPool findet den Schlüssel dann selbst."],
+};
+async function libCard() {
+  const el = $("#lib-card"); if (!el) return;
+  let all; try { all = await api("lib/status"); } catch (e) { el.innerHTML = `<div class="muted small">${esc(e.message)}</div>`; return; }
+  el.innerHTML = Object.entries(all).map(([k, s], n) => {
+    const [title, text, ph, keyLbl, autoTxt] = LIBTXT[k] || [k, "", "", "Schlüssel", ""];
+    const badge = s.off ? '<span class="badge">ausgeschaltet</span>' : !s.enabled ? '<span class="badge warn">nicht gefunden</span>'
+      : s.ok ? `<span class="badge ok">verbunden${s.version ? " · " + esc(s.version) : ""}</span>` : '<span class="badge warn">nicht erreichbar</span>';
+    return `<div ${n ? 'style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line, rgba(128,128,128,.25))"' : ""}>
+      <div class="row spread"><div><b>${title}</b> ${badge}<div class="muted small">${text}</div></div>
+        <label class="fm-switch"><input type="checkbox" ${s.off ? "" : "checked"} onchange="act(()=>api('lib/config',{lib:'${k}',off:!this.checked}),'Gespeichert').then(libCard)"><i></i></label></div>
+      ${s.auto ? `<div class="muted small" style="margin-top:6px">Automatisch gefunden: App in Home Assistant.</div>` : ""}
+      ${s.enabled ? `<div class="muted small" style="margin-top:4px">${s.count ? `${fmtNum(s.count)} ${k === "plex" ? "Filme und Folgen" : "Medien"} abgeglichen${s.synced ? " · " + fmtTime(s.synced) : ""}` : "Wird beim ersten Öffnen abgeglichen"}
+        ${s.libs && s.libs.length ? ` · im Pool: ${s.libs.map((l) => `<span class="mono">${esc(l.path || "/")}</span>`).join(", ")}` : ""}</div>` : ""}
+      ${s.error ? `<div class="banner warn" style="margin:8px 0 0">${esc(s.error)}</div>` : ""}
+      <details style="margin-top:8px"><summary class="small">Eigene Adresse und Zugang</summary>
+        <div class="settings-grid" style="margin-top:8px">
+          <div class="field"><label>Adresse</label><input type="text" id="lib-url-${k}" placeholder="${ph}" value="${esc(s.auto ? "" : s.url)}"></div>
+          <div class="field"><label>${keyLbl}</label><input type="password" id="lib-key-${k}" placeholder="${s.has_key ? "gespeichert – leer lassen zum Behalten" : ""}"></div>
+        </div>
+        <div class="row spread"><span class="muted small">${autoTxt}</span><button class="btn primary" onclick="libSave('${k}')">Speichern</button></div></details>
+      ${s.enabled ? `<div class="bc-actions"><button class="btn" onclick="act(()=>api('lib/sync',{lib:'${k}'}),'Abgleich gestartet').then(()=>setTimeout(libCard,5000))">Jetzt abgleichen</button></div>` : ""}</div>`;
+  }).join("");
+}
+window.libSave = async function (k) {
+  const url = $("#lib-url-" + k).value.trim(), token = $("#lib-key-" + k).value.trim();
+  const body = { lib: k, url }; if (token) body.token = token;
+  await act(() => api("lib/config", body), "Gespeichert"); libCard();
+};
 window.immSave = async function () {
   const url = $("#imm-url").value.trim(), key = $("#imm-key").value.trim();
   const body = { url }; if (key) body.key = key;

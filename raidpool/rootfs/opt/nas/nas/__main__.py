@@ -30,7 +30,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.103"
+VERSION = "0.56.106"
 
 log = logging.getLogger("nas")
 
@@ -118,6 +118,8 @@ class App:
         self.cloud = Cloud(self)
         from .immich import Immich
         self.immich = Immich(self)
+        from .medialib import Plex, Siteloader
+        self.libs = {"plex": Plex(self), "siteloader": Siteloader(self)}
         from .inbox import Inbox
         self.inbox = Inbox(self)
         from .report import Report
@@ -515,6 +517,9 @@ class App:
         if path == "immich/status":
             self._need_admin()
             return self.immich.status()
+        if path == "lib/status":
+            self._need_admin()
+            return {k: lib.status() for k, lib in self.libs.items()}
         if path == "fulltext/status":
             return self.fulltext.status()
         if path == "mcp/status":
@@ -922,6 +927,16 @@ class App:
             if self.fm.limited():
                 raise ValueError("Kein Zugriff")
             return self.immich.favorite(body.get("id"), body.get("on"))
+        if path in ("lib/config", "lib/sync"):
+            self._need_admin()
+            lib = self.libs.get(body.get("lib"))
+            if not lib:
+                raise ValueError("Unbekannte Mediathek")
+            if path == "lib/config":
+                return lib.set_config(body)
+            lib.synced = 0
+            threading.Thread(target=lib.sync, daemon=True).start()
+            return {"ok": True}
         if path == "immich/sync":
             self._need_admin()
             self.immich.synced = 0
@@ -1376,6 +1391,12 @@ def make_handler(app):
                 if kind == "thumb":
                     full = app.fm.thumb(g("root"), g("path"), int(g("size", "320") or 320))
                     ctype, disp = "image/jpeg", None
+                elif kind == "libthumb":   # Cover, Szenenbilder, Profilbilder aus Plex/Siteloader
+                    full = app.fm.lib_thumb(g("root"), g("key"), int(g("size", "320") or 320))
+                    with open(full, "rb") as fh:
+                        head = fh.read(12)
+                    ctype = "image/webp" if head[8:12] == b"WEBP" else "image/png" if head.startswith(b"\x89PNG") else "image/jpeg"
+                    disp = None
                 elif kind == "immthumb":   # Cover/Gesichter aus Immich
                     if app.fm.limited():
                         raise ValueError("Kein Zugriff")
@@ -1596,7 +1617,7 @@ def make_handler(app):
                 return None
             if p == "/api/fs/download":
                 return self._download(parse_qs(u.query))
-            if p in ("/api/fm/raw", "/api/fm/thumb", "/api/fm/zip", "/api/fm/converted", "/api/fm/immthumb"):
+            if p in ("/api/fm/raw", "/api/fm/thumb", "/api/fm/zip", "/api/fm/converted", "/api/fm/immthumb", "/api/fm/libthumb"):
                 return self._fm_stream(p[8:], parse_qs(u.query))
             if p == "/api/fm/stream":
                 qq = parse_qs(u.query)

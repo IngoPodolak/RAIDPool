@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.56.106 – Plex und Siteloader im Dateimanager
+- Neu unter „Mediatheken“ im Dateimanager: **Plex** und **Siteloader**, aufgebaut wie die Immich-Anbindung. RAIDPool
+  findet beide Apps in Home Assistant selbst (Plex-Zugang aus dessen Einstellungen, Siteloader-Schlüssel aus dem
+  App-Ordner); eigene Adresse und Schlüssel lassen sich unter Home Assistant → Einstellungen eintragen.
+- **Plex:** Filme mit Plakat, Jahr, Laufzeit und Gesehen-Haken; Serien mit Plakat, Staffeln (mit eigenem Bild und
+  Gesehen-Stand) und Folgen mit Szenenbild. Filter nach Status, Genre und Jahrzehnt, Suche über Titel und Folgentitel.
+  Film und Serie zeigen oben Inhalt, Genres und Bewertung.
+- **Siteloader:** Darsteller mit Profilbild, Zeitachse nach Jahren, Neu hinzugefügt, Videos und Bilder. Filter nach Art,
+  Jahr, Monat, Herkunft und Darsteller, Suche über Namen, Pseudonyme und Dateinamen.
+- **Ziehen und Ablegen:** Dateien auf einen Film oder eine Serie (bzw. Staffel oder den Bereich „Filme“/„Serien“)
+  ziehen sortiert sie wie der Download-Eingang ein – passender Name mit Edition bzw. SxxEyy und Folgentitel,
+  „Herkunft.txt“, Reste in den Papierkorb, Eintrag im Protokoll des Download-Eingangs (dort rückgängig). Plex liest den
+  Ordner danach neu ein. Dateien auf einen Darsteller ziehen übergibt sie an Siteloader (ab Siteloader 0.8.0): Prüfung
+  auf Doppelte, Umbenennen, Einsortieren.
+- Die Dateien bleiben, wo sie liegen; RAIDPool lernt die Zuordnung der App-Pfade zum Pool selbst über den Datei-Index.
+
 ## 0.56.105 – Schneller NTFS-Treiber wählbar
 - Neu unter Laufwerke → Sicherheit & Strom: **NTFS-Treiber** – „ntfs-3g“ (bewährt, Standard) oder „ntfs3“
   (Treiber im Linux-Kernel, deutlich schneller und mit viel weniger CPU-Last). Am Dateisystem ändert sich nichts,
