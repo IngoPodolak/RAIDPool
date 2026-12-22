@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.109
+- Ein selbst eingegebenes, passendes Archiv-Passwort wird zusätzlich in die Passwortliste von JDownloader eingetragen
+  (wenn dessen App-Ordner beschreibbar ist). JDownloader liest die Liste beim nächsten Start ein.
+
 ## 0.56.108 – Archive mit Passwort
 - Geschützte ZIP-, RAR- und 7z-Archive: RAIDPool probiert zuerst die Passwortliste von JDownloader (wenn dessen
   App-Ordner lesbar ist) und früher eingegebene Passwörter – geprüft an der kleinsten Datei im Archiv, damit es schnell

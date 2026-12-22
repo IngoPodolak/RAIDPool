@@ -284,6 +284,43 @@ def jd_passwords():
     return out
 
 
+def jd_add_password(pw):
+    """Passwort in die Passwortliste von JDownloader eintragen. JDownloader liest die Liste beim Start ein."""
+    n = 0
+    try:
+        import glob  # noqa: PLC0415
+        from .fileman import ha_area_path  # noqa: PLC0415
+        base = ha_area_path("addon_configs")
+        for cfg in glob.glob(os.path.join(base or "/nonexistent", "*jdownloader*", "cfg")):
+            f = os.path.join(cfg, "org.jdownloader.extensions.extraction.ExtractionExtension.passwordlist.json")
+            data = []
+            if os.path.exists(f):
+                try:
+                    with open(f, encoding="utf-8") as fh:
+                        data = json.load(fh)
+                except (OSError, ValueError):
+                    continue   # unbekanntes Format: lieber nicht anfassen
+                if not isinstance(data, list):
+                    continue
+            if pw in data:
+                continue
+            ref = f if os.path.exists(f) else cfg
+            st = os.stat(ref)
+            tmp = f + ".raidpool-tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(data + [pw], fh, ensure_ascii=False)
+            try:
+                os.chown(tmp, st.st_uid, st.st_gid)
+                os.chmod(tmp, st.st_mode & 0o666 if os.path.isfile(ref) else 0o644)
+            except OSError:
+                pass
+            os.replace(tmp, f)
+            n += 1
+    except Exception as err:  # noqa: BLE001
+        log.info("JDownloader-Passwortliste: %s", err)
+    return n
+
+
 def ffprobe(path):
     exe = shutil.which("ffprobe")
     if not exe:
@@ -1216,8 +1253,10 @@ class Inbox:
 
     def _remember_pw(self, pw):
         """Eingegebenes Passwort für später merken (nur auf dem Server, nicht in JDownloader)."""
-        if not pw or pw in jd_passwords():
+        if not pw:
             return
+        if pw not in jd_passwords() and jd_add_password(pw):
+            log.info("Passwort in die Passwortliste von JDownloader übernommen")
         with self.app.settings.lock:
             lst = [x for x in self.app.settings.data.get("inbox_passwords") or [] if x != pw]
             self.app.settings.data["inbox_passwords"] = [pw] + lst[:199]

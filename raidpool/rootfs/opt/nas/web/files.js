@@ -1787,7 +1787,7 @@
   async function askPassword(names, wrong) {
     const a = await modal(`<h3>🔒 Passwort nötig</h3>
       <p><b class="notr">${(names || []).slice(0, 3).map(esc).join(", ")}</b> ${(names || []).length > 1 ? "sind" : "ist"} mit einem Passwort geschützt.</p>
-      <p class="muted small">${wrong ? '<b style="color:var(--bad,#e5484d)">Das Passwort passt nicht.</b> ' : ""}Geprüft wurden schon die Passwortliste von JDownloader und früher eingegebene Passwörter. Ein passendes Passwort merkt sich RAIDPool für das nächste Mal.</p>
+      <p class="muted small">${wrong ? '<b style="color:var(--bad,#e5484d)">Das Passwort passt nicht.</b> ' : ""}Geprüft wurden schon die Passwortliste von JDownloader und früher eingegebene Passwörter. Ein passendes Passwort merkt sich RAIDPool und trägt es auch in die Passwortliste von JDownloader ein (gilt dort ab dem nächsten Start).</p>
       <input type="text" name="pw" autocomplete="off" spellcheck="false" class="notr" placeholder="Passwort">
       <div class="fm-mact"><button class="fm-btn" data-r="cancel">Abbrechen</button><button class="fm-btn primary" data-r="ok">Entpacken</button></div>`);
     return a && a.v === "ok" && a.form.pw ? a.form.pw : null;

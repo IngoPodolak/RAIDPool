@@ -717,7 +717,7 @@ function ibItem(p) {
         ${open ? `<div class="small notr" style="margin-top:6px">${(p.actions || []).map((a) => a.op === "move" ? `<div>↪ ${esc(ibBase(a.from))} → ${esc(a.to)}</div>` : a.op === "trash" ? `<div class="muted">🗑 ${esc(ibBase(a.from))}</div>` : a.op === "unpack" ? `<div>📦 entpacken</div>` : a.op === "note" ? `<div class="muted">✎ Herkunft.txt in ${esc(a.folder)}</div>` : "").join("")}</div>` : ""}
         ${p.need_pw ? `<div class="row" style="gap:6px;margin-top:8px"><span class="small">🔒 Passwort:</span><input type="text" class="notr" id="ibpw-${esc(p.id)}" autocomplete="off" spellcheck="false" placeholder="Passwort des Archivs" style="flex:1;min-width:140px">
           <button class="btn primary" onclick='ibPw(${js(p.id)})'>Entpacken und übernehmen</button></div>
-          <div class="small muted" style="margin-top:2px">Die Passwortliste von JDownloader und früher eingegebene Passwörter passten nicht. Ein passendes Passwort wird gemerkt.</div>` : ""}
+          <div class="small muted" style="margin-top:2px">Die Passwortliste von JDownloader und früher eingegebene Passwörter passten nicht. Ein passendes Passwort wird gemerkt und in die Passwortliste von JDownloader eingetragen.</div>` : ""}
         ${editable ? `<div class="row" style="gap:6px;margin-top:8px"><input type="text" class="notr" id="ibt-${esc(p.id)}" value="${esc(p.title_override || p.title || "")}" placeholder="${ph}" style="flex:1;min-width:160px">
           <button class="btn" onclick='ibReplan(${js(p.id)}, null, $("#ibt-${p.id}").value)' title="Mit diesem Namen neu planen">Name übernehmen</button></div>` : ""}
       </div>
