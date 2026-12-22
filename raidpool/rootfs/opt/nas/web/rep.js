@@ -14,6 +14,15 @@ function repJobLine(r) {
       <button class="btn" onclick="act(()=>api('rep/cancel',{}),'Wird abgebrochen …')">Abbrechen</button></div>
     ${j.total ? `<div class="progress big"><div style="width:${pct}%"></div></div><div class="small muted">${fmtNum(j.done)} / ${fmtNum(j.total)}</div>` : ""}</div>`;
 }
+function repTrimLine(r) {
+  return (r.trim || []).map((t) => {
+    const pct = t.total ? Math.round((100 * t.done) / t.total) : 100;
+    return `<div style="margin-top:10px"><div class="row spread"><div class="phase">${t.running ? '<div class="spinner"></div>' : "✓"}
+      <b>Überzählige Kopien entfernen</b><span class="small muted">${esc(t.folder || "/")}</span></div>
+      <span class="small muted">${fmtNum(t.removed || 0)} entfernt</span></div>
+      ${t.running ? `<div class="progress big"><div style="width:${pct}%"></div></div><div class="small muted">${fmtNum(t.done)} / ${fmtNum(t.total)}</div>` : ""}</div>`;
+  }).join("");
+}
 function repCurrent(r) {
   const c = r.current;
   if (!c) return "";
@@ -55,9 +64,10 @@ window.repCard = () => {
       <div class="stat"><b style="color:${s.conflicts ? "var(--warn)" : "inherit"}">${fmtNum(s.conflicts)}</b><span>Konflikte</span></div>
       <div class="stat"><b style="color:${s.errors ? "var(--bad)" : "inherit"}">${fmtNum(s.errors)}</b><span>Fehler</span></div>
     </div>
-    ${repJobLine(r)}${repCurrent(r)}
+    ${repJobLine(r)}${repTrimLine(r)}${repCurrent(r)}
     <div class="row spread" style="margin-top:10px"><span class="small muted">${last}</span>
-      <div class="row"><button class="btn" onclick="repJob('abgleich')">Jetzt abgleichen</button>
+      <div class="row"><button class="btn" onclick="repJob('abgleich')" title="Soll-Kopien anhand der Dateiliste herstellen – ohne die Platten neu einzulesen">Jetzt abgleichen</button>
+      <button class="btn" onclick="repJob('abgleich', undefined, true)" title="Alle Platten neu einlesen und danach abgleichen – dauert bei großen Pools lange">Vollständig abgleichen</button>
       <button class="btn" onclick="repJob('balance')">Ausbalancieren</button></div></div>
     ${window.selftestCard ? window.selftestCard() : ""}
     <details class="settings" id="rp-log" style="margin-top:12px" ${rp.logOpen ? "open" : ""}><summary>Aktivität</summary>
@@ -127,8 +137,8 @@ const saveRepCfg2 = () => api("rep/config", {
   verify_copies: $("#rp-ver").checked, read_prefer_awake: $("#rp-awake").checked, write_spread: $("#rp-spread").checked,
 });
 
-window.repJob = (kind, pool) => act(() => api("rep/start", { kind, pool }),
-  kind === "abgleich" ? "Abgleich gestartet" : "Ausbalancieren gestartet");
+window.repJob = (kind, pool, full) => act(() => api("rep/start", { kind, pool, full: !!full }),
+  kind === "abgleich" ? (full ? "Vollständiger Abgleich gestartet" : "Abgleich gestartet") : "Ausbalancieren gestartet");
 
 window.removeMember = (pool, uuid, name) => {
   $("#dlg-body").innerHTML = `<h2>${esc(name)} aus dem Pool nehmen?</h2>

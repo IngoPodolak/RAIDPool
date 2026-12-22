@@ -790,7 +790,7 @@ class App:
             started = False
             if self.rep.writable() and self.rep.cfg()["enabled"]:
                 try:
-                    self.rep.start_job("abgleich", pool_id=body["pool"])
+                    self.rep.start_job("abgleich", pool_id=body["pool"], full=True)
                     started = True
                 except ValueError:
                     pass
@@ -1036,6 +1036,8 @@ class App:
                 kw["pool_id"] = body["pool"]
             if body.get("kind") == "entfernen":
                 kw["uuid"] = body["uuid"]
+            if body.get("kind") == "abgleich" and body.get("full"):
+                kw["full"] = True
             self.rep.start_job(body["kind"], **kw)
             return {"ok": True}
         if path == "rep/cancel":
@@ -1208,12 +1210,8 @@ class App:
         elif path == "pools/target":
             fpath = (body.get("path") or "").strip("/")
             if self.pools.set_target(pool["id"], fpath, body.get("value")):
-                # Soll gesenkt: Dateien darunter gleich prüfen, überzählige Kopien werden entfernt (im Hintergrund,
-                # der Index kann gerade durch einen Abgleich belegt sein)
-                def _queue(pid=pool["id"], fp=fpath):
-                    for rel in self.index.paths_under(pid, fp):
-                        self.rep.enqueue(pid, rel, delay=5)
-                threading.Thread(target=_queue, daemon=True, name="trim-queue").start()
+                # Soll gesenkt: überzählige Kopien darunter sofort entfernen – ohne den Pool neu einzulesen
+                self.rep.trim_folder(pool["id"], fpath)
         elif path == "pools/default_target":
             with self.settings.lock:
                 pool["default_target"] = max(1, min(int(body["value"]), len(pool["members"])))

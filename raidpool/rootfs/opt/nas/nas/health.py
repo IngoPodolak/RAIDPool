@@ -180,7 +180,7 @@ class Health:
         if self.rep.writable() and self.rep.cfg()["enabled"]:
             msg += " Dateien, die dadurch unter ihr Duplizierungs-Soll fallen, werden jetzt neu kopiert."
             try:
-                self.rep.start_job("abgleich", pool_id=pool["id"])
+                self.rep.start_job("abgleich", pool_id=pool["id"], full=True)
             except ValueError as err:
                 log.info("Abgleich nach Ausfall später: %s", err)
         msg += " Bitte Platte prüfen oder im Pool ersetzen."
@@ -203,7 +203,7 @@ class Health:
                     f"verfügbar und wurde eingebunden.", nid=f"fail_{uuid}", level="info")
         try:
             if self.rep.writable():
-                self.rep.start_job("abgleich", pool_id=pool["id"])
+                self.rep.start_job("abgleich", pool_id=pool["id"], full=True)
         except ValueError:
             pass
 

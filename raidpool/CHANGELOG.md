@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.56.104 – Duplizierung senken ohne Warten, Abgleich ohne Neueinlesen
+- Duplizierung eines Ordners gesenkt (z. B. 2× → 1×): überzählige Kopien werden **sofort** entfernt – anhand der
+  Dateiliste, ohne den Pool neu einzulesen. Jede Datei wird vorher auf den Platten geprüft; entfernt wird nur, wenn
+  alle Kopien gleich groß sind. Fortschritt erscheint unter Duplizierung („Überzählige Kopien entfernen“).
+  Gilt jetzt auch, wenn die Duplizierung über die KI-Schnittstelle geändert wird.
+- „Jetzt abgleichen“ liest die Platten nicht mehr neu ein, solange die Echtzeit-Erkennung läuft – der Abgleich startet
+  sofort mit dem Herstellen der Soll-Kopien. Neu: „Vollständig abgleichen“ liest alle Platten neu ein.
+- Vollständiges Neueinlesen nur noch manuell, im Zeitfenster bei Leerlauf, nach unsauberem Ende, bei sehr vielen
+  Änderungen auf einmal und wenn eine Platte ausfällt, zurückkommt oder hinzukommt.
+
 ## 0.56.103
 - Download-Eingang/KI: geduldiger mit langsamen Rechnern ohne Grafikkarte – bis zu 15 Minuten Wartezeit pro Antwort statt 4, damit abgebrochene Anfragen sich nicht im KI-Server stauen.
 - Download-Eingang/KI: kürzere Anfrage (die 20 größten Dateien), Modell bleibt 30 Minuten geladen.

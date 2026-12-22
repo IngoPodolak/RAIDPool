@@ -419,6 +419,52 @@ class Replicator:
         self.dirty_pools.add(pid)
         return "ok"
 
+    # ------------------------------------------------------------ Soll gesenkt: sofort aufräumen
+    def trim_folder(self, pid, folder):
+        """Nach dem Senken der Duplizierung überzählige Kopien unter folder sofort entfernen.
+
+        Liest nichts neu ein: der Index weiß, welche Dateien mehrere Kopien haben. fix_file prüft jede Datei
+        trotzdem auf den Platten und entfernt nur, wenn alle Kopien gleich groß sind."""
+        if not self.writable():
+            return False
+        key = (pid, folder)
+        running = self.__dict__.setdefault("_trims", {})
+        if key in running and running[key].is_alive():
+            return True
+        t = threading.Thread(target=self._run_trim, args=(pid, folder), daemon=True, name="trim")
+        running[key] = t
+        t.start()
+        return True
+
+    def _run_trim(self, pid, folder):
+        lower_priority()
+        pool = self.settings.pool(pid)
+        if not pool:
+            return
+        rels = self.index.multi_copy_under(pid, folder)
+        prog = {"folder": folder, "pool": pid, "total": len(rels), "done": 0, "removed": 0,
+                "started": int(time.time()), "running": True}
+        self.__dict__.setdefault("trim_jobs", {})[(pid, folder)] = prog
+        before = self.stats["removed"]
+        try:
+            for rel in rels:
+                if self.stop.is_set():
+                    break
+                try:
+                    self.fix_file(pool, rel)
+                except OSError as err:
+                    self.stats["errors"] += 1
+                    self.log_act("fehler", f"{rel}: {err}", pid)
+                prog["done"] += 1
+                prog["removed"] = self.stats["removed"] - before
+            self.index.aggregate(pool)
+        finally:
+            prog["removed"] = self.stats["removed"] - before
+            prog["running"] = False
+            prog["finished"] = int(time.time())
+            self.log_act("info", f"Überzählige Kopien entfernt: {prog['removed']} "
+                                 f"({prog['done']} Dateien geprüft) in {folder or '/'}", pid)
+
     def _disk_label(self, uuid):
         disk, part = self.pools.disks.partition(uuid)
         return (part or {}).get("label") or (disk or {}).get("model") or uuid[:8]
@@ -789,7 +835,7 @@ class Replicator:
         if overflow:
             self.log_act("info", "Viele Änderungen auf einmal – vollständiger Abgleich wird geplant")
             try:
-                self.start_job("abgleich")
+                self.start_job("abgleich", full=True)
             except ValueError:
                 pass
             return
@@ -810,7 +856,7 @@ class Replicator:
     def _event(self, wd, mask, name, cookie=0):
         if mask & IN_Q_OVERFLOW:
             self.log_act("info", "Viele Änderungen auf einmal – vollständiger Abgleich wird geplant")
-            self.start_job("abgleich")
+            self.start_job("abgleich", full=True)
             return
         info = self.ino.wds.get(wd)
         if not info or mask & IN_IGNORED:
@@ -982,7 +1028,8 @@ class Replicator:
             if kind == "abgleich" and self.job["kind"] == "abgleich":
                 return
             raise ValueError(f"Es läuft bereits: {self.job['label']}")
-        labels = {"abgleich": "Vollständiger Abgleich", "balance": "Ausbalancieren", "entfernen": "Platte entfernen"}
+        labels = {"abgleich": "Vollständiger Abgleich" if kw.get("full") else "Abgleich",
+                  "balance": "Ausbalancieren", "entfernen": "Platte entfernen"}
         self.cancel.clear()
         self.job = {"kind": kind, "label": labels[kind], "running": True, "started": int(time.time()),
                     "done": 0, "total": 0, "phase": "Vorbereiten", "kw": kw}
@@ -994,7 +1041,7 @@ class Replicator:
         try:
             fn(**kw)
             self.job["result"] = "abgebrochen" if self.cancel.is_set() else "fertig"
-            if self.job["kind"] == "abgleich" and self.job["result"] == "fertig":
+            if self.job["kind"] == "abgleich" and self.job["result"] == "fertig" and kw.get("full"):
                 self.save_state(last_full=int(time.time()), seeded=False)
         except InterruptedError:
             self.job["result"] = "abgebrochen"
@@ -1041,10 +1088,22 @@ class Replicator:
             time.sleep(5)
         self.job.pop("paused", None)
 
-    def _job_reconcile(self, pool_id=None):
+    def _index_trusted(self):
+        """Hält die Echtzeit-Erkennung den Index aktuell? Dann muss ein Abgleich nichts neu einlesen."""
+        w = self._watch_view()
+        return bool(self.cfg()["realtime"] and w.get("active") and not w.get("error"))
+
+    def _job_reconcile(self, pool_id=None, full=False):
+        """Abgleich: Soll-Kopien herstellen. Normal nur anhand des Index (den die Echtzeit-Erkennung aktuell hält);
+        die Platten werden nur beim vollständigen Abgleich (manuell oder im Zeitfenster/Leerlauf) neu eingelesen."""
         pools = [self.settings.pool(pool_id)] if pool_id else list(self.settings.data["pools"])
+        quick = not full and self._index_trusted()
         for pool in filter(None, pools):
-            self._rescan(pool)
+            if quick:
+                self.job["phase"] = f"{pool['name']}: Index prüfen"
+                self.cleanup_tmp()
+            else:
+                self._rescan(pool)
             todo = self.index.needs_fix(pool, self.cfg()["remove_excess"], len(self.members(pool)))
             self.job.update(phase=f"{pool['name']}: Soll herstellen", total=self.job["total"] + len(todo))
             for rel in todo:
@@ -1188,15 +1247,15 @@ class Replicator:
                 overdue = age >= float(cfg.get("reconcile_max_days", 7)) * 86400
                 if startup_needed and not busy and time.time() - started > 900:
                     startup_needed = False
-                    self.start_job("abgleich")
+                    self.start_job("abgleich", full=True)
                 elif not busy and in_window and ((due_min and self.idle()) or overdue):
                     # im Zeitfenster: wenn nichts los ist – spätestens nach reconcile_max_days auch sonst
                     self.log_act("info", "Vollständiger Abgleich im Zeitfenster" + ("" if self.idle() else " (überfällig)"))
-                    self.start_job("abgleich")
+                    self.start_job("abgleich", full=True)
                 elif not busy and age >= (float(cfg.get("reconcile_max_days", 7)) + 1) * 86400 and self.idle() \
                         and time.time() - started > 900:
                     # Zeitfenster seit Tagen verpasst (z. B. Server nachts aus): beim nächsten ruhigen Moment
-                    self.start_job("abgleich")
+                    self.start_job("abgleich", full=True)
                 elif cfg["balance_enabled"] and hm == cfg["balance_time"] and last.get("balance") != day and not busy:
                     last["balance"] = day
                     self.start_job("balance")
@@ -1274,4 +1333,6 @@ class Replicator:
                 "paused": self.paused_reason,
                 "current": self.current, "job": job, "watch": self._watch_view(), "stats": self.stats,
                 "last_full": None if self.state().get("seeded") else self.state().get("last_full"),
+                "trim": [dict(v) for v in getattr(self, "trim_jobs", {}).values()
+                         if v.get("running") or time.time() - v.get("finished", 0) < 3600],
                 "activity": list(self.activity)[:60]}

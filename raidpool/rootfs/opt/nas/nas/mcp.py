@@ -540,7 +540,7 @@ class Mcp:
                 ("create_share_link", "Freigabe-Link (nur lesen) für einen Ordner erstellen, z. B. um Dateien aufs Handy zu holen. "
                  "Bei einer Datei wird ihr Ordner freigegeben.",
                  {"path": {"type": "string"}, "days": {"type": "integer", "default": 7}, "name": {"type": "string"}}, ["path"]),
-                ("start_task", "Auftrag starten: abgleich, ausbalancieren, integritaet (Prüfsummen), selbsttest, duplikatsuche, inhaltssuche.",
+                ("start_task", "Auftrag starten: abgleich (schnell, anhand der Dateiliste), vollabgleich (alle Platten neu einlesen), ausbalancieren, integritaet (Prüfsummen), selbsttest, duplikatsuche, inhaltssuche.",
                  {"task": {"type": "string"}}, ["task"]),
                 ("set_duplication", "Duplizierung eines Ordners setzen (Anzahl Kopien) oder auf 'geerbt' zurücksetzen (copies=0).",
                  {"path": {"type": "string"}, "copies": {"type": "integer"}}, ["path", "copies"]),
@@ -976,7 +976,7 @@ class Mcp:
                           "power_on_hours": s.get("power_on_hours"), "warnings": s.get("warnings") or []})
         rep = self.app.rep.status()
         return {"version": getattr(self.app, "version", ""), "pools": pools, "disks": disks,
-                "job": rep.get("job"), "queue": rep.get("queue"),
+                "job": rep.get("job"), "aufraeumen": rep.get("trim") or None, "queue": rep.get("queue"),
                 "content_search": {k: v for k, v in self.app.fulltext.status().items() if k in ("docs", "pending", "folders", "db_bytes")}}
 
     def t_app_logs(self, a):
@@ -1002,7 +1002,8 @@ class Mcp:
     def t_start_task(self, a):
         t = str(a.get("task") or "").lower()
         app = self.app
-        fns = {"abgleich": lambda: app.rep.start_job("abgleich"), "ausbalancieren": lambda: app.rep.start_job("balance"),
+        fns = {"abgleich": lambda: app.rep.start_job("abgleich"),
+               "vollabgleich": lambda: app.rep.start_job("abgleich", full=True), "ausbalancieren": lambda: app.rep.start_job("balance"),
                "integritaet": lambda: app.scrub.start("KI"), "selbsttest": lambda: app.selftest.start("KI"),
                "duplikatsuche": lambda: app.dupes.start("KI"), "inhaltssuche": app.fulltext.start_now}
         if t not in fns:
@@ -1013,8 +1014,12 @@ class Mcp:
     def t_set_duplication(self, a):
         pool, rel = self._split(a.get("path"))
         c = int(a.get("copies") or 0)
-        self.app.pools.set_target(pool["id"], rel, None if c == 0 else c)
-        return {"path": self._show(pool, rel), "duplication": "geerbt" if c == 0 else f"{c}×"}
+        lowered = self.app.pools.set_target(pool["id"], rel, None if c == 0 else c)
+        if lowered:
+            # überzählige Kopien sofort entfernen (wie in der Weboberfläche)
+            self.app.rep.trim_folder(pool["id"], rel)
+        return {"path": self._show(pool, rel), "duplication": "geerbt" if c == 0 else f"{c}×",
+                "aufraeumen": bool(lowered)}
 
     def t_set_content_search(self, a):
         pool, rel = self._split(a.get("path"))

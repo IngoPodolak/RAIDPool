@@ -559,6 +559,15 @@ class Index:
             return [r[0] for r in self.db.execute("SELECT path FROM files WHERE pool=? AND path >= ? AND path < ?",
                                                   (pid, prefix + "/", prefix + "/\uffff"))]
 
+    def multi_copy_under(self, pid, prefix):
+        """Dateien unter prefix mit mehr als einer Kopie (für sofortiges Aufräumen nach Senken des Solls)."""
+        with self.lock:
+            if not prefix:
+                return [r[0] for r in self.db.execute("SELECT path FROM files WHERE pool=? AND copies > 1", (pid,))]
+            return [r[0] for r in self.db.execute(
+                "SELECT path FROM files WHERE pool=? AND copies > 1 AND path >= ? AND path < ?",
+                (pid, prefix + "/", prefix + "/\uffff"))]
+
     def rename_prefix(self, pid, old, new):
         """Ordner umbenannt: Einträge mitnehmen (Kopienanzahl usw. bleiben gültig)."""
         n = len(old)
