@@ -42,8 +42,10 @@ def _mergerfs(opts, branches, mp):
     return code, out, err
 
 
+# Kein cache.readdir: nach dem Aus- und Wieder-Einhängen einer Platte (Prüfung, Platte zurück) zeigte der
+# Zwischenspeicher alte, unvollständige Ordnerinhalte an, bis sich der Ordner änderte.
 MERGERFS_TUNING = ["cache.files=partial", "dropcacheonclose=true", "cache.attr=2", "cache.entry=2",
-                   "cache.negative_entry=2", "cache.readdir=true", "cache.statfs=5"]
+                   "cache.negative_entry=2", "cache.statfs=5"]
 # Ordnerinhalte aller Platten gleichzeitig statt nacheinander einlesen (schnellere Ordnerlisten bei vielen Platten)
 MERGERFS_EXTRA = ["func.readdir=cor:4"]
 ACTIVE_WINDOW = 600     # Platte hatte in den letzten 10 Minuten Zugriffe -> läuft vermutlich
@@ -361,10 +363,21 @@ class PoolManager:
             log.warning("mergerfs-Zweige ändern (%s) fehlgeschlagen: %s – Pool wird neu eingehängt", value, err)
             return False
 
+    def _no_readdir_cache(self, pool):
+        """Ordnerlisten-Zwischenspeicher in laufenden Pools abschalten (ältere Einhängungen hatten ihn an)."""
+        if config.DEV:
+            return
+        for mp in {self.base_mountpoint(pool), self.mountpoint(pool)}:
+            try:
+                os.setxattr(os.path.join(mp, ".mergerfs"), "user.mergerfs.cache.readdir", b"false")
+            except OSError:
+                pass
+
     def branch_remove(self, pool, uuid):
         b = next((b for u, b, _ in self.branches(pool) if u == uuid), None)
         if b and self.is_mounted(pool) and not self._ctl(pool, "-" + b):
             self.remount(pool)
+        self._no_readdir_cache(pool)
 
     def branch_add(self, pool, uuid):
         b = next((b for u, b, ok in self.branches(pool) if u == uuid and ok), None)
@@ -373,6 +386,7 @@ class PoolManager:
         mode = "RW" if self.disks.is_writable(uuid) else "RO"
         if not self._ctl(pool, f"+>{b}={mode}"):
             self.remount(pool)
+        self._no_readdir_cache(pool)
 
     def remount(self, pool):
         try:

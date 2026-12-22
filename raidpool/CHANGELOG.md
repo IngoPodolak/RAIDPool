@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.56.110
+- Dateimanager: Liegt die Immich-Bibliothek in einem größeren Ordner (z. B. „Bilder“), gelten nur noch die Unterordner
+  mit Immich-Fotos als Immich-Bibliothek. Daneben liegende Ordner (alte Originale, Unsortiertes) werden wieder ganz
+  normal gelöscht – in den Papierkorb des Pools, ohne den Hinweis „gehören zu Immich“.
+- Pool: Ordnerlisten werden nicht mehr zwischengespeichert. Nach dem Aus- und Wieder-Einhängen einer Platte (z. B. bei
+  einer Dateisystem-Prüfung) zeigten Ordner sonst unvollständige Inhalte, bis sich in ihnen etwas änderte.
+
 ## 0.56.109
 - Ein selbst eingegebenes, passendes Archiv-Passwort wird zusätzlich in die Passwortliste von JDownloader eingetragen
   (wenn dessen App-Ordner beschreibbar ist). JDownloader liest die Liste beim nächsten Start ein.

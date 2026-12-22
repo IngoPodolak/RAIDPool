@@ -272,8 +272,21 @@ class Immich:
         return pid, "/".join(rp)
 
     def libraries(self):
-        """Pool-Ordner, die zu Immich gehören (für Hinweise im Dateimanager)."""
-        return [{"root": "pool:" + m["pool"], "path": m["path"]} for m in self._maps()]
+        """Pool-Ordner, die zu Immich gehören (für Hinweise im Dateimanager).
+        Nur die Unterordner, in denen Immich wirklich Fotos hat – liegt die Bibliothek z. B. im Bilder-Ordner,
+        gehören daneben liegende Ordner (alte Originale, Unsortiertes) nicht zu Immich."""
+        with self.lock:
+            origs = list(self.by_orig)
+        out = []
+        for m in self._maps():
+            pre = m["imm"].rstrip("/") + "/"
+            tops = {o[len(pre):].split("/", 1)[0] for o in origs if o.startswith(pre) and "/" in o[len(pre):]}
+            if not origs or not tops:   # noch nicht abgeglichen: vorsichtshalber der ganze Ort
+                out.append({"root": "pool:" + m["pool"], "path": m["path"]})
+                continue
+            for t in sorted(tops):
+                out.append({"root": "pool:" + m["pool"], "path": "/".join(x for x in (m["path"], t) if x)})
+        return out
 
     def asset_at(self, pid, rel):
         """Immich-Foto an diesem Pool-Pfad (oder None)."""
