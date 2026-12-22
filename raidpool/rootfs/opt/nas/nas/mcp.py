@@ -30,7 +30,7 @@ from .fulltext import ext_of, extract
 
 log = logging.getLogger("nas")
 
-WRITE_TOOLS = {"create_share_link", "start_task", "set_duplication", "set_content_search", "sorter_save_profile", "sorter_learn",
+WRITE_TOOLS = {"create_share_link", "start_task", "set_duplication", "set_ntfs_driver", "set_content_search", "sorter_save_profile", "sorter_learn",
                "sorter_set_lists",
                "sorter_import_profile", "sorter_preview", "sorter_adjust", "sorter_apply", "sorter_cancel", "sorter_undo",
                "dupes_scan", "dupes_delete", "dupes_auto"}
@@ -542,6 +542,10 @@ class Mcp:
                  {"path": {"type": "string"}, "days": {"type": "integer", "default": 7}, "name": {"type": "string"}}, ["path"]),
                 ("start_task", "Auftrag starten: abgleich (schnell, anhand der Dateiliste), vollabgleich (alle Platten neu einlesen), ausbalancieren, integritaet (Prüfsummen), selbsttest, duplikatsuche, inhaltssuche.",
                  {"task": {"type": "string"}}, ["task"]),
+                ("set_ntfs_driver", "NTFS-Treiber festlegen: 'ntfs3' (Kernel, schnell) oder 'ntfs-3g' (bewährt). Ohne disk für alle "
+                 "Platten, mit disk (id aus nas_status) nur für diese Platte; driver='standard' entfernt die Ausnahme. "
+                 "Wirkt beim nächsten Einhängen (Neustart von RAIDPool).",
+                 {"driver": {"type": "string"}, "disk": {"type": "string"}}, ["driver"]),
                 ("set_duplication", "Duplizierung eines Ordners setzen (Anzahl Kopien) oder auf 'geerbt' zurücksetzen (copies=0).",
                  {"path": {"type": "string"}, "copies": {"type": "integer"}}, ["path", "copies"]),
                 ("set_content_search", "Inhaltssuche für einen Ordner ein-/ausschalten oder auf 'geerbt' (value=null).",
@@ -959,7 +963,9 @@ class Mcp:
                           "total": _size(sp.get("total")), "free": _size(sp.get("free")),
                           "used_pct": round(100 * (1 - (sp.get("free") or 0) / sp["total"]), 1) if sp.get("total") else None,
                           "disks": [{"label": m.get("label"), "model": m.get("model"), "available": m.get("available"),
-                                     "smart": m.get("smart_state")} for m in p.get("members", [])]})
+                                     "smart": m.get("smart_state"), "id": m.get("uuid"),
+                                     "ntfs_treiber": self.app.disks.driver_used.get(m.get("uuid"))}
+                                    for m in p.get("members", [])]})
             try:
                 ws = self.app.write_state("pool:" + p["id"]) if p.get("id") else {}
                 if ws.get("cache"):
@@ -1010,6 +1016,27 @@ class Mcp:
             raise ValueError("Unbekannter Auftrag – möglich: " + ", ".join(fns))
         fns[t]()
         return {"started": t}
+
+    def t_set_ntfs_driver(self, a):
+        drv = str(a.get("driver") or "").strip().lower()
+        disk = str(a.get("disk") or "").strip()
+        h = self.app.health
+        if disk:
+            cur = dict(h.cfg().get("ntfs_driver_disks") or {})
+            if drv == "standard":
+                cur.pop(disk, None)
+            elif drv in ("ntfs3", "ntfs-3g"):
+                cur[disk] = drv
+            else:
+                raise ValueError("driver: ntfs3, ntfs-3g oder standard")
+            h.set_cfg({"ntfs_driver_disks": cur})
+        else:
+            if drv not in ("ntfs3", "ntfs-3g"):
+                raise ValueError("driver: ntfs3 oder ntfs-3g")
+            h.set_cfg({"ntfs_driver": drv})
+        c = h.cfg()
+        return {"standard": c["ntfs_driver"], "ausnahmen": c["ntfs_driver_disks"],
+                "aktuell": dict(self.app.disks.driver_used), "hinweis": "Wirkt beim nächsten Einhängen (Neustart von RAIDPool)."}
 
     def t_set_duplication(self, a):
         pool, rel = self._split(a.get("path"))

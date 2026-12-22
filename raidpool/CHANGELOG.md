@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.56.105 – Schneller NTFS-Treiber wählbar
+- Neu unter Laufwerke → Sicherheit & Strom: **NTFS-Treiber** – „ntfs-3g“ (bewährt, Standard) oder „ntfs3“
+  (Treiber im Linux-Kernel, deutlich schneller und mit viel weniger CPU-Last). Am Dateisystem ändert sich nichts,
+  die Platten bleiben unter Windows lesbar; der Wechsel wirkt beim nächsten Einhängen und lässt sich jederzeit
+  zurückstellen. Klappt das Einhängen mit ntfs3 nicht, wird automatisch ntfs-3g verwendet.
+- Für einzelne Platten kann ein abweichender Treiber gesetzt werden (z. B. erst eine Platte testen) –
+  über die KI-Schnittstelle (`set_ntfs_driver`). `nas_status` zeigt, mit welchem Treiber jede Platte eingehängt ist.
+
 ## 0.56.104 – Duplizierung senken ohne Warten, Abgleich ohne Neueinlesen
 - Duplizierung eines Ordners gesenkt (z. B. 2× → 1×): überzählige Kopien werden **sofort** entfernt – anhand der
   Dateiliste, ohne den Pool neu einzulesen. Jede Datei wird vorher auf den Platten geprüft; entfernt wird nur, wenn

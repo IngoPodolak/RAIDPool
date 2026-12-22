@@ -118,6 +118,9 @@ window.healthTop = () => {
       <option value="readonly" ${c.dirty_policy === "readonly" ? "selected" : ""}>Nur lesend einbinden und melden (empfohlen)</option>
       <option value="repair" ${c.dirty_policy === "repair" ? "selected" : ""} ${h.ntfsck ? "" : "disabled"}>Automatisch prüfen und reparieren${h.ntfsck ? "" : " (ntfsck nicht verfügbar)"}</option>
       <option value="mount" ${c.dirty_policy === "mount" ? "selected" : ""}>Trotzdem normal einbinden</option></select></div>
+    <div class="field"><label>NTFS-Treiber (wirkt beim nächsten Einhängen bzw. Neustart der App)</label><select id="hp-ntfs">
+      <option value="ntfs-3g" ${c.ntfs_driver !== "ntfs3" ? "selected" : ""}>ntfs-3g – bewährt, aber langsam</option>
+      <option value="ntfs3" ${c.ntfs_driver === "ntfs3" ? "selected" : ""}>ntfs3 – Kernel-Treiber, deutlich schneller</option></select></div>
     <h3>USV (über die NUT-Integration in Home Assistant)</h3>
     <div class="settings-grid">
       <div class="field"><label>Status-Sensor der USV</label><select id="hp-ups"><option value="">– keine USV –</option>${upsOptions(c.ups_entity, "status")}</select></div>
@@ -147,6 +150,6 @@ window.loadUps = async () => {
   if (state.tab === "disks") renderDisks();
 };
 window.saveHealth = () => act(() => api("health/config", {
-  notify: $("#hp-notify").checked, dirty_policy: $("#hp-dirty").value, ups_entity: $("#hp-ups").value,
+  notify: $("#hp-notify").checked, dirty_policy: $("#hp-dirty").value, ntfs_driver: $("#hp-ntfs").value, ups_entity: $("#hp-ups").value,
   ups_battery_entity: $("#hp-batt").value, ups_low_battery_pct: +$("#hp-low").value, ups_unmount_on_low: $("#hp-unmount").checked,
 }), "Gespeichert");

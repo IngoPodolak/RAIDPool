@@ -48,6 +48,9 @@ class DiskManager:
         self.dirty_policy = "readonly"   # readonly | repair | mount (wird von außen gesetzt)
         self.busy = set()        # uuids, die gerade geprüft werden (nicht automatisch einhängen)
         self.allow_hiber = set() # uuids, bei denen der Windows-Ruhezustand verworfen werden darf
+        self.ntfs_driver = "ntfs-3g"     # Standard-Treiber für NTFS mit Schreibzugriff: ntfs-3g | ntfs3 (von außen gesetzt)
+        self.ntfs_driver_disks = {}      # uuid -> Treiber (Ausnahmen, z. B. zum Testen einer Platte)
+        self.driver_used = {}            # uuid -> womit die Platte gerade eingehängt ist
 
     # ------------------------------------------------------------ Erkennung
     def _lsblk(self):
@@ -201,13 +204,17 @@ class DiskManager:
         ro = "ro" if read_only else "rw"
         attempts = []
         if part["fstype"] == "ntfs":
-            if read_only:
-                attempts.append(["mount", "-t", "ntfs3", "-o", f"{ro},iocharset=utf8", part["path"], mp])
-            # ntfs-3g ist beim Schreiben der ausgereiftere Treiber
+            # ntfs-3g: bewährt, läuft aber außerhalb des Kernels (FUSE) und ist langsam.
+            # ntfs3: Kernel-Treiber, deutlich schneller und sparsamer – wählbar, global oder je Platte.
+            fast = self.ntfs_driver_disks.get(uuid, self.ntfs_driver) == "ntfs3"
+            ntfs3 = ["mount", "-t", "ntfs3", "-o", f"{ro},iocharset=utf8,noatime,windows_names", part["path"], mp]
+            ntfs3_plain = ["mount", "-t", "ntfs3", "-o", f"{ro},iocharset=utf8,noatime", part["path"], mp]
             rw_opts = f"{ro},windows_names,noatime" + (",remove_hiberfile" if uuid in self.allow_hiber else "")
-            attempts.append(["ntfs-3g", "-o", rw_opts if not read_only else ro, part["path"], mp])
-            if not read_only:
-                attempts.append(["mount", "-t", "ntfs3", "-o", f"{ro},iocharset=utf8,noatime", part["path"], mp])
+            ntfs3g = ["ntfs-3g", "-o", rw_opts if not read_only else ro, part["path"], mp]
+            if read_only or fast:
+                attempts += [ntfs3, ntfs3_plain, ntfs3g]
+            else:
+                attempts += [ntfs3g, ntfs3_plain]
         else:
             attempts.append(["mount", "-t", part["fstype"], "-o", f"{ro},noatime", part["path"], mp])
         last = ""
@@ -226,7 +233,9 @@ class DiskManager:
                                         + (f" Meldung: {why}" if why else ""))
                     log.warning("%s nur lesend eingehängt (vom Treiber erzwungen): %s", part["path"], why or "-")
                     ro = "ro"
-                log.info("%s (%s) eingehängt unter %s [%s]", part["path"], part["fstype"], mp, ro)
+                drv = cmd[0] if cmd[0] != "mount" else cmd[2]
+                self.driver_used[uuid] = drv
+                log.info("%s (%s, %s) eingehängt unter %s [%s]", part["path"], part["fstype"], drv, mp, ro)
                 self.errors.pop(uuid, None)
                 return mp
             last = err.strip()

@@ -16,6 +16,8 @@ log = logging.getLogger("nas")
 DEFAULTS = {
     "notify": True,
     "dirty_policy": "readonly",      # readonly | repair | mount
+    "ntfs_driver": "ntfs-3g",        # ntfs-3g (bewährt) | ntfs3 (Kernel-Treiber, schneller) – wirkt beim nächsten Einhängen
+    "ntfs_driver_disks": {},         # uuid -> Treiber (Ausnahme für einzelne Platten)
     "ups_entity": "",
     "ups_low_battery_pct": 20,
     "ups_battery_entity": "",
@@ -54,7 +56,7 @@ class Health:
         self.check = None                # laufende Dateisystem-Prüfung
         self.check_log = collections.deque(maxlen=2000)
         self.smart_tests = {}            # device -> Status
-        self.disks.dirty_policy = self.cfg()["dirty_policy"]
+        self._apply_disk_cfg()
         self.raid = None                 # RaidManager (wird von außen gesetzt)
         self.raid_seen = {}              # name -> letzter Zustand (für Meldungen)
 
@@ -71,8 +73,15 @@ class Health:
                 if k in DEFAULTS:
                     cur[k] = v
             self.settings.save()
-        self.disks.dirty_policy = self.cfg()["dirty_policy"]
+        self._apply_disk_cfg()
         return self.cfg()
+
+    def _apply_disk_cfg(self):
+        c = self.cfg()
+        self.disks.dirty_policy = c["dirty_policy"]
+        self.disks.ntfs_driver = c["ntfs_driver"] if c["ntfs_driver"] in ("ntfs-3g", "ntfs3") else "ntfs-3g"
+        self.disks.ntfs_driver_disks = {k: v for k, v in (c.get("ntfs_driver_disks") or {}).items()
+                                        if v in ("ntfs-3g", "ntfs3")}
 
     # ------------------------------------------------------------ Meldungen
     def notify(self, title, message, nid=None, level="warning"):
