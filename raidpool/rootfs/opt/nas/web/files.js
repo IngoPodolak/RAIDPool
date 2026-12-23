@@ -1793,6 +1793,7 @@
     return a && a.v === "ok" && a.form.pw ? a.form.pw : null;
   }
   async function libDrop(items, dest) {
+    if (items.some((x) => rootOf(x.root).local)) return toast("Dateien von diesem Gerät bitte zuerst auf den Server laden (z. B. in Downloads) und dann von dort hierher ziehen");
     const target = base(dest.path) || rootOf(dest.root).name;
     const sl = dest.root === "siteloader";
     const n = items.length;
@@ -4033,6 +4034,7 @@
         if (!s2) { try { s2 = JSON.parse(e.dataTransfer.getData("application/x-rp-fm") || "null"); } catch (err) { s2 = null; } }
         if (!s2) return toast("Bitte die Dateien zuerst auf den Server laden und dann aus dem Dateimanager hierher ziehen");
         if (s2.root === tg.root) return toast("Das liegt schon hier");
+        if (rootOf(s2.root).local) return toast("Dateien von diesem Gerät bitte zuerst auf den Server laden (z. B. in Downloads) und dann von dort hierher ziehen");
         return transfer("move", s2.items.map((p) => ({ root: s2.root, path: p })), { root: tg.root, path: tg.path });
       }
       if (!rootOf(tg.root).writable) return toast("Ziel ist schreibgeschützt");

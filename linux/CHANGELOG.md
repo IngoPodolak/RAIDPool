@@ -1,5 +1,10 @@
 # RAIDPool für Linux
 
+## 0.2.3
+- Mediatheken Plex und Siteloader (ab RAIDPool 0.56.106) jetzt auch im Dateimanager der App: Filme und Serien mit
+  Covern und Staffeln, Darsteller und Zeitachse, mit Filtern und Suche; Ziehen auf Film, Serie oder Darsteller sortiert
+  ein. Dateien direkt vom Gerät bitte zuerst auf den Server laden – die App sagt das dann auch.
+
 ## 0.2.2
 - Übertragungen der Apps (Windows 0.11.91, Linux 0.2.2): Reste eines früher abgebrochenen Uploads werden beim
   nächsten Lauf verworfen und die Datei sauber von vorn übertragen (statt an einen alten Rest anzuhängen). Setzt

@@ -1,5 +1,10 @@
 # RAIDPool für Android
 
+## 0.5.18
+- Mediatheken Plex und Siteloader (ab RAIDPool 0.56.106) jetzt auch im Dateimanager der App: Filme und Serien mit
+  Covern und Staffeln, Darsteller und Zeitachse, mit Filtern und Suche; Ziehen auf Film, Serie oder Darsteller sortiert
+  ein. Dateien direkt vom Gerät bitte zuerst auf den Server laden – die App sagt das dann auch.
+
 ## 0.5.17
 - Server: Reste abgebrochener Uploads werden beim nächsten Lauf verworfen.
 
