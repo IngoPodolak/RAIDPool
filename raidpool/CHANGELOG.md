@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.56.110 – Apps
+## 0.56.111 – Apps
 - Windows-App 0.11.92, Android-App 0.5.18, Linux-App 0.2.3: Die Mediatheken Plex und Siteloader erscheinen jetzt
   auch im Dateimanager der Apps (deren Oberfläche ist in die App eingebaut und kam bisher ohne sie).
 - Ziehen von Dateien direkt vom PC/Gerät auf Plex oder Siteloader: klarer Hinweis, sie zuerst auf den Server zu laden.
