@@ -501,6 +501,7 @@ function renderDisks() {
           ${s.attributes.map((a) => `<tr><td>${a.id}</td><td>${esc(a.name)}</td><td class="num">${a.value}</td><td class="num">${a.thresh}</td><td class="num">${fmtNum(a.raw)}</td></tr>`).join("")}</table></div>` : "") || '<div class="muted small">Keine SMART-Werte.</div>',
           false, ok ? `${fmtNum(s.power_on_hours)} h · ${s.start_stop != null ? fmtNum(s.start_stop) + " Anläufe" : fmtNum(s.power_cycles) + " Einschaltungen"}` : "")}
         ${d.system ? "" : fold(key + "-pow", "Energie und Tests", powerSelect(d) + (window.smartTestLine ? window.smartTestLine(d) : ""), false, d.power ? esc(d.power.inherited ? "Standard" : (d.power.mode === "spindown" ? `Abschalten nach ${d.power.minutes} min` : POWER_LABEL[d.power.mode] || "")) : "")}
+        ${window.fmtLine ? window.fmtLine(d) : ""}
         ${fold(key + "-parts", "Partitionen", parts, false, d.partitions.length + "")}
       </div>`;
     }).join("") + "</div>";

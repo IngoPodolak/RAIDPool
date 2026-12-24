@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.56.112 – Neue Platten formatieren
+- Unter „Platten“ gibt es bei freien Platten jetzt „Formatieren …“: legt eine Partition über die ganze Platte (GPT)
+  und ein Dateisystem an – NTFS (empfohlen, bleibt an Windows lesbar und passt zu DrivePool), ext4, XFS oder exFAT –,
+  hängt die Platte ein und fügt sie auf Wunsch gleich einem Pool hinzu (danach startet der Abgleich der Duplizierung).
+- Sicherheit wie beim RAID: Angeboten werden nur Platten, die nicht zum System, zu keinem Pool oder RAID gehören,
+  nicht eingehängt sind und keinen DrivePool-Ordner enthalten. Zur Bestätigung werden die letzten vier Zeichen der
+  Seriennummer eingetippt.
+
 ## 0.56.111 – Apps
 - Windows-App 0.11.92, Android-App 0.5.18, Linux-App 0.2.3: Die Mediatheken Plex und Siteloader erscheinen jetzt
   auch im Dateimanager der Apps (deren Oberfläche ist in die App eingebaut und kam bisher ohne sie).

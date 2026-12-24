@@ -6,11 +6,11 @@ import time
 log = logging.getLogger("nas")
 
 
-def run(cmd, timeout=60, check=False):
+def run(cmd, timeout=60, check=False, input=None):  # noqa: A002
     """Befehl ausführen, gibt (returncode, stdout, stderr) zurück."""
     log.debug("run: %s", " ".join(cmd))
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, input=input)
     except FileNotFoundError:
         return 127, "", f"{cmd[0]} nicht gefunden"
     except subprocess.TimeoutExpired:

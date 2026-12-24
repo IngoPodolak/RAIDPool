@@ -30,7 +30,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.111"
+VERSION = "0.56.112"
 
 log = logging.getLogger("nas")
 
@@ -49,6 +49,8 @@ class App:
         i18n.init(self.settings)
         self.disks = DiskManager(self.options)
         self.raid = RaidManager(self.options, self.settings, self.disks)
+        from .diskformat import DiskFormat
+        self.diskfmt = DiskFormat(self)
         self.net = NetShares(self.options, self.settings)
         self.disks.net = self.net
         self.smart = SmartMonitor(self.options)
@@ -600,6 +602,10 @@ class App:
             if mode == "under":
                 return self.index.under_files(pool, fpath, limit)
             return self.index.files(pid, fpath, mode, limit)
+        if path == "format/status":
+            self._need_admin()
+            self.disks.refresh()
+            return self.diskfmt.status()
         if path == "raid/status":
             self.disks.refresh()
             return self.raid.status()
@@ -753,6 +759,10 @@ class App:
             self.disks.unmount(body["uuid"])
             self.disks.refresh()
             return {"ok": True}
+        if path == "format/start":
+            self._need_admin()
+            return self.diskfmt.start(body.get("device"), body.get("fs", "ntfs"), body.get("label"), body.get("confirm", ""),
+                                      body.get("pool") or None)
         if path.startswith("raid/"):
             self.disks.refresh()
             a = path[5:]

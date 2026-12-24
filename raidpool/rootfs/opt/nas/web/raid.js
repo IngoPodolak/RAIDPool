@@ -122,3 +122,67 @@ window.raidDelete = (name) => {
   $("#rx-ok").onclick = () => { const c = $("#rx-confirm").value.trim(); $("#dlg").close(); act(() => api("raid/delete", { name, confirm: c }), "Verbund gelöscht"); };
   $("#dlg").showModal();
 };
+
+
+// ---------------------------------------------------------------- Neue Platte formatieren
+// Nur Platten, die nicht zum System, zu keinem Pool oder RAID gehören, nicht eingehängt sind und keinen DrivePool-Ordner haben.
+window.fmtLine = (d) => {
+  if (d.system || d.raid || d.raid_member || d.network) return "";
+  const p = d.partitions || [];
+  if (p.some((x) => x.pool || x.mountpoint || (x.poolparts || []).length)) return "";
+  const fresh = !p.length || p.every((x) => !x.fstype);
+  return `<div class="row spread" style="margin-top:10px;gap:8px"><span class="small ${fresh ? "" : "muted"}">${fresh ? "Neue, leere Platte – vor der Nutzung formatieren." : "Nicht eingehängt und in keinem Pool."}</span>
+    <button class="btn ${fresh ? "primary" : ""}" onclick="fmtOpen(${js(d.path)})">Formatieren …</button></div>`;
+};
+const FMT_FS = {
+  ntfs: ["NTFS", "Empfohlen: bleibt an jedem Windows-PC lesbar und passt zu DrivePool-Pools."],
+  ext4: ["ext4", "Linux-Dateisystem, robust und schnell. Unter Windows nicht ohne Zusatzprogramm lesbar."],
+  xfs: ["XFS", "Linux-Dateisystem für sehr große Dateien. Unter Windows nicht lesbar."],
+  exfat: ["exFAT", "Für Wechselplatten, die auch an Mac, Fernseher oder Kamera sollen. Ohne Journal – für einen Pool weniger geeignet."],
+};
+window.fmtOpen = async (dev) => {
+  let st;
+  try { st = await api("format/status"); } catch (e) { return toast("Fehler: " + e.message); }
+  const c = st.candidates.find((x) => x.path === dev);
+  if (!c) return toast("Diese Platte kann nicht formatiert werden");
+  if (c.blocked) return toast("Nicht möglich: Die Platte " + c.blocked);
+  const def = (c.model || "Platte").replace(/[^A-Za-z0-9 _-]/g, "").trim().slice(0, 24) || "Daten";
+  $("#dlg-body").innerHTML = `<h2>Platte formatieren</h2>
+    <div class="member" style="margin-bottom:10px"><div><b>💽 ${esc(c.model || c.name)}</b> <span class="muted small mono">${esc(c.path)}</span><br>
+      <span class="small muted">${fmtBytes(c.size)} · Seriennummer endet auf <b class="mono">${esc(c.code)}</b></span><br>
+      <span class="small muted">${c.partitions.length ? "enthält bisher: " + c.partitions.map((p) => `${esc(p.label || "ohne Namen")} (${esc(p.fstype || "leer")}, ${fmtBytes(p.size)})`).join(", ") : "leer – noch nie formatiert"}</span></div></div>
+    <div class="settings-grid">
+      <div class="field"><label>Dateisystem</label><select id="fm-fs">${Object.entries(FMT_FS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join("")}</select></div>
+      <div class="field"><label>Name der Platte</label><input type="text" id="fm-label" value="${esc(def)}" maxlength="32"></div>
+      <div class="field"><label>Danach</label><select id="fm-pool"><option value="">nur einhängen</option>${st.pools.map((p) => `<option value="${esc(p.id)}">zum Pool „${esc(p.name)}“ hinzufügen</option>`).join("")}</select></div>
+    </div>
+    <div class="muted small" id="fm-fsinfo" style="margin:4px 0 10px"></div>
+    <div class="banner warn" style="margin:10px 0">⚠️ <b>Alle Daten auf dieser Platte werden unwiderruflich gelöscht.</b> Angelegt wird eine Partition über die ganze Platte (GPT).</div>
+    <div class="field"><label>Zur Bestätigung die letzten 4 Zeichen der Seriennummer eintippen (<span class="mono">${esc(c.code)}</span>)</label><input type="text" id="fm-confirm" autocomplete="off" spellcheck="false" maxlength="12"></div>
+    <div id="fm-prog" class="small" style="margin-top:8px"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn" id="fm-cancel" onclick="$('#dlg').close()">Abbrechen</button>
+      <button type="button" class="btn primary" style="background:var(--bad);border-color:var(--bad)" id="fm-ok">Platte löschen und formatieren</button></div>`;
+  const info = () => { $("#fm-fsinfo").textContent = FMT_FS[$("#fm-fs").value][1]; };
+  $("#fm-fs").onchange = info; info();
+  if (st.pools.length === 1) $("#fm-pool").value = st.pools[0].id;
+  $("#fm-ok").onclick = async () => {
+    const btn = $("#fm-ok");
+    try {
+      await api("format/start", { device: dev, fs: $("#fm-fs").value, label: $("#fm-label").value, pool: $("#fm-pool").value, confirm: $("#fm-confirm").value });
+    } catch (e) { return toast("Fehler: " + e.message); }
+    btn.disabled = true; $("#fm-cancel").textContent = "Schließen";
+    const poll = async () => {
+      let j;
+      try { j = (await api("format/status")).job; } catch (e) { return setTimeout(poll, 3000); }
+      if (!j) return;
+      const el = $("#fm-prog");
+      if (el) el.innerHTML = `<b>${esc(j.phase)}</b>${j.running ? " …" : ""}<div class="muted">${(j.log || []).map(esc).join("<br>")}</div>`;
+      if (j.running) return setTimeout(poll, 1500);
+      if (j.result === "ok") { toast(`„${j.label}“ ist fertig formatiert${j.pool ? " und im Pool" : ""}`); btn.textContent = "Fertig"; }
+      else toast("Formatieren fehlgeschlagen: " + (j.error || "unbekannt"));
+      refresh();
+    };
+    poll();
+  };
+  $("#dlg").showModal();
+};
