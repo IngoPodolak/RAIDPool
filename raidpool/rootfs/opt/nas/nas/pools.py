@@ -305,6 +305,7 @@ class PoolManager:
                     self.disks.mount(m["uuid"])
                 except Exception as err:  # noqa: BLE001
                     log.warning("Mitglied %s nicht einhängbar: %s", m["uuid"], err)
+        self._mount_cache_disk(pool)
         self.disks.refresh()
         if self.is_mounted(pool):
             return
@@ -349,6 +350,21 @@ class PoolManager:
         self.errors.pop(pool["id"], None)
         log.info("Pool %s eingehängt unter %s (%d/%d Platten%s)", pool["id"], mp, len(present), len(pool["members"]),
                  ", mit SSD-Cache" if cache_on else "")
+
+    def _mount_cache_disk(self, pool):
+        """Eigene Cache-SSD vor dem Pool einhängen – beim Start werden sonst nur NTFS-Platten und Pool-Mitglieder
+        automatisch eingehängt, der Cache (und was nur dort liegt) würde nach einem Neustart fehlen."""
+        from .cache import SYSTEM, pool_cache_cfg  # noqa: PLC0415
+        c = pool_cache_cfg(pool)
+        if not c["enabled"] or c["target"] == SYSTEM:
+            return
+        _, part = self.disks.partition(c["target"])
+        if part and part["mountpoint"]:
+            return
+        try:
+            self.disks.mount(c["target"])
+        except Exception as err:  # noqa: BLE001
+            log.warning("Cache-SSD %s nicht einhängbar – Pool läuft ohne Cache: %s", c["target"], err)
 
     # ------------------------------------------------------------ Zweige zur Laufzeit ändern
     def _ctl(self, pool, value):

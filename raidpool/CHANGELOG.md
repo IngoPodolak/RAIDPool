@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.113
+- SSD-Cache: Eine eigene Cache-SSD mit ext4 oder XFS wird beim Start jetzt automatisch eingehängt. Bisher geschah das
+  nur bei NTFS – nach einem Neustart lief der Pool sonst ohne Cache, und Dateien, die nur auf der SSD lagen, fehlten.
+
 ## 0.56.112 – Neue Platten formatieren
 - Unter „Platten“ gibt es bei freien Platten jetzt „Formatieren …“: legt eine Partition über die ganze Platte (GPT)
   und ein Dateisystem an – NTFS (empfohlen, bleibt an Windows lesbar und passt zu DrivePool), ext4, XFS oder exFAT –,
