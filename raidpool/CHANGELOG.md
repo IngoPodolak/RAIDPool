@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.116
+- Andere Apps können abfragen, welche Freigaben ein Home-Assistant-Benutzer lesen oder beschreiben darf, und
+  bieten ihm dann nur diese Ordner an. Nur auf Anfrage der App, ohne Netzwerkzugang und ohne Passwörter.
+
 ## 0.56.115
 - Dateien: Ein leerer Ordner zeigt jetzt ein großes Ablagefeld mit gestricheltem Rand. Dateien hineinziehen oder
   antippen und auswählen. Der Rand ist in jedem Design zu sehen.

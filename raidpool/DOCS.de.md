@@ -216,6 +216,10 @@ anbieten, z. B. `\\homeassistant\DrivePool` und zusätzlich `\\homeassistant\Fil
 - **Rechte** pro Freigabe und Benutzer: kein Zugriff, lesen oder lesen + schreiben; optional Gastzugriff.
 - **Benutzer**: aus Home Assistant übernehmen oder reine SMB-Benutzer (z. B. Fernseher) anlegen.
   Home Assistant gibt Passwörter nicht heraus, daher wird für SMB ein eigenes Passwort vergeben.
+- **Andere Apps** (z. B. ein Download-Programm) können diese Rechte übernehmen: Legt eine App in ihrem
+  Konfigurationsordner die Datei `raidpool_shares.request` an, schreibt RAIDPool `raidpool_shares.json` daneben – je
+  Home-Assistant-Benutzer die erlaubten Ordner unter `/media` und `/share`, sofern sie als Netzwerkspeicher in Home
+  Assistant eingebunden sind. Passwörter stehen nicht darin.
 - **Papierkorb**: über die Freigabe gelöschte Dateien landen in `.nas-recycle/<benutzer>`.
 - **macOS / Time Machine**: Optimierung für Mac und Time-Machine-Ziel mit Größenlimit.
 - **Wichtig:** Das offizielle Samba-Add-on belegt ebenfalls Port 445 – beide gleichzeitig geht nicht.

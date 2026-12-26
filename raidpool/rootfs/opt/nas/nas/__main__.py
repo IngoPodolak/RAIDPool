@@ -30,7 +30,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.115"
+VERSION = "0.56.116"
 
 log = logging.getLogger("nas")
 
@@ -257,6 +257,8 @@ class App:
         from .supmounts import SupervisorMounts
         self.sup_mounts = SupervisorMounts(self.smb)
         self.sup_mounts.start(self.stop)
+        from .appshares import AppShares
+        AppShares(self).start(self.stop)
         for fn, name in ((self.rep.worker_loop, "rep-worker"), (self.rep.watch_loop, "rep-watch"),
                          (self.rep.scheduler_loop, "rep-scheduler"), (self.health.monitor_loop, "health"),
                          (self.cache.loop, "cache-mover")):

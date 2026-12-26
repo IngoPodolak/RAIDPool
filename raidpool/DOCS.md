@@ -123,6 +123,10 @@ port 445 as well – only one of them can run.
 Users can be taken over from Home Assistant or created as SMB-only users. Home Assistant does not hand out
 passwords, so SMB users get their own password.
 
+Other apps can adopt these rights: if an app creates the file `raidpool_shares.request` in its config folder, RAIDPool
+writes `raidpool_shares.json` next to it – the folders each Home Assistant user may use below `/media` and `/share`,
+as long as they are mounted in Home Assistant as network storage. It contains no passwords.
+
 ## Per-disk shares and network shares
 
 - **Per-disk shares:** every pool disk can additionally be shared on its own (`\\server\Platte-<name>`).
