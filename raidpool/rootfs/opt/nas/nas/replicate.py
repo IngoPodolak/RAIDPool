@@ -204,6 +204,13 @@ class Replicator:
         self.instant = {}               # (pool, rel) -> fällig_ab: Sofortkopie aus dem SSD-Cache
         self.moves = {}                 # inotify-Cookie -> (zeit, pool, rel, uuid): Ordner verschoben, Ziel noch offen
         self.rename_fix = []            # [(pool, alt, neu, fällig)] – Kopien auf allen Platten mit umbenennen
+        self.working = {}               # gerade abgearbeitete Einträge der Warteschlange (für das Sichern)
+        self.renaming = []              # ebenso für rename_fix
+        self.restored = set()           # nach einem Neustart wiederhergestellte Einträge
+        self.queue_lock = threading.Lock()
+        self.queue_loaded = False
+        self.queue_saved = (None, 0)    # (Inhalt, Zeit) der letzten Sicherung
+        self.started = time.time()
 
     # ------------------------------------------------------------ Einstellungen
     def cfg(self):
@@ -505,6 +512,8 @@ class Replicator:
         due = time.time() + (self.cfg()["delay_seconds"] if delay is None else delay)
         with self.lock:
             cur = self.queue.get((pid, rel))
+            if master:
+                self.restored.discard((pid, rel))
             self.queue[(pid, rel)] = [due, master or (cur[1] if cur else None)]
 
     def enqueue_closed(self, pid, rel, master=None):
@@ -563,10 +572,13 @@ class Replicator:
                 continue
             self._process_instant()
             if self.rename_fix:
+                self.renaming = list(self.rename_fix)
                 try:
                     self._process_renames()
                 except Exception as err:  # noqa: BLE001
                     log.warning("Umbenennen der Kopien: %s", err)
+                finally:
+                    self.renaming = []
             if self.mover_active():
                 # Der Mover schreibt gerade parallel von der SSD auf die Platten (inkl. aller Kopien) –
                 # dann keine Platte-zu-Platte-Duplizierung, die würde ihn nur ausbremsen
@@ -576,15 +588,24 @@ class Replicator:
                 due = [(k, v) for k, v in self.queue.items() if v[0] <= now]
                 due.sort(key=lambda kv: kv[1][0])
                 due = due[:200]
-                for k, _ in due:
+                for k, v in due:
                     self.queue.pop(k, None)
+                    self.working[k] = v
             for (pid, rel), (_, master) in due:
                 if self.stop.is_set():
-                    break
+                    break            # der Rest steht noch in self.working und ist damit gesichert
                 pool = self.settings.pool(pid)
                 if not pool:
+                    self.working.pop((pid, rel), None)
                     continue
                 try:
+                    if (pid, rel) in self.restored:
+                        ready, master = self._check_restored(pool, rel, master)
+                        if not ready:
+                            with self.lock:
+                                self.queue.setdefault((pid, rel), [time.time() + 600, master])
+                            continue
+                        self.restored.discard((pid, rel))
                     self.fix_file(pool, rel, master)
                 except InterruptedError:
                     self.enqueue(pid, rel, master, delay=60)
@@ -604,6 +625,13 @@ class Replicator:
                     self.enqueue(pid, rel, master, delay=120)
                 finally:
                     self.current = None
+                    with self.lock:
+                        self.working.pop((pid, rel), None)
+            if self.working:             # vorzeitig abgebrochen: der Rest bleibt in der Warteschlange
+                with self.lock:
+                    for k, v in self.working.items():
+                        self.queue.setdefault(k, v)
+                    self.working.clear()
             # Ordnerstatistik höchstens alle 5 Minuten neu berechnen (bei großen Pools aufwendig)
             if self.dirty_pools and time.time() - last_agg > 300:
                 for pid in list(self.dirty_pools):
@@ -1229,10 +1257,16 @@ class Replicator:
             # erster Start mit Zeitplan: bisher lief täglich ein Abgleich – also nicht sofort einen nachholen
             self.save_state(last_full=int(time.time()), seeded=True)
         self.save_state(running=True)
+        if not self.restore_queue() and st.get("last_full") and not startup_needed:
+            # Update von einer Version, die ihre Warteschlange noch nicht gesichert hat (oder Datei unlesbar):
+            # Was damals offen war, findet der Abgleich im nächsten Zeitfenster – auch wenn gerade viel los ist.
+            days = float(self.cfg().get("reconcile_max_days", 7))
+            self.save_state(last_full=min(st["last_full"], int(time.time() - days * 86400)))
         if startup_needed:
             self.log_act("info", "RAIDPool wurde nicht sauber beendet – vollständiger Abgleich in 15 Minuten")
         started = time.time()
         while not self.stop.wait(30):
+            self.save_queue()
             cfg = self.cfg()
             if not cfg["enabled"] or not self.writable():
                 continue
@@ -1285,8 +1319,87 @@ class Replicator:
             log.warning("Zustand der Duplizierung nicht gespeichert: %s", err)
 
     def mark_clean(self):
-        """Beim regulären Beenden (Update, Neustart): kein Abgleich beim nächsten Start nötig."""
-        self.save_state(running=False)
+        """Beim regulären Beenden (Update, Neustart): kein Abgleich beim nächsten Start nötig –
+        außer die Warteschlange ließ sich nicht sichern."""
+        if self.save_queue(force=True):
+            self.save_state(running=False)
+
+    # ------------------------------------------------------------ Warteschlange über Neustarts hinweg
+    def _queue_path(self):
+        from . import config  # noqa: PLC0415
+        return os.path.join(config.DATA_DIR, "replication_queue.json")
+
+    def save_queue(self, force=False):
+        """Offene Aufträge sichern (Sofortkopien aus dem Cache findet instant_sweep selbst wieder): beim Beenden sofort, sonst nur bei Änderungen und höchstens einmal pro
+        Minute (bei sehr langer Liste alle 5 Minuten). False = Schreiben fehlgeschlagen."""
+        with self.queue_lock:
+            if not self.queue_loaded:
+                return True          # noch nichts eingelesen: die vorhandene Datei gilt weiter
+            with self.lock:
+                files = {**self.working, **self.queue}
+                data = {"version": 1, "files": [[p, r, v[1]] for (p, r), v in sorted(files.items(), key=lambda kv: kv[0])],
+                        "renames": sorted({(r[0], r[1], r[2]) for r in self.renaming + self.rename_fix})}
+            old, when = self.queue_saved
+            if not force and time.time() - when < (300 if len(files) > 20000 else 60):
+                return True
+            text = json.dumps(data, ensure_ascii=True)
+            if text == old:
+                return True
+            try:
+                tmp = self._queue_path() + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+                    fh.flush()
+                    os.fsync(fh.fileno())
+                os.replace(tmp, self._queue_path())
+            except OSError as err:
+                log.warning("Warteschlange der Duplizierung nicht gesichert: %s", err)
+                return False
+            self.queue_saved = (text, time.time())
+            return True
+
+    def restore_queue(self):
+        """Offene Aufträge vom letzten Lauf übernehmen. False = keine (lesbare) Sicherung vorhanden."""
+        found = None
+        try:
+            with open(self._queue_path(), encoding="utf-8") as fh:
+                data = json.load(fh)
+            found = ([(p, r, m if isinstance(m, str) else None) for p, r, m in data["files"]
+                      if isinstance(p, str) and isinstance(r, str)],
+                     [(p, a, b) for p, a, b in data.get("renames") or [] if all(isinstance(x, str) for x in (p, a, b))])
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as err:
+            log.warning("Warteschlange der Duplizierung nicht lesbar: %s", err)
+        if found:
+            due = time.time() + 60
+            with self.lock:
+                for p, r, m in found[0]:
+                    if (p, r) not in self.queue and (p, r) not in self.working:
+                        self.queue[(p, r)] = [due, m]
+                        self.restored.add((p, r))
+                known = {(r[0], r[1], r[2]) for r in self.rename_fix}
+                self.rename_fix += [(*r, due) for r in found[1] if r not in known]
+            if found[0]:
+                self.log_act("info", f"{len(found[0])} offene Datei(en) aus der Zeit vor dem Neustart übernommen")
+        self.queue_loaded = True
+        return found is not None
+
+    def _check_restored(self, pool, rel, master):
+        """(bereit, Vorlage) für einen übernommenen Eintrag. Wartet auf Platten, die noch fehlen. Die gemerkte
+        Vorlage gilt nur, wenn sie wirklich zuletzt geändert wurde – sonst entscheidet die übliche Regel."""
+        changed, missing = {}, False
+        for uuid, branch, ok in self.pools.branches(pool):
+            if not ok:
+                missing = True
+                continue
+            try:
+                changed[uuid] = os.stat(os.path.join(branch, rel)).st_ctime_ns
+            except OSError:
+                pass
+        if missing and (not changed or time.time() - self.started < 3600):
+            return False, master
+        return True, master if master in changed and changed[master] == max(changed.values()) else None
 
     def idle(self):
         """Gerade nichts los? Keine Kopiervorgänge, Mover aus, Warteschlange leer, 10 Minuten keine Änderungen."""

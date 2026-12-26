@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.56.117
+- Duplizierung: Dateien, die noch auf ihre zweite Kopie warten, sind nach einem Neustart oder Update nicht mehr
+  vergessen. RAIDPool merkt sich die Warteliste und macht danach dort weiter. Bisher holte das erst der nächste
+  vollständige Abgleich nach.
+- Beim ersten Start mit dieser Version läuft dieser Abgleich im nächsten Nacht-Zeitfenster einmal vorab.
+
 ## 0.56.116
 - Andere Apps können abfragen, welche Freigaben ein Home-Assistant-Benutzer lesen oder beschreiben darf, und
   bieten ihm dann nur diese Ordner an. Nur auf Anfrage der App, ohne Netzwerkzugang und ohne Passwörter.

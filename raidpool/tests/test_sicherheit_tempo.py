@@ -46,7 +46,7 @@ class Disks:
         self.disks = []
         for name, uuid, rot in (("sdb", "A", True), ("sdc", "B", True), ("sdd", "C", False)):
             self.disks.append({"name": name, "path": f"/dev/{name}", "rotational": rot, "system": False,
-                               "partitions": [{"uuid": uuid, "mountpoint": f"{config.DISK_MNT}/{uuid}", "label": f"Daten{uuid}"}]})
+                               "partitions": [{"uuid": uuid, "mountpoint": f"{config.DISK_MNT}/{uuid}", "label": f"Daten{uuid}", "usage": None}]})
 
     def partition(self, uuid):
         for d in self.disks:
