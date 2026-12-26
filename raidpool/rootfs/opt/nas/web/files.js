@@ -1343,6 +1343,7 @@
     const libTop = t.lib && !t.search ? libHead(t) + libChips(t) : "";
     if (!list.length && t.loading) return `<div style="padding:8px 12px">${Array.from({ length: 8 }, (_, i) => `<div class="skel" style="height:28px;margin:8px 0;width:${90 - (i % 3) * 15}%;border-radius:10px"></div>`).join("")}</div>`;
     if (!list.length && t.lib && !t.search) return libHead(t) + libChips(t) + `<div class="fm-empty">${t.loading ? "Lädt …" : Object.values(t.libf || {}).some((v) => v && v.length) ? "Nichts passt zu den gewählten Filtern." : "Hier ist noch nichts."}${t.lib.drop ? `<br><span class="muted">Dateien aus einem anderen Bereich hierher ziehen zum Einsortieren.</span>` : ""}</div>`;
+    if (!list.length && !t.search && !t.loading && t.writable && !fm.readOnly) return `<button class="fm-dropz" data-a="upload"><span class="fm-dzi">${svg("plus", 24)}</span><b>Dateien hierher ziehen</b><small>oder antippen und auswählen, dieser Ordner ist noch leer</small></button>`;
     if (!list.length) return `<div class="fm-empty">${t.loading ? "Lädt …" : t.search ? "Nichts gefunden." : "Dieser Ordner ist leer."}<br><span class="muted">Dateien hierher ziehen zum Hochladen.</span></div>`;
     const shown = list.slice(0, t.limit);
     const more = list.length > t.limit ? `<button class="fm-btn soft fm-more" data-a="more">Weitere ${fmtNum(list.length - t.limit)} anzeigen</button>` : "";

@@ -41,6 +41,9 @@
 .fm-seg button:not(.on):not(:disabled):hover { background: var(--hover); color: var(--text); }
 .fm-seg-l { color: var(--sub); padding: 0 6px 0 8px; font-size: 12px; }
 .fm-empty { padding: 40px 16px; text-align: center; color: var(--sub); }
+.fm-dropz { display: block; width: calc(100% - 28px); margin: 14px; padding: 30px 18px; text-align: center; cursor: pointer; border: 2px dashed color-mix(in srgb, var(--text) 45%, transparent); border-radius: 32px; background: transparent; color: var(--text); font: inherit; }
+.fm-dropz:hover, .drop-on .fm-dropz { border-color: var(--acc); background: var(--soft); } .fm-dropz b { display: block; margin-top: 10px; font-size: 16px; } .fm-dropz small { color: var(--sub); font-size: 13px; }
+.fm-dzi { display: grid; place-items: center; width: 46px; height: 46px; margin: 0 auto; border-radius: 50%; background: var(--acc); color: #fff; }
 .fm-empty.sm { padding: 10px; font-size: 12px; text-align: left; }
 .fm-chk { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sub); padding: 6px 10px; cursor: pointer; }
 .fm-chk input { accent-color: var(--acc); }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.115
+- Dateien: Ein leerer Ordner zeigt jetzt ein großes Ablagefeld mit gestricheltem Rand. Dateien hineinziehen oder
+  antippen und auswählen. Der Rand ist in jedem Design zu sehen.
+
 ## 0.56.114 – Gemeinsame Designs
 - Neun neue Designs, gemeinsam mit den Dashboard-Karten: Standard, Dunkel, Hell, OLED, Smart Mirror, Frosted Glass,
   Frosted Hell, Liquid Glass und Window Glow. „Wie im Dashboard“ übernimmt automatisch das Design und das

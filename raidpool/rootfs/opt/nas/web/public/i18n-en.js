@@ -594,6 +594,8 @@ window.I18N_EN = {
 "Dieser Link ist abgelaufen": "This link has expired",
 "Dieser Ordner": "This folder",
 "Dieser Ordner ist leer.": "This folder is empty.",
+"Dateien hierher ziehen": "Drag files here",
+"oder antippen und auswählen, dieser Ordner ist noch leer": "or tap to choose, this folder is still empty",
 "Dieser Ordner wird nicht mit einer Cloud gespiegelt – zuerst „Ordner-Spiegelung …“ einrichten": "This folder isn't mirrored with a cloud – set up “Folder mirroring …” first",
 "Dieser PC": "This PC",
 "Dieses Bild kann nicht angezeigt werden.": "This image can't be displayed.",
