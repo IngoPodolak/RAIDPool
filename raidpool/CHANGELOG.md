@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.56.114 – Gemeinsame Designs
+- Neun neue Designs, gemeinsam mit den Dashboard-Karten: Standard, Dunkel, Hell, OLED, Smart Mirror, Frosted Glass,
+  Frosted Hell, Liquid Glass und Window Glow. „Wie im Dashboard“ übernimmt automatisch das Design und das
+  Hintergrundbild, das in Rondo oder im Stil-Umschalter gewählt ist, und wechselt sofort mit.
+- OLED rot, Mushroom, HA Standard und „Folgt HA-Theme“ bleiben. Ohne Rondo wird das Design wie bisher in der App gewählt.
+- Bernstein-Glas entfällt. Wer es nutzt, sieht jetzt Frosted Glass.
+
 ## 0.56.113
 - SSD-Cache: Eine eigene Cache-SSD mit ext4 oder XFS wird beim Start jetzt automatisch eingehängt. Bisher geschah das
   nur bei NTFS – nach einem Neustart lief der Pool sonst ohne Cache, und Dateien, die nur auf der SSD lagen, fehlten.

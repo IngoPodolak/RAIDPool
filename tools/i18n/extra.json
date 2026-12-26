@@ -968,9 +968,7 @@
  "Automatisch: Glas passend zum Design.": "Automatic: glass matching the theme.",
  "Automatisch: dieses Design nutzt kein Glas.": "Automatic: this theme uses no glass.",
  "Gilt für alle Designs auf diesem Gerät.": "Applies to all themes on this device.",
- "„Folgt HA-Theme“ funktioniert nur, wenn RAIDPool in Home Assistant geöffnet ist.": "“Follows HA theme” only works when RAIDPool is opened inside Home Assistant.",
  "Die Auswahl wird pro Browser gespeichert.": "The choice is saved per browser.",
- "Bernstein-Glas": "Amber Glass",
  "Video-Vorschaubilder": "Video thumbnails",
  "bis 2 GB": "up to 2 GB",
  "bis 5 GB": "up to 5 GB",
@@ -1356,5 +1354,14 @@
  "＝ behalten": "＝ kept",
  "Weiter": "Next",
  "Gelöschte Duplikate ansehen, vergleichen, zurückholen": "View, compare and restore deleted duplicates",
- "Zurückgeholt – erscheint nach dem nächsten Scan wieder im Pool": "Restored – shows up in the pool again after the next scan"
+ "Zurückgeholt – erscheint nach dem nächsten Scan wieder im Pool": "Restored – shows up in the pool again after the next scan",
+ "Wie im Dashboard": "Same as dashboard",
+ "Smart Mirror": "Smart mirror",
+ "Frosted Glass": "Frosted glass",
+ "Frosted Hell": "Frosted light",
+ "Liquid Glass": "Liquid glass",
+ "Window Glow": "Window glow",
+ "„Wie im Dashboard“ übernimmt das Design, das zuletzt in Rondo oder im Stil-Umschalter gewählt wurde.": "“Same as dashboard” uses the design last chosen in Rondo or the style switcher.",
+ "„Wie im Dashboard“: In Rondo oder im Stil-Umschalter ist noch kein Design gewählt.": "“Same as dashboard”: no design has been chosen in Rondo or the style switcher yet.",
+ "„Folgt HA-Theme“ und „Wie im Dashboard“ funktionieren nur, wenn RAIDPool in Home Assistant geöffnet ist.": "“Follows HA theme” and “Same as dashboard” only work when RAIDPool is opened inside Home Assistant."
 }
