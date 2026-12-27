@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.118
+- SSD-Cache: Bei vielen tausend wartenden Dateien leerte sich die SSD nur noch sehr langsam, obwohl die Platten nichts
+  zu tun hatten. RAIDPool durchsuchte für jede Datei immer wieder die ganze Liste. Jetzt sieht es nur noch die nächsten
+  Dateien an.
+
 ## 0.56.117
 - Duplizierung: Dateien, die noch auf ihre zweite Kopie warten, sind nach einem Neustart oder Update nicht mehr
   vergessen. RAIDPool merkt sich die Warteliste und macht danach dort weiter. Bisher holte das erst der nächste

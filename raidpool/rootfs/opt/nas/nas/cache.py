@@ -38,6 +38,7 @@ SYSTEM = "system"
 SYSTEM_DIR = config.DATA_DIR + "/cache"
 CACHE_FOLDER = "RAIDPoolCache"
 TMP = ".nas-tmp-"
+SCAN_AHEAD = 16              # so viele wartende Dateien sieht ein Mover-Helfer höchstens durch, bis er wartet
 DEFAULTS = {
     "enabled": False,
     "target": SYSTEM,          # "system" oder uuid einer Partition
@@ -608,7 +609,10 @@ class CacheManager:
                 with cond:
                     item, targets = None, None
                     while jobs and item is None:
-                        for i, (rel, size) in enumerate(jobs):
+                        # Nur die nächsten Dateien ansehen: pick() fragt jede Platte ab. Sind gerade zu wenige
+                        # Platten frei, liefe sonst jeder wartende Helfer die ganze Liste durch und hielte
+                        # dabei die anderen auf – bei vielen tausend Dateien stand der Mover fast still.
+                        for i, (rel, size) in enumerate(jobs[:SCAN_AHEAD]):
                             tg = pick(rel, size)
                             if tg == []:
                                 jobs.pop(i)
