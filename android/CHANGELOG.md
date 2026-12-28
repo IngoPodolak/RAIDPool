@@ -1,5 +1,9 @@
 # RAIDPool für Android
 
+## 0.5.19
+- Paperless (ab RAIDPool 0.56.119) im Dateimanager der App: Dokumente nach Tags, Korrespondenten, Dokumenttypen und
+  Jahren, Suche im Text, Scanverlauf mit Warteschlange und „Neu einlesen“.
+
 ## 0.5.18
 - Mediatheken Plex und Siteloader (ab RAIDPool 0.56.106) jetzt auch im Dateimanager der App: Filme und Serien mit
   Covern und Staffeln, Darsteller und Zeitachse, mit Filtern und Suche; Ziehen auf Film, Serie oder Darsteller sortiert

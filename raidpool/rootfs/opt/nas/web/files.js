@@ -109,7 +109,7 @@
     const b = Math.max(10, Math.round(size * 0.55));
     return `<span class="fm-fwrap" style="width:${size}px;height:${size}px">${baseIco}<i class="fm-fbadge" style="--b:${ty.c};width:${b}px;height:${b}px">${svgPlain(ty.g, Math.round(b * 0.66))}</i></span>`;
   };
-  const rootIco = (r) => (r.kind === "immich" ? "image" : r.kind === "lib" ? (r.icon === "person" ? "person" : "video") : r.kind === "cloud" ? ({ onedrive: "onedrive", drive: "gdrive" }[r.provider] || "cloud") : r.kind);
+  const rootIco = (r) => (r.kind === "immich" ? "image" : r.kind === "lib" ? ({ person: "person", doc: "doc" }[r.icon] || "video") : r.kind === "cloud" ? ({ onedrive: "onedrive", drive: "gdrive" }[r.provider] || "cloud") : r.kind);
   const join = (a, b) => (a ? a + "/" + b : b);
   const parent = (p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
   const base = (p) => (p.includes("/") ? p.slice(p.lastIndexOf("/") + 1) : p);
@@ -428,6 +428,8 @@
       if (ty && ty.view && !["photos", "media"].includes(t.view)) { t.view = ty.view; t._ftView = true; }
       else if (t._ftView) { t.view = LS.get("view", "details"); t._ftView = false; }
     }
+    if (root === "paperless" && (/^(Alle Dokumente|Neu hinzugefügt|Posteingang)$/.test(path || "") || (path || "").includes("/"))) { if (!t._srt) { t._srt = t.sort; t.sort = { k: "mtime", d: -1 }; } }
+    else if (t._srt) { t.sort = t._srt; t._srt = null; }
     if (root === "immich") { t.view = immAssets(path) ? "photos" : "tiles"; t._immView = true; t.media = null; }
     else if (isLib(root)) { t.view = "tiles"; t._immView = true; t.media = null; }
     else if (t._immView) { t.view = LS.get("view", "details"); t._immView = false; t.media = null; }
@@ -531,6 +533,7 @@
   // Ordnergröße aus dem Index (ohne die Platten zu durchsuchen); Stand des letzten Abgleichs
   const dirSize = (t, x) => { const m = metaOf(t, x); return m.dsize != null ? `<span title="${m.dfiles != null ? fmtNum(m.dfiles) + " Dateien – " : ""}Stand des Index">${fmtBytes(m.dsize)}</span>` : ""; };
   function sorted(t, items) {
+    if (t.lib && !t.search && items.length && items.every((x) => x.order != null)) return items.slice().sort((a, b) => a.order - b.order);
     const { k, d } = t.sort;
     const mv = (x) => { const m = metaOf(t, x); return k === "dims" ? (m.w || 0) * (m.h || 0) : k === "disks" ? (m.disks || []).join(",") : k === "camera" ? (m.camera || "") : (m[k] ?? 0); };
     const val = (x) => (k === "name" ? x.name.toLocaleLowerCase() : k === "ext" ? ext(x.name) : k === "kind" ? (KIND_TXT[x.kind] || "")
@@ -666,6 +669,7 @@
   const LOCALDOCTH = /\.(pdf|docx?|xlsx?|pptx?|ppsx|odt|ods|odp|rtf|psd|ai|eps|svg|stl|3mf|obj|epub|txt|md)$/i;
   const hasTh = (t, x) => !x.dir && (x.kind === "image" || (x.kind === "video" && vOk(x)) || DOCTH.test(x.name) || (String(t.root || "").startsWith("local:") && LOCALDOCTH.test(x.name)));
   function tileTh(t, x) {
+    if (x.icon === "history") return `<div class="fm-th fm-thposter"><span class="fm-thico">${svg("repeat", tileIco())}</span>`;
     if (x.thumb && isLib(t.root)) {
       const cnt = x.count != null || (x.dir && x.sub) ? `<span class="fm-immcnt">${[x.dir ? x.sub : "", x.count != null ? fmtNum(x.count) : ""].filter(Boolean).map(esc).join(" · ")}</span>` : "";
       return `<div class="fm-th hasimg ${x.face ? "fm-thface" : x.poster ? "fm-thcover fm-thposter" : x.wide ? "fm-thcover fm-thwide" : "fm-thcover"}"><img loading="lazy" decoding="async" src="${libUrl(t.root, x.thumb, x.poster ? 640 : 320)}" alt="" onerror="this.parentNode.classList.remove('hasimg');this.remove()"><span class="fm-thico">${fico(x, tileIco())}</span>${x.seen ? '<span class="fm-libseen" title="Gesehen">✓</span>' : ""}${cnt}`;
@@ -1318,17 +1322,87 @@
     return `${fmtNum(all.length)} Elemente${t.search ? ` gefunden${t.search.content ? ` (davon ${fmtNum(t.search.content)} im Inhalt)` : ""}${t.search.image ? ` (${fmtNum(t.search.image)} über den Bildinhalt)` : ""}${t.search.source === "immich" ? " – Suche nach Bildinhalt in Immich" : ""}${t.search.source === "index" ? " (Index)" : ""}${t.search.partial ? " – Suche abgebrochen, zu viele Ordner" : ""}` : ""}` +
       (s.length ? ` · ${fmtNum(s.length)} ausgewählt${size ? " · " + fmtBytes(size) : ""}` : "") + (t.writable === false || fm.readOnly ? ` · <span class="fm-ro">nur lesen</span>` : "");
   }
+  // Paperless: Tags in ihren Farben
+  const plCol = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "");
+  const plTag = (x, link) => { const st = plCol(x.c) ? ` style="background:${plCol(x.c)};color:${plCol(x.t) || "#fff"}"` : "";
+    return link ? `<a class="fm-pltag notr"${st} data-a="tree-go" data-root="paperless" data-path="${esc(x.p)}">${esc(x.n)}</a>` : `<span class="fm-pltag notr"${st}>${esc(x.n)}</span>`; };
+  const plTags = (l) => (l && l.length ? `<div class="fm-pltags" title="${esc(l.map((x) => x.n).join(", "))}">${l.slice(0, 3).map((x) => plTag(x)).join("")}${l.length > 3 ? `<span class="fm-pltag">+${l.length - 3}</span>` : ""}</div>` : "");
+  const plWhen = (s) => { if (!s) return ""; const d = new Date(s * 1000), n = new Date(); const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return d.toDateString() === n.toDateString() ? "heute " + hm : d.toLocaleDateString([], { day: "2-digit", month: "2-digit", year: d.getFullYear() === n.getFullYear() ? undefined : "numeric" }) + " " + hm; };
+  // Scanverlauf: was gerade verarbeitet wird, was wartet, was erledigt ist – aktualisiert sich selbst
+  function plHist(t, i) {
+    const h = t._hist;
+    if (!h || Date.now() - (t._histAt || 0) > 4000) plHistLoad(t, i);
+    if (!h) return `<div class="fm-empty">Lädt …</div>`;
+    if (h.error) return `<div class="fm-empty">⚠️ ${esc(h.error)}</div>`;
+    const ST = { run: ["läuft", "run"], wait: ["wartet", "wait"], ok: ["fertig", "ok"], fail: ["Fehler", "fail"] };
+    const row = (r) => `<div class="fm-plrow">
+      <span class="fm-plst ${ST[r.state][1]}">${ST[r.state][0]}</span>
+      <div class="fm-plmain"><div class="notr">${r.path ? `<a data-a="plopen" data-path="${esc(r.path)}">${esc(r.name)}</a>` : esc(r.name)}</div>
+        <div class="fm-plsub">${[r.what, r.app, r.src, r.dur ? Math.max(1, Math.round(r.dur)) + " s" : ""].filter(Boolean).map(esc).join(" · ")}${r.file ? ` · <span class="notr">${esc(r.file)}</span>` : ""}</div>
+        ${r.text ? `<div class="fm-plsub notr ${r.state === "fail" ? "bad" : ""}">${esc(r.text)}</div>` : ""}</div>
+      <span class="fm-plt">${plWhen(r.t)}</span>
+      ${r.doc && (r.state === "ok" || r.state === "fail") ? `<button class="fm-btn xs soft" data-a="plreread" data-doc="${r.doc}">Neu einlesen</button>` : ""}</div>`;
+    const ai = h.ai; const f = t._histF || "all";
+    const done = h.done.filter((r) => f === "all" || (f === "fail" ? r.state === "fail" : f === "ai" ? r.app === "Paperless-AI" : r.app === "Paperless"));
+    const chip = (k, l) => `<button class="fm-libchip${f === k ? " on" : ""}" data-a="plhf" data-k="${k}">${l}</button>`;
+    const note = ai && (ai.paused ? "Paperless-AI ist angehalten." : ai.why ? ai.why + (ai.until ? ` – weiter um ${plWhen(ai.until)}` : "") + "." : "");
+    return `<div class="fm-plhist">
+      ${(h.warn || []).map((w) => `<div class="banner warn">${esc(w)}</div>`).join("")}
+      <h4>Wird gerade verarbeitet</h4>${h.now.length ? h.now.map(row).join("") : `<div class="muted small">Im Moment nichts.</div>`}
+      <h4>Warteschlange</h4>${h.wait.map(row).join("")}
+      ${ai && ai.queued ? `<div class="fm-plrow"><span class="fm-plst wait">wartet</span><div class="fm-plmain">${fmtNum(ai.queued)} ${ai.queued === 1 ? "Dokument wartet" : "Dokumente warten"} auf Paperless-AI</div></div>` : ""}
+      ${!h.wait.length && !(ai && ai.queued) ? `<div class="muted small">Leer.</div>` : ""}${note ? `<div class="fm-plsub bad">${esc(note)}</div>` : ""}
+      <h4>Erledigt${ai ? ` <small>heute ${fmtNum(ai.today)} von Paperless-AI</small>` : ""}</h4>
+      <div class="fm-libgrp">${chip("all", "Alle")}${chip("ngx", "Paperless")}${ai ? chip("ai", "Paperless-AI") : ""}${chip("fail", "Fehler")}</div>
+      ${done.length ? done.map(row).join("") : `<div class="muted small">Noch keine Einträge.</div>`}
+      ${t.lib.ai ? "" : `<p class="muted small">Titel und Tags der KI erscheinen hier auch, sobald unter Home Assistant → Einstellungen der API-Schlüssel von Paperless-AI eingetragen ist.</p>`}</div>`;
+  }
+  async function plHistLoad(t, i) {
+    if (t._histBusy) return; t._histBusy = true; t._histAt = Date.now();
+    let h; try { h = await api("paperless/history"); } catch (e) { h = { error: e.message }; }
+    t._histBusy = false; t._histAt = Date.now();
+    const here = () => tab(i) === t && t.lib && t.lib.history && state.tab === "files";
+    if (!here()) return;
+    if (JSON.stringify(h) !== JSON.stringify(t._hist)) { t._hist = h; renderPane(i); }
+    clearTimeout(t._histT);
+    const busy = !h.error && (h.now.length || h.wait.length || (h.ai && h.ai.queued));
+    t._histT = setTimeout(() => { if (here() && !document.hidden) plHistLoad(t, i); else if (here()) t._histT = setTimeout(() => here() && plHistLoad(t, i), 15000); }, busy ? 5000 : 20000);
+  }
+  async function plReread(docs, paths) {
+    const n = (docs || paths).length;
+    const r = rootOf("paperless");
+    const a = await modal(`<h3>Neu einlesen</h3><p>${n === 1 ? "Was soll mit dem Dokument neu gemacht werden?" : `Was soll mit den ${n} Dokumenten neu gemacht werden?`}</p>
+      <p class="muted small"><b>Text neu erkennen:</b> Paperless liest den Scan noch einmal und erneuert den durchsuchbaren Text. Das Original bleibt unverändert, Titel und Tags auch. Von Hand korrigierter Text geht verloren.</p>
+      ${r.ai ? `<p class="muted small"><b>Titel und Tags neu vergeben:</b> Paperless-AI wertet den Text noch einmal aus und überschreibt dabei den Titel. Der Text geht an den dort eingestellten KI-Anbieter.</p>` : ""}
+      <div class="fm-mact col"><button class="fm-btn primary" data-r="ocr">Text neu erkennen</button>${r.ai ? `<button class="fm-btn" data-r="ai">Titel und Tags neu vergeben (KI)</button>` : ""}<button class="fm-btn" data-r="cancel">Abbrechen</button></div>`);
+    if (!a) return;
+    try { const x = await api("paperless/reread", Object.assign({ mode: a.v }, docs ? { docs } : { paths })); toast(x.msg);
+      for (let j = 0; j < fm.split; j++) { const y = tab(j); if (y && y.lib && y.lib.history) plHistLoad(y, j); } } catch (e) { toast("Fehler: " + e.message); }
+  }
+  function plInfo(m) {
+    const link = (x) => (x ? `<a class="fm-immchip" style="padding-left:9px" data-a="tree-go" data-root="paperless" data-path="${esc(x.p)}"><span class="notr">${esc(x.n)}</span></a>` : "");
+    const kv = (k, v) => (v ? `<div class="fm-immrow"><span>${k}</span>${v}</div>` : "");
+    return `<div class="fm-immbox">${m.thumb ? `<img class="fm-libposter" src="${libUrl("paperless", m.thumb, 640)}" alt="" onerror="this.remove()">` : ""}
+      <div class="notr"><b>${esc(m.title)}</b></div>
+      ${kv("Tags", m.tags.length ? `<div class="fm-pltags">${m.tags.map((x) => plTag(x, true)).join("")}</div>` : "")}
+      ${kv("Korrespondent", link(m.corr))}${kv("Dokumenttyp", link(m.type))}
+      ${kv("Dokumentdatum", m.created ? new Date(m.created * 1000).toLocaleDateString() : "")}${kv("Hinzugefügt", m.added ? fmtDate(m.added) : "")}
+      ${kv("Seiten", m.pages ? fmtNum(m.pages) : "")}${kv("Archivnummer", m.asn ? esc(m.asn) : "")}${kv("Originalname", m.orig ? `<div class="notr">${esc(m.orig)}</div>` : "")}
+      ${(m.more || []).map(([k, v]) => kv(esc(k), `<div class="notr">${esc(v)}</div>`)).join("")}
+      <div><button class="fm-btn soft" data-a="plreread" data-doc="${m.id}">Neu einlesen …</button></div></div>`;
+  }
   function libHead(t) {
     const h = t.lib && t.lib.head; if (!h) return "";
     return `<div class="fm-immhead fm-libhead">${h.thumb ? `<img class="${h.face ? "fm-immface" : "fm-libposter"}" src="${libUrl(t.root, h.thumb, 640)}" alt="" onerror="this.remove()">` : ""}
       <div><div class="fm-immtitle notr">${esc(h.title || base(t.path))}</div><div class="muted">${[h.kind, ...(h.meta || [])].filter(Boolean).map(esc).join(" · ")}</div>
-      ${h.text ? `<div class="fm-libtext">${esc(h.text)}</div>` : ""}${t.lib.drop ? `<div class="muted small">${t.root === "siteloader" ? "Dateien hierher ziehen: Siteloader prüft sie, benennt sie um und sortiert sie bei diesem Darsteller ein." : "Dateien hierher ziehen: Sie werden umbenannt und in diesen Ordner einsortiert – wie beim Download-Eingang."}</div>` : ""}</div></div>`;
+      ${h.text ? `<div class="fm-libtext">${esc(h.text)}</div>` : ""}${t.lib.drop ? `<div class="muted small">${t.root === "paperless" ? "Dateien hierher ziehen: Sie werden als Kopie an Paperless übergeben und bekommen diese Zuordnung gleich mit." : t.root === "siteloader" ? "Dateien hierher ziehen: Siteloader prüft sie, benennt sie um und sortiert sie bei diesem Darsteller ein." : "Dateien hierher ziehen: Sie werden umbenannt und in diesen Ordner einsortiert – wie beim Download-Eingang."}</div>` : ""}</div></div>`;
   }
   function libChips(t) {
     const fs = (t.lib && t.lib.facets) || []; if (!fs.length) return "";
     const on = t.libf || {};
     const any = Object.values(on).some((v) => v && v.length);
-    return `<div class="fm-libchips">${fs.map((f) => `<div class="fm-libgrp"><span class="fm-libgl">${esc(f.label)}</span>${f.values.slice(0, f.key === "genre" || f.key === "person" ? 24 : 40).map(([v, n]) =>
+    return `<div class="fm-libchips">${fs.map((f) => `<div class="fm-libgrp"><span class="fm-libgl">${esc(f.label)}</span>${f.values.slice(0, ["genre", "person", "tags", "corr"].includes(f.key) ? 24 : 40).map(([v, n]) =>
       `<button class="fm-libchip${(on[f.key] || []).includes(v) ? " on" : ""}" data-a="libf" data-k="${esc(f.key)}" data-v="${esc(v)}">${esc(v)} <small>${fmtNum(n)}</small></button>`).join("")}</div>`).join("")}${any ? `<button class="fm-libchip clr" data-a="libf" data-k="" data-v="">Filter zurücksetzen</button>` : ""}</div>`;
   }
   function body(t, i) {
@@ -1339,6 +1413,7 @@
     if (t.view === "cols") return colsView(t, i);
     if (t.view === "photos") return photosView(t);
     if (t.view === "media") return mediaView(t);
+    if (t.lib && t.lib.history && !t.search) return plHist(t, i);
     const list = visible(t);
     const libTop = t.lib && !t.search ? libHead(t) + libChips(t) : "";
     if (!list.length && t.loading) return `<div style="padding:8px 12px">${Array.from({ length: 8 }, (_, i) => `<div class="skel" style="height:28px;margin:8px 0;width:${90 - (i % 3) * 15}%;border-radius:10px"></div>`).join("")}</div>`;
@@ -1364,7 +1439,7 @@
     if (t.view === "tiles") {
       return libTop + `<div class="fm-tiles${t.lib ? " fm-libtiles" : ""}">${shown.map((x) => x.head ? head(x) : `<div class="fm-tile${selC(x)}" ${attrs(x, true)}>${chk(x)}
         ${tileTh(t, x)}${x.kind === "video" ? `<span class="fm-vplay">▶</span>` : ""}</div>
-        <div class="fm-tn2 notr" title="${esc(x.name)}">${esc(dname(x))}</div>${rawTag(x)}<div class="fm-tsub">${isLib(t.root) && (x.sub || x.dir) ? esc(x.dir ? (x.poster ? "" : x.sub || "") : x.sub) || (x.dir ? "" : fmtBytes(x.size)) : x.dir ? "Ordner" : fmtBytes(x.size)}</div></div>`).join("")}</div>${more}`;
+        <div class="fm-tn2 notr" title="${esc(x.name)}">${esc(dname(x))}</div>${rawTag(x)}<div class="fm-tsub">${isLib(t.root) && (x.sub || x.dir) ? esc(x.dir ? (x.poster ? "" : x.sub || "") : x.sub) || (x.dir ? "" : fmtBytes(x.size)) : x.dir ? "Ordner" : fmtBytes(x.size)}</div>${plTags(x.tags)}${isLib(t.root) && x.snippet ? `<div class="fm-tsub fm-plsnip">${snip(x)}</div>` : ""}</div>`).join("")}</div>${more}`;
     }
     if (PHONE() && (t.view === "list" || t.view === "details")) {
       const cl = (x) => (x.dev ? `<span class="ph-st dev" title="Offline auf diesem Gerät">${window.rpLoc ? rpLoc.D(x.dev, 14) : svg("check", 13)}</span>`
@@ -1581,6 +1656,7 @@
   }
   // Angaben aus Immich: Personen, Ort mit Karte, Erkanntes, Favorit/Bewertung, Alben
   function libInfo(m, rootId) {   // Plex/Siteloader: Titel, Inhalt, Status
+    if (m.paperless) return plInfo(m);
     const SRC = { geladen: "Geladen", importiert: "Importiert", andere: "Andere Quelle", gefunden: "Gefunden" };
     const bits = [m.kind, m.dur ? Math.round(m.dur / 60) + " min" : "", typeof m.rating === "number" ? "★ " + m.rating.toFixed(1) : "",
       m.seen === true ? "Gesehen" : m.seen === false ? "Ungesehen" : "", m.source ? SRC[m.source] || m.source : "",
@@ -1679,7 +1755,7 @@
   window.rpHost = HOST;
   async function hostOpen(t, x, how = "open") {
     let unc = null;
-    if (t.archive || x.inArchive) {   // Datei in einem Archiv: nur eine Kopie zum Ansehen (kein Zurückschreiben)
+    if (t.archive || x.inArchive || t.root === "paperless") {   // Datei in einem Archiv: nur eine Kopie zum Ansehen (kein Zurückschreiben)
       HOST.postMessage({ cmd: how, root: t.root, path: x.rel, name: x.name, size: x.size || 0, mtime: x.mtime || 0, unc: null, temp: true,
         raw: new URL(rawUrl(t.root, x.rel, true), location.href).href, dir: !!x.dir });
       return;
@@ -1798,6 +1874,16 @@
     const target = base(dest.path) || rootOf(dest.root).name;
     const sl = dest.root === "siteloader";
     const n = items.length;
+    if (dest.root === "paperless") {
+      const a = await modal(`<h3>An Paperless übergeben</h3>
+        <p><b class="notr">${n === 1 ? esc(base(items[0].path)) : n + " Elemente"}</b> → <b class="notr">${esc(target)}</b></p>
+        <p class="muted">Paperless bekommt eine Kopie, erkennt den Text und nimmt sie auf. Die Dateien bleiben, wo sie sind.${dest.path.includes("/") ? " Die Zuordnung „" + esc(target) + "“ wird gleich gesetzt." : ""} Den Stand zeigt der Scanverlauf.</p>
+        <div class="fm-mact"><button class="fm-btn primary" data-r="ok">Übergeben</button><button class="fm-btn" data-r="cancel">Abbrechen</button></div>`);
+      if (!a || a.v !== "ok") return;
+      try { const r = await api("fm/transfer", { op: "copy", items, dest }); toast(r.msg || "Erledigt"); if (r.notes && r.notes.length) setTimeout(() => toast(r.notes.slice(0, 2).join(" · ")), 2500); }
+      catch (e) { toast("Fehler: " + e.message); }
+      return;
+    }
     const a = await modal(`<h3>${sl ? "An Siteloader übergeben" : "In Plex einsortieren"}</h3>
       <p><b class="notr">${n === 1 ? esc(base(items[0].path)) : n + " Elemente"}</b> → <b class="notr">${esc(target)}</b></p>
       <p class="muted">${sl ? "Die Dateien werden verschoben. Siteloader vergleicht jede Datei Byte für Byte mit der Sammlung, benennt Neues nach dem Darsteller um und sortiert es in seinen Ordner ein. Doppelte werden gelöscht, ähnliche Dateien bleiben in Siteloader zur Entscheidung."
@@ -2398,6 +2484,7 @@
       ["copy", "copy", "Kopieren (Strg+C)"], ["cut", "move", "Ausschneiden (Strg+X)", !w],
       ["copyto", "copy", fm.split > 1 ? "In anderen Bereich kopieren" : "Kopieren nach …"], ["moveto", "move", fm.split > 1 ? "In anderen Bereich verschieben" : "Verschieben nach …", !w], "-",
       ["rename", "ren", "Umbenennen (F2)", !(one && w)], ["share", "link", "Link teilen …", !(one && canShare(t.root))],
+      ...(t.root === "paperless" ? [["plreread", "repeat", "Neu einlesen …", !s.some((x) => x.doc)]] : []),
       ["zip", "archive", "Packen (ZIP / 7z) …", !(s.length && w)], ...(one && ARCH.test(one.name) ? [["unzip:here", "unzip", "Hier entpacken", !w],
         ["unzip:folder", "unzip", `Entpacken nach „${archStem(one.name)}/“`, !w], ["unzip:to", "unzip", "Entpacken nach …"]] : []),
       ...(t.mirror ? ["-", ["m-fetch", "down", "Auf den Server holen", !s.some((x) => x.online)],
@@ -2426,6 +2513,7 @@
     const t = tab(i); const s = selItems(t); const w = t.writable && !fm.readOnly;
     const one = s.length === 1 ? s[0] : null;
     if (v === "undo") return window.undoLast && window.undoLast();
+    if (v === "plreread") return plReread(s.filter((x) => x.doc).map((x) => x.doc));
     if (v === "xtab" || v === "xwin") return openExtern(specFor(t, s), v === "xwin");
     if (v === "winopen") return hostOpen(t, one, "open");
     if (v === "ftype") return one && one.dir ? pickFolderType(t.root, one.rel, one.name) : pickFolderType(t.root, t.path, base(t.path));
@@ -3686,6 +3774,11 @@
           if (grpState(t, Number(el.dataset.g)) === "true") r.forEach((x) => t.sel.delete(x)); else r.forEach((x) => t.sel.add(x));
           updateSel(i); break; }
         case "cball": if (allState(t) === "true") { t.sel.clear(); updateSel(i); } else selectAll(i); break;
+        case "plreread": e.stopPropagation(); plReread([+el.dataset.doc]); break;
+        case "plhf": t._histF = el.dataset.k; renderPane(i); break;
+        case "plopen": { e.preventDefault(); e.stopPropagation(); const p = el.dataset.path;
+          const y = { name: base(p), rel: p, _root: t.root, size: 0, kind: /\.pdf$/i.test(p) ? "pdf" : /\.(jpe?g|png|gif|webp|bmp|tiff?|heic)$/i.test(p) ? "image" : "doc" };
+          openItem(Object.assign({}, t, { sel: new Set(), items: [y], search: null, lib: null }), y, i); break; }
         case "libf": { const k = el.dataset.k, v = el.dataset.v; t.libf = t.libf || {};
           if (!k) t.libf = {}; else { const cur = new Set(t.libf[k] || []); if (cur.has(v)) cur.delete(v); else cur.add(v); t.libf[k] = [...cur]; }
           renderPane(i); break; }

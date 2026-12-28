@@ -417,7 +417,8 @@ class FileManager:
                 try:
                     if lib.enabled():
                         out.append({"id": key, "name": lib.title, "kind": "lib", "icon": lib.icon, "mounted": True,
-                                    "free": None, "total": None, "writable": False, "libs": lib.libraries()})
+                                    "free": None, "total": None, "writable": False, "libs": lib.libraries(),
+                                    "ai": bool(lib.virtual and lib.ai_on())})
                 except Exception as err:  # noqa: BLE001
                     log.debug("%s: %s", key, err)
         return {"roots": out, "read_only": bool(self.app.options.get("read_only"))}
@@ -458,6 +459,8 @@ class FileManager:
         raise ValueError("Unbekannter Ort")
 
     def _writable(self, root):
+        if root in self.libs() and self.libs()[root].virtual:
+            return False   # nur Kopien im Zwischenspeicher – ändern geht nur in der App selbst
         if root == "ha":
             return True
         if self.app.options.get("read_only"):
@@ -483,6 +486,9 @@ class FileManager:
         lib = self.lib(root)
         if lib:   # virtuelle Ordner von Plex/Siteloader: Dateien liegen im Pool
             if lib.is_file(path):
+                if lib.virtual:
+                    b2, full = lib.local(path)
+                    return b2, full, path
                 pid, rel = lib.resolve(path)
                 b2, full, _ = self.resolve("pool:" + pid, rel, must_exist)
                 return b2, full, path
@@ -758,6 +764,8 @@ class FileManager:
             if not lib.is_file(p):
                 return {"root": root, "path": p, "name": p.rsplit("/", 1)[-1] or lib.title, "dir": True, "kind": "folder",
                         "size": 0, "files": None, "dirs": None, "mtime": 0, "ctime": 0, "atime": 0, "writable": False}
+            if lib.virtual:
+                return lib.file_info(root, p)
             out = self._info(root, p)
             try:
                 out["libinfo"] = lib.info(p)
@@ -915,7 +923,8 @@ class FileManager:
             return {"results": res[:limit], "source": "live"}
         lib = self.lib(root)
         if lib:
-            return {"results": lib.search(" ".join(words)), "source": root}
+            res = lib.search(" ".join((q or "").split()[:6]))
+            return {"results": res, "source": root, "content": sum(1 for x in res if x.get("hit") == "content")}
         if root == "immich":   # Suche nach Bildinhalt (Immich)
             q = " ".join(words)
             items = self.app.immich.list("Suche/" + q)
@@ -1161,6 +1170,8 @@ class FileManager:
 
     def thumb(self, root, path, size=320):
         lib = self.lib(root)
+        if lib and lib.virtual:
+            return self.lib_thumb(root, lib.thumb_key(path), size)
         if lib:
             _, full, _ = self.resolve(root, path)
             loc = self._pool_of(full)
@@ -1737,6 +1748,12 @@ class FileManager:
         if not items:
             raise ValueError("Nichts ausgewählt")
         lib = self.lib(dest.get("root"))
+        if all(it.get("root") in self.libs() and self.libs()[it.get("root")].virtual for it in items):
+            op = "copy"   # Dokumente aus Paperless bleiben dort
+        if lib and lib.virtual:   # an Paperless übergeben: nur lesen, die Dateien bleiben liegen
+            if any(it.get("root") == dest.get("root") for it in items):
+                raise ValueError("Das liegt schon in Paperless")
+            return lib.drop(dest.get("path"), items)
         if lib:   # auf einen Film, eine Serie oder einen Darsteller gezogen
             if self.app.options.get("read_only"):
                 raise ValueError("RAIDPool ist schreibgeschützt")

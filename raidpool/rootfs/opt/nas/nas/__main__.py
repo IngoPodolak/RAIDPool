@@ -30,7 +30,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.118"
+VERSION = "0.56.119"
 
 log = logging.getLogger("nas")
 
@@ -121,7 +121,8 @@ class App:
         from .immich import Immich
         self.immich = Immich(self)
         from .medialib import Plex, Siteloader
-        self.libs = {"plex": Plex(self), "siteloader": Siteloader(self)}
+        from .paperless import Paperless
+        self.libs = {"plex": Plex(self), "siteloader": Siteloader(self), "paperless": Paperless(self)}
         from .inbox import Inbox
         self.inbox = Inbox(self)
         from .report import Report
@@ -524,6 +525,10 @@ class App:
         if path == "lib/status":
             self._need_admin()
             return {k: lib.status() for k, lib in self.libs.items()}
+        if path == "paperless/history":
+            if self.fm.limited():
+                raise ValueError("Kein Zugriff")
+            return self.libs["paperless"].history()
         if path == "fulltext/status":
             return self.fulltext.status()
         if path == "mcp/status":
@@ -939,6 +944,10 @@ class App:
             if self.fm.limited():
                 raise ValueError("Kein Zugriff")
             return self.immich.favorite(body.get("id"), body.get("on"))
+        if path == "paperless/reread":
+            if self.fm.limited():
+                raise ValueError("Kein Zugriff")
+            return self.libs["paperless"].reread(body)
         if path in ("lib/config", "lib/sync"):
             self._need_admin()
             lib = self.libs.get(body.get("lib"))
@@ -1421,6 +1430,8 @@ def make_handler(app):
                     if arch and kind == "raw" and arch[1]:   # Datei in einem Archiv: nur diese eine herausholen
                         from . import archview  # noqa: PLC0415
                         base, full, rel = None, archview.extract(arch[0], arch[1]), g("path")
+                    elif kind == "zip" and app.fm.lib(g("root")) and app.fm.lib(g("root")).virtual:
+                        return self._lib_zip(g, app.fm.lib(g("root")))
                     else:
                         base, full, rel = app.fm.resolve(g("root"), g("path"))
                     if kind == "zip":
@@ -1489,6 +1500,34 @@ def make_handler(app):
             except (BrokenPipeError, ConnectionResetError):
                 pass
             return None
+
+        def _lib_zip(self, g, lib):
+            """Mehrere Dokumente aus Paperless als ZIP (jedes wird dafür kurz geholt)."""
+            import tempfile  # noqa: PLC0415
+            import zipfile  # noqa: PLC0415
+            from urllib.parse import quote  # noqa: PLC0415
+            path = g("path").strip("/")
+            names = [x for x in g("names").split("\n") if x] or [x["name"] for x in lib.list(path)[0]]
+            files = [f"{path}/{n}" if path else n for n in names]
+            files = [f for f in files if lib.is_file(f)]
+            if not files:
+                raise ValueError("Bitte einzelne Dokumente auswählen")
+            if len(files) > 500:
+                raise ValueError("Bitte höchstens 500 Dokumente auf einmal")
+            with tempfile.TemporaryFile() as tmp:
+                with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as zf:
+                    for f in files:
+                        zf.write(lib.local(f)[1], os.path.basename(f))
+                size = tmp.tell()
+                tmp.seek(0)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Length", str(size))
+                self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote((g("zipname") or "Paperless") + ".zip"))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                while chunk := tmp.read(1 << 18):
+                    self.wfile.write(chunk)
 
         def _fm_zip(self, g, base, full, rel):
             import zipfile  # noqa: PLC0415

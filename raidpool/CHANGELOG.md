@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.56.119
+- Neu: Paperless im Dateimanager, unter „Mediatheken“ neben Plex und Siteloader. Dokumente nach Tags, Korrespondenten,
+  Dokumenttypen und Jahren, mit Vorschau, farbigen Tags und Filtern. Die Suche findet auch Wörter im erkannten Text und
+  zeigt die Fundstelle.
+- Scanverlauf: zeigt laufend, was gerade verarbeitet wird, was wartet und was fertig oder fehlgeschlagen ist – von
+  Paperless und, falls verbunden, auch von Paperless-AI.
+- „Neu einlesen“ (Rechtsklick, Infobereich oder Scanverlauf): Text neu erkennen oder Titel und Tags von Paperless-AI neu
+  vergeben lassen.
+- Dateien oder Ordner auf Paperless, einen Tag, Korrespondenten oder Dokumenttyp ziehen übergibt eine Kopie mit dieser
+  Zuordnung. Die Originale bleiben liegen; Dokumente in Paperless kann RAIDPool nicht ändern oder löschen.
+- Einrichten unter Home Assistant → „Paperless im Dateimanager“: Die Adresse wird gefunden, wenn Paperless als App in
+  Home Assistant läuft; der API-Schlüssel wird einmal eingetragen.
+
 ## 0.56.118
 - SSD-Cache: Bei vielen tausend wartenden Dateien leerte sich die SSD nur noch sehr langsam, obwohl die Platten nichts
   zu tun hatten. RAIDPool durchsuchte für jede Datei immer wieder die ganze Liste. Jetzt sieht es nur noch die nächsten

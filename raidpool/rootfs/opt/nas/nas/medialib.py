@@ -54,6 +54,7 @@ class MediaLib:
     key = ""          # Wurzel im Dateimanager und Schlüssel in den Einstellungen
     title = ""
     icon = "video"
+    virtual = False   # True: Dateien liegen nicht im Pool, nur lesen (Paperless)
 
     def __init__(self, app):
         self.app = app

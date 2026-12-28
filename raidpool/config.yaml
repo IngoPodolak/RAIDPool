@@ -1,5 +1,5 @@
 name: RAIDPool
-version: "0.56.118"
+version: "0.56.119"
 slug: raidpool
 description: >-
   NAS for Home Assistant: disk pool with per-folder duplication (DrivePool
@@ -47,6 +47,8 @@ backup_exclude:
   - "fmcache.db*"
   - "restic-cache"
   - "restic-cache/**"
+  - "paperless-cache"
+  - "paperless-cache/**"
   - "thumbs"
   - "thumbs/**"
   - "cloud-cache"
