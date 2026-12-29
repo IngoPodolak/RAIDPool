@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+- Dashboards aus Home Assistant liegen auch in neueren Versionen ohne eigenen Hintergrund auf der Seite
+- Alben mit großen Titelbildern, sortiert nach „Neueste“ oder „A bis Z“
+- Scrollen läuft deutlich flüssiger, beim Nachladen bleiben die vorhandenen Fotos stehen
+- Bögen von Fenster und Seitenleiste passen zueinander
+- Suche erkennt Webadressen wie die Adresszeile von Chrome und ergänzt besuchte Adressen. Strg+Enter hängt .com an, Alt+Enter öffnet einen neuen Tab
+- Google-Ergebnisse öffnen sich in einem Fenster (abschaltbar)
+- Maschinen: ein Klick öffnet die Webseite der Maschine oder ihre Konsole direkt im Fenster
+- Neuer Bereich Downloads für JDownloader; eigene Webseiten von Apps lassen sich im Fenster zeigen
+- Unschärfe des Hintergrunds einstellbar
+
 ## 0.4.2
 - Bildersuche: Treffer bleiben gespeichert, die Themen werden vorab geholt, und bei Überlastung fragt die Seite selbst weiter nach
 

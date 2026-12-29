@@ -270,6 +270,17 @@ def test_fotosuche(tmp_path, monkeypatch):
     asyncio.run(go())
 
 
+def test_einbetten():
+    """Welche Seiten in einem Fenster erscheinen dürfen."""
+    from multidict import CIMultiDict as H
+    f = server.may_frame
+    assert f(H(), "start.example.com")
+    assert not f(H({"X-Frame-Options": "DENY"}), "start.example.com")
+    assert not f(H({"Content-Security-Policy": "default-src 'self'; frame-ancestors 'self'"}), "start.example.com")
+    assert f(H({"Content-Security-Policy": "frame-ancestors https://*.example.com", "X-Frame-Options": "DENY"}), "start.example.com")
+    assert not f(H({"Content-Security-Policy": "frame-ancestors https://*.example.com"}), "start.example.org")
+
+
 def test_anmeldung_mit_passwort(tmp_path, monkeypatch):
     """Eigener Anmeldebildschirm: zweite Stufe, falsches Passwort und Bremse nach vier Fehlversuchen."""
     async def go():

@@ -22,7 +22,7 @@ import aiohttp
 from aiohttp import WSMsgType, web
 from cryptography.fernet import Fernet, InvalidToken
 
-VERSION = "0.4.2"
+VERSION = "0.5.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -115,6 +115,17 @@ class Sessions:
 
 class Gone(Exception):
     """Home Assistant kennt die Anmeldung nicht mehr."""
+
+
+def may_frame(head, me):
+    """Liest aus den Kopfzeilen, ob eine Seite auf „me“ eingebettet werden darf."""
+    rules = [d.split()[1:] for d in ",".join(head.getall("Content-Security-Policy", [])).replace(",", ";").split(";") if d.split()[:1] == ["frame-ancestors"]]
+    if rules:   # gilt vor X-Frame-Options
+        def hit(s):
+            h = re.sub(r"^[a-z]+://", "", s).split(":")[0].rstrip("/")
+            return s in ("*", "https:") or h == me or (h.startswith("*.") and me.endswith(h[1:]))
+        return all(any(hit(s) for s in r) for r in rules)
+    return "X-Frame-Options" not in head
 
 
 class Start:
@@ -450,6 +461,20 @@ class Start:
             return web.Response(body=await r.content.read(2_000_000), content_type=r.content_type,
                                 headers={"Cache-Control": "private, max-age=86400"})
 
+    async def framable(self, request):
+        """Antwortet eine Seite, und darf sie in einem Fenster der Startseite erscheinen? Gibt nur diese zwei Antworten zurück."""
+        self.session(request)
+        u = request.query.get("u", "")[:500]
+        p = urlsplit(u)
+        if p.scheme not in ("http", "https") or not p.hostname or p.username or p.password:
+            raise ValueError("Keine gültige Adresse")
+        try:
+            async with self.http.get(u, timeout=aiohttp.ClientTimeout(total=6), headers={"Accept": "text/html"}, max_redirects=5) as r:
+                head, code = r.headers, r.status
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, OSError):
+            return web.json_response({"ok": False})
+        return web.json_response({"ok": code < 500 and code != 404, "frame": may_frame(head, urlsplit(self.o["base"]).hostname or "")})
+
     async def suggest(self, request):
         """Suchvorschläge von Google. Der Server fragt, so sieht Google weder Cookies noch die Adresse des Geräts."""
         self.session(request)
@@ -639,7 +664,7 @@ class Start:
         head = {"Cache-Control": "no-cache"}
         if name == "index.html":
             head["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
-                                               "media-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; "
+                                               "media-src 'self' blob:; frame-src 'self' https:; object-src 'none'; base-uri 'none'; "
                                                "form-action 'self'; frame-ancestors 'self'")
         r = web.FileResponse(f, headers=head)
         if f.suffix == ".js":
@@ -664,6 +689,7 @@ class Start:
         r.add_get("/x/me", self.me)
         r.add_get("/x/ws", self.socket)
         r.add_get("/x/suggest", self.suggest)
+        r.add_get("/x/frame", self.framable)
         r.add_get("/x/icons", self.icon)
         r.add_get("/x/bg/{id}", self.paper_get)
         r.add_put("/x/bg", self.paper_put)
