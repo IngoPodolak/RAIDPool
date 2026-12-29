@@ -231,6 +231,19 @@ class Transcoder:
         threading.Thread(target=lambda: err.append(proc.stderr.read().decode("utf-8", "replace")), daemon=True).start()
         return proc, err
 
+    def keyframe(self, full, t):
+        """Schlüsselbild an oder vor Stelle t. Beim reinen Umverpacken beginnt das Bild dort, nicht genau bei t."""
+        if t <= 0 or not self.available():
+            return 0.0
+        try:
+            r = subprocess.run([self.ffprobe, "-v", "error", "-select_streams", "v:0", "-read_intervals", f"{t:.2f}%+#1",
+                                "-show_entries", "packet=pts_time,dts_time", "-of", "json", full], capture_output=True, text=True, timeout=12)
+            p = (json.loads(r.stdout or "{}").get("packets") or [{}])[0]
+            k = float(p.get("pts_time") or p.get("dts_time") or t)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return t
+        return round(k, 3) if 0 <= k <= t + 1 else t
+
     def stream(self, handler, full, start=0.0, caps=(), aidx=None):
         """Live umwandeln und direkt an den Browser schicken – es wird nichts gespeichert."""
         plan = self.probe(full, caps, aidx)

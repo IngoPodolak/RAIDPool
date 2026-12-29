@@ -18,6 +18,8 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
+from .plexview import PlexView, image_key
+
 log = logging.getLogger("nas")
 
 SYNC_EVERY = 600
@@ -331,6 +333,7 @@ class Plex(MediaLib):
         self.shows = {}
         self.seasons = {}
         self.episodes = {}
+        self.view = PlexView(self)
 
     def autodetect(self):
         """Plex-App in Home Assistant: Zugangsschlüssel aus deren Einstellungsdatei (Preferences.xml)."""
@@ -568,6 +571,8 @@ class Plex(MediaLib):
 
     # ------------------------------------------------------------ Bilder, Infos, Suche
     def thumb(self, key, size=320):
+        if (key or "").startswith("i:"):   # Poster, Hintergründe und Gesichter für eigene Oberflächen (plexview.py)
+            return self._get("/photo/:/transcode", raw=True, width=size, height=size * 3 // 2, minSize=0, upscale=0, url=image_key(key))
         kind, _, rk = (key or "").partition(":")
         x = self.movies.get(rk) or self.shows.get(rk) or self.seasons.get(rk) or self.episodes.get(rk)
         if kind != "p" or not x or not x.get("thumb"):

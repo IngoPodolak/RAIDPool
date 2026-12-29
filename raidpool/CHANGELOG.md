@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.56.120
+- Plex für die Startseite „RAIDPool Start“: Mediatheken mit Filtern und Sortierung, Sammlungen, Wiedergabelisten,
+  Detailseiten mit Besetzung und Bewertungen, Suche und Fortschritt. Der Zugangsschlüssel von Plex bleibt auf dem Server.
+- Videos, die beim Abspielen nur umverpackt werden: RAIDPool kann jetzt die Stelle nennen, an der das Bild nach einem
+  Sprung wirklich beginnt. Damit passen Untertitel und Zeitanzeige.
+
 ## 0.56.119
 - Neu: Paperless im Dateimanager, unter „Mediatheken“ neben Plex und Siteloader. Dokumente nach Tags, Korrespondenten,
   Dokumenttypen und Jahren, mit Vorschau, farbigen Tags und Filtern. Die Suche findet auch Wörter im erkannten Text und

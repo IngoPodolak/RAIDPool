@@ -30,7 +30,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.119"
+VERSION = "0.56.120"
 
 log = logging.getLogger("nas")
 
@@ -422,6 +422,9 @@ class App:
             _, full, _ = fm.resolve(g("root"), g("path", ""))
             plan = self.vid.probe(full, _caps(g("caps", "")), _int(g("a", "")))
             return dict(plan, hw=bool(self.vid.hw()) if plan["mode"] == "transcode" else False)
+        if p == "keyat":   # wo das Bild beim Umverpacken ab Stelle t wirklich beginnt
+            _, full, _ = fm.resolve(g("root"), g("path", ""))
+            return {"at": self.vid.keyframe(full, max(0.0, float(g("t", "0") or 0)))}
         if p == "convert":   # Offline-Kopie eines Videos als MP4 (Handy-App): Status bzw. mit start=1 anstoßen
             _, full, _ = fm.resolve(g("root"), g("path", ""))
             return self.vid.convert(full, start=g("start") == "1")
@@ -525,6 +528,10 @@ class App:
         if path == "lib/status":
             self._need_admin()
             return {k: lib.status() for k, lib in self.libs.items()}
+        if path.startswith("plex/"):
+            if self.fm.limited():
+                raise ValueError("Kein Zugriff")
+            return self.libs["plex"].view.query(path[5:], g)
         if path == "paperless/history":
             if self.fm.limited():
                 raise ValueError("Kein Zugriff")
@@ -944,6 +951,10 @@ class App:
             if self.fm.limited():
                 raise ValueError("Kein Zugriff")
             return self.immich.favorite(body.get("id"), body.get("on"))
+        if path == "plex/act":
+            if self.fm.limited():
+                raise ValueError("Kein Zugriff")
+            return self.libs["plex"].view.act(body)
         if path == "paperless/reread":
             if self.fm.limited():
                 raise ValueError("Kein Zugriff")

@@ -542,7 +542,7 @@ class FileManager:
         lib = self.lib(root)
         if not lib or not key:
             raise ValueError("Kein Bild")
-        size = 640 if size > 320 else 320
+        size = 1920 if size > 640 and key.startswith("i:") else 640 if size > 320 else 320
         h = hashlib.sha1(f"lib|{root}|{key}|{size}".encode()).hexdigest()
         out = os.path.join(THUMB_DIR, h[:2], h + ".img")
         try:
