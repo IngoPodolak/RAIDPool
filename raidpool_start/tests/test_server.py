@@ -436,3 +436,13 @@ def test_verlauf(tmp_path):
         list(past.rows_of(str(tmp_path / "x")))
     (tmp_path / "t").write_text(json.dumps({"Browser History": [{"title": "T", "url": "http://nas:8080/x", "time_usec": 1, "page_transition": "TYPED"}]}))
     assert past.merge(d, past.rows_of(str(tmp_path / "t")), now) == 1 and d["u"]["nas:8080/x"][0] == "http://nas:8080/x"
+
+
+def test_karte_fahrten():
+    import karte
+    a = [[13.0 + i * .001, 52.0, 1000 + i * 60] for i in range(10)]
+    seg, km = karte.lines(a + [[14.0, 52.0, 1700], [14.0, 52.001, 9000], [14.0, 52.003, 9060]])
+    assert [len(s) for s in seg] == [10, 2] and .5 < km < 1.2   # Sprung und lange Pause trennen
+    ok = karte.SRC["ofm"][1].fullmatch
+    assert ok("planet/20260101_001001_pt/3/4/2.pbf") and ok("fonts/Noto Sans Regular/0-255.pbf") and ok("sprites/ofm_f384/ofm@2x.png")
+    assert not ok("../x") and not ok("admin/x") and not karte.SRC["sat"][1].fullmatch("1/2/3.php")

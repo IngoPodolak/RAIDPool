@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0
+- Karte: Weltkugel mit flüssigem Zoom, hell, dunkel oder als Satellitenbild, auf Wunsch mit Gelände in 3D. Kommt ohne Konto und ohne Schlüssel aus
+- Personen, Autos und Orte aus Home Assistant, live
+- Fotos aus Immich als Stapel an ihrem Ort (braucht RAIDPool ab 0.56.121)
+- Verlauf aus Dawarich oder Home Assistant mit Zeitraum, Zeitregler und Abspielen
+- Suche nach Orten und Adressen, Routen für Auto, Rad und zu Fuß, Sprung zu Google Maps und Street View, Orte merken
+
 ## 0.11.0
 - Diashow für den Hintergrund: ein Thema aus dem Internet, ein eigenes Album aus Immich oder selbst zusammengestellte Bilder. Wechsel von einer Minute bis täglich, gemischt oder der Reihe nach, für jedes Bildschirmformat getrennt
 - Home Assistant lässt sich fixieren (Pin im Fensterkopf): Es bleibt an seiner Stelle, auch auf der Startseite, und der Fensterhintergrund fällt weg

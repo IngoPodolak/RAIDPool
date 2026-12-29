@@ -27,7 +27,7 @@ from karte import Karte
 from past import Past
 from tube import Tube
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
