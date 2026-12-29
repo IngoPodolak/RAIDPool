@@ -27,7 +27,7 @@ from karte import Karte
 from past import Past
 from tube import Tube
 
-VERSION = "0.13.3"
+VERSION = "0.14.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -801,6 +801,8 @@ class Start:
         r.add_get("/x/karte/dienste", k.dienste)
         r.add_post("/x/karte/dienste", k.dienst_set)
         r.add_get("/x/karte/stau", k.stau)
+        r.add_get("/x/karte/gquelle", k.gquelle)
+        r.add_get("/x/karte/blitzer", k.blitzer)
         r.add_get("/x/karte/bahn", k.bahn)
         r.add_get("/x/karte/nah", k.nah)
         r.add_get("/x/karte/info", k.info)

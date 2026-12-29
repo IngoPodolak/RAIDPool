@@ -464,3 +464,18 @@ def test_karte_dienste():
     assert d.unpack("_p~iF~ps|U_ulLnnqC_mqNvxq`@", 5) == [[-120.2, 38.5], [-120.95, 40.7], [-126.453, 43.252]]
     t = d.trip({"duration": 60, "legs": [{"mode": "WALK", "duration": 20}, {"mode": "BUS", "duration": 900, "displayName": "42", "routeColor": "zz"}]})
     assert len(t["legs"]) == 1 and t["legs"][0]["n"] == "42" and t["legs"][0]["c"] == ""
+
+
+def test_google_bleibt_frei(tmp_path):
+    import karte
+    import dienste as d
+    k = karte.Karte(None, tmp_path / "karte")
+    assert d.GOOGLE_DAY * 32 < 100000
+    g = k.gcount()
+    assert g["n"] == 0
+    g["n"] = 500
+    k.write("google.json", g)
+    neu = karte.Karte(None, tmp_path / "karte")   # Neustart: der Zähler bleibt
+    assert neu.gcount()["n"] == 510
+    neu.g["day"] = "2000-01-01"
+    assert neu.gcount()["n"] == 0

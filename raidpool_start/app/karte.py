@@ -62,7 +62,7 @@ def lines(points):
 class Karte(Dienste):
     def __init__(self, app, folder):
         self.app, self.dir, self.gate, self.memo, self.used = app, folder, asyncio.Semaphore(24), {}, 0
-        self.over_gate, self.woes = asyncio.Semaphore(1), {}
+        self.over_gate, self.woes, self.g, self.gmemo = asyncio.Semaphore(1), {}, {}, {}
 
     # ------------------------------------------------------------ Kacheln
     async def tile(self, request):

@@ -16,6 +16,9 @@ from aiohttp import web
 log = logging.getLogger("start")
 LUFT = {x["id"]: x for x in json.loads((Path(__file__).parent / "luftbild.json").read_text())}
 TOMTOM = os.environ.get("RPS_TOMTOM", "https://api.tomtom.com")
+GOOGLE = os.environ.get("RPS_GOOGLE", "https://tile.googleapis.com")
+GOOGLE_DAY = 2900   # Frei sind 100.000 Kacheln im Monat. 2.900 am Tag bleiben auch in langen Monaten sicher darunter
+ICONS = {"accident": 1, "fog": 2, "dangerousConditions": 3, "rain": 4, "ice": 5, "jam": 6, "laneClosed": 7, "roadClosed": 8, "roadWorks": 9, "wind": 10, "flooding": 11, "brokenDownVehicle": 14}
 ESRI = "https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/"
 BAHN = os.environ.get("RPS_BAHN", "https://api.transitous.org")
 OVERPASS = os.environ.get("RPS_OVERPASS", "https://overpass-api.de/api/interpreter")
@@ -114,14 +117,14 @@ class Dienste:
     async def dienste(self, request):
         _, boss = await self.who(request)
         k = self.keys()
-        return web.json_response({"luft": [{f: x[f] for f in ("id", "a", "b", "s", "max")} for x in LUFT.values()], "tomtom": bool(k.get("tomtom")), "arcgis": bool(k.get("arcgis")), "admin": boss}, headers={"Cache-Control": "no-store"})
+        return web.json_response({"luft": [{f: x[f] for f in ("id", "a", "b", "s", "max")} for x in LUFT.values()], "tomtom": bool(k.get("tomtom")), "google": bool(k.get("google")), "left": max(0, GOOGLE_DAY - self.gcount()["n"]), "arcgis": bool(k.get("arcgis")), "admin": boss}, headers={"Cache-Control": "no-store"})
 
     async def dienst_set(self, request):
         _, boss = await self.who(request)
         if not boss:
             raise ValueError("Das kann nur ein Administrator eintragen")
         d, k = await request.json(), self.keys()
-        for name in ("tomtom", "arcgis"):
+        for name in ("tomtom", "google", "arcgis"):
             if name not in d:
                 continue
             v = str(d[name]).strip()
@@ -129,6 +132,9 @@ class Dienste:
                 raise ValueError("Das sieht nicht nach einem Schlüssel aus")
             if not v:
                 k.pop(name, None)
+            elif name == "google":
+                await self.gsession(v, True)
+                k["google"] = v
             elif name == "tomtom":
                 for art in (1, 2):   # neue Schlüssel gelten teils nur für die neuere Schnittstelle
                     st = await self.probe(self.flow(v, art, 8, 134, 86))
@@ -166,6 +172,8 @@ class Dienste:
         k, keep = self.keys(), None
         if art == "verkehr" and k.get("tomtom"):
             url, ttl = self.flow(k["tomtom"], k.get("tt", 1), z, x, y), 120
+        elif art == "google" and k.get("google"):
+            return await self.gtile(k["google"], z, x, y)
         elif art == "welt" and k.get("arcgis"):
             url, ttl = ESRI + f"{z}/{y}/{x}?blankTile=false&token={k['arcgis']}", 86400
         elif art in LUFT:
@@ -212,19 +220,134 @@ class Dienste:
         b = [math.floor(b[0] * 10) / 10, math.floor(b[1] * 10) / 10, math.ceil(b[2] * 10) / 10, math.ceil(b[3] * 10) / 10]
         if (b[2] - b[0]) * 111 * math.cos(math.radians(b[1])) * (b[3] - b[1]) * 111 > 9900:
             return web.json_response({"items": [], "far": True})
-        base = "/traffic/services/5/incidentDetails" if k.get("tt", 1) == 1 else "/maps/orbis/traffic/incidentDetails"
-        p = {"key": k["tomtom"], "bbox": ",".join(f"{v:.1f}" for v in b), "language": "de-DE", "timeValidityFilter": "present",
-             "fields": "{incidents{geometry{type,coordinates},properties{id,iconCategory,magnitudeOfDelay,events{description},from,to,length,delay,roadNumbers,startTime,endTime}}}", **({"apiVersion": "2"} if k.get("tt", 1) == 2 else {})}
-        d = await self.ask("stau" + p["bbox"], TOMTOM + base, p, 120)
+        box, art = ",".join(f"{v:.1f}" for v in b), k.get("tt", 1)
+        d = await self.incidents(k["tomtom"], art, box)
+        if d is None:   # Schlüssel kann für die andere Schnittstelle gelten
+            d = await self.incidents(k["tomtom"], 3 - art, box)
+        if d is None:
+            raise ValueError("TomTom liefert gerade keine Meldungen")
         out = []
-        for x in d.get("incidents", [])[:400]:
-            q, g = x.get("properties", {}), x.get("geometry", {})
+        for x in d[:400]:
+            q, g = (x or {}).get("properties", {}), (x or {}).get("geometry", {})
             c = g.get("coordinates") or []
             line = c if g.get("type") == "LineString" else [c]
             if line and line[0]:
-                out.append({"id": q.get("id"), "k": q.get("iconCategory", 0), "n": ", ".join(e.get("description", "") for e in q.get("events") or [])[:160], "a": q.get("from") or "", "b": q.get("to") or "",
-                            "m": round(q.get("length") or 0), "s": q.get("delay") or 0, "r": ", ".join(q.get("roadNumbers") or []), "e": q.get("endTime"), "line": line})
+                icon = q.get("iconCategory", 0)
+                out.append({"id": q.get("id"), "k": ICONS.get(icon, 0) if isinstance(icon, str) else icon, "n": ", ".join(e.get("description", "") for e in q.get("events") or [])[:160], "a": q.get("from") or "", "b": q.get("to") or "",
+                            "m": round(q.get("length") or q.get("lengthInMeters") or 0), "s": q.get("delay") or q.get("delayInSeconds") or 0, "r": ", ".join(q.get("roadNumbers") or []), "e": q.get("endTime"), "line": line})
         return web.json_response({"items": out})
+
+    async def incidents(self, key, art, box):
+        hit = self.memo.get(f"stau{art}{box}")
+        if hit and time.time() - hit[0] < 120:
+            return hit[1]
+        if art == 1:
+            url, head = TOMTOM + "/traffic/services/5/incidentDetails", {}
+            p = {"key": key, "bbox": box, "language": "de-DE", "timeValidityFilter": "present", "fields": "{incidents{geometry{type,coordinates},properties{id,iconCategory,events{description},from,to,length,delay,roadNumbers,endTime}}}"}
+        else:
+            url, p = TOMTOM + "/maps/orbis/traffic/incidents/details", {"apiVersion": "2", "bbox": box, "timeValidity": "present"}
+            head = {"TomTom-Api-Key": key, "Accept-Language": "de-DE", "Attributes": "incidents(geometry(type,coordinates),properties(id,iconCategory,events(description),from,to,lengthInMeters,delayInSeconds,roadNumbers,endTime))"}
+        try:
+            async with self.app.http.get(url, params=p, headers=head, timeout=aiohttp.ClientTimeout(total=15)) as r:
+                if r.status != 200:
+                    self.grumble(f"stau {art}", r.status)
+                    return None
+                d = (await r.json(content_type=None)).get("incidents") or []
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
+            self.grumble(f"stau {art}", type(e).__name__)
+            return None
+        self.memo[f"stau{art}{box}"] = (time.time(), d)
+        return d
+
+    # ------------------------------------------------------------ Google: nur die Verkehrsebene, mit fester Tagesgrenze
+    def gcount(self):
+        """Zähler je Tag. Nach einem Neustart zählt er ein paar mehr, nie weniger."""
+        day = time.strftime("%Y-%m-%d", time.gmtime())
+        g = self.g
+        if not g:
+            g.update(self.read("google.json") or {})
+            g["n"] = g.get("n", 0) + 10
+        if g.get("day") != day:
+            g.update(day=day, n=0)
+        return g
+
+    async def gsession(self, key, fresh=False):
+        g = self.gcount()
+        if not fresh and g.get("s") and g.get("exp", 0) > time.time() + 3600:
+            return g["s"]
+        body = {"mapType": "roadmap", "language": "de-DE", "region": "DE", "layerTypes": ["layerTraffic"], "overlay": True, "scale": "scaleFactor2x", "highDpi": True, "imageFormat": "png"}
+        try:
+            async with self.app.http.post(GOOGLE + "/v1/createSession", params={"key": key}, json=body, timeout=aiohttp.ClientTimeout(total=15)) as r:
+                d = await r.json(content_type=None)
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
+            raise ValueError("Google antwortet gerade nicht") from e
+        if not d.get("session"):
+            m = str((d.get("error") or {}).get("message", ""))
+            low = m.lower()
+            raise ValueError("Im Google-Projekt fehlt noch das Abrechnungskonto" if "billing" in low else "Die „Map Tiles API“ ist im Google-Projekt noch nicht aktiviert. Danach dauert es ein paar Minuten."
+                             if "disabled" in low or "has not been used" in low else "Google nimmt den Schlüssel nicht an" if "key" in low else "Google meldet: " + (m[:160] or "unbekannter Fehler"))
+        g.update(s=d["session"], exp=int(d.get("expiry") or time.time() + 86400))
+        self.write("google.json", g)
+        return g["s"]
+
+    async def gtile(self, key, z, x, y):
+        none = web.Response(status=404, headers={"Cache-Control": "no-store"})
+        hit = self.gmemo.get((z, x, y))
+        if hit and hit[0] > time.time():
+            return web.Response(body=hit[1], content_type="image/png", headers={"Cache-Control": f"private, max-age={max(1, int(hit[0] - time.time()))}"})
+        g = self.gcount()
+        if z < 5 or z > 20 or g["n"] >= GOOGLE_DAY:
+            return none
+        try:
+            ses = await self.gsession(key)
+        except ValueError as e:
+            self.grumble("google", str(e))
+            return none
+        g["n"] += 1   # vor dem Abruf zählen: lieber zu früh aufhören als bezahlen
+        if g["n"] % 10 == 0:
+            self.write("google.json", g)
+        try:
+            async with self.gate, self.app.http.get(f"{GOOGLE}/v1/2dtiles/{z}/{x}/{y}", params={"session": ses, "key": key}, timeout=aiohttp.ClientTimeout(total=20)) as r:
+                raw = await r.read()
+                if r.status != 200:
+                    self.grumble("google", r.status)
+                    if r.status in (400, 401, 403):
+                        g.pop("s", None)
+                    return none
+                m = re.search(r"max-age=(\d+)", r.headers.get("Cache-Control", ""))
+                ttl = min(600, int(m[1])) if m else 0
+        except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+            self.grumble("google", type(e).__name__)
+            return none
+        if ttl:   # nur so lange, wie Google es erlaubt
+            if len(self.gmemo) > 600:
+                self.gmemo.clear()
+            self.gmemo[(z, x, y)] = (time.time() + ttl, raw)
+        return web.Response(body=raw, content_type="image/png", headers={"Cache-Control": f"private, max-age={ttl}" if ttl else "no-store"})
+
+    async def gquelle(self, request):
+        """Urheberzeile, die Google zu seinen Daten verlangt. Diese Abfrage zählt nicht zu den Kacheln."""
+        self.app.session(request)
+        k, q = self.keys().get("google"), request.query
+        if not k:
+            return web.json_response({"t": ""})
+        w, s, e, n = (max(-180, min(180, float(v))) for v in q["box"].split(","))
+        z = str(max(0, min(20, int(float(q.get("z", 10))))))
+        p = {"session": await self.gsession(k), "key": k, "zoom": z, "west": f"{w:.1f}", "south": f"{max(s, -85):.1f}", "east": f"{e + .1:.1f}", "north": f"{min(n + .1, 85):.1f}"}
+        d = await self.ask("gq" + p["west"] + p["south"] + p["east"] + p["north"] + z, GOOGLE + "/tile/v1/viewport", p, 3600)
+        return web.json_response({"t": str(d.get("copyright", ""))[:300]})
+
+    async def blitzer(self, request):
+        """Fest eingebaute Blitzer aus OpenStreetMap."""
+        self.app.session(request)
+        b = [float(v) for v in request.query.get("box", "").split(",")]
+        if len(b) != 4:
+            raise ValueError("Kein Kartenausschnitt")
+        b = [math.floor(b[0] * 2) / 2, math.floor(b[1] * 2) / 2, math.ceil(b[2] * 2) / 2, math.ceil(b[3] * 2) / 2]
+        if (b[2] - b[0]) * (b[3] - b[1]) > 12:
+            return web.json_response({"items": [], "far": True})
+        got = await self.over(f"blitz{b}", f'[out:json][timeout:20];node["highway"="speed_camera"]({b[1]},{b[0]},{b[3]},{b[2]});out 1500;', 3 * 86400)
+        return web.json_response({"items": [{"id": x["id"], "at": [x["lon"], x["lat"]], "v": str(x.get("tags", {}).get("maxspeed", ""))[:12]} for x in got]})
 
     async def auto(self, pts):
         """Route mit aktueller Verkehrslage. Klappt das nicht, übernimmt der freie Dienst."""

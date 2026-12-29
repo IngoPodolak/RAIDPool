@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0
+- Verkehrslage wahlweise von TomTom oder Google. Google läuft mit fester Tagesgrenze und bleibt so in der Freimenge
+- Baustellen, Sperrungen und Unfälle auch mit neueren TomTom-Schlüsseln
+- Feste Blitzer aus OpenStreetMap zum Planen, während der Fahrt automatisch aus
+
 ## 0.13.3
 - Uhr und Suche stehen immer mittig über der Leiste, auch wenn an einer Seite ein Fenster fixiert ist
 

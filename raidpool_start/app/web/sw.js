@@ -1,5 +1,5 @@
 // Hält die Startseite auch ohne Verbindung bereit. Inhalte vom Server werden nie zwischengespeichert.
-const V = "start-0.13.3", F = ["/", "/start.css", "/roboto.woff2", "/icon.svg", "/start.webmanifest", ...["start", "core", "look", "shell", "home", "files", "server", "house", "settings", "drawer", "dash", "login", "wm", "sites", "tube", "google", "plex", "past", "show", "leiste", "map", "orte"].map((x) => `/js/${x}.js`)];
+const V = "start-0.14.0", F = ["/", "/start.css", "/roboto.woff2", "/icon.svg", "/start.webmanifest", ...["start", "core", "look", "shell", "home", "files", "server", "house", "settings", "drawer", "dash", "login", "wm", "sites", "tube", "google", "plex", "past", "show", "leiste", "map", "orte"].map((x) => `/js/${x}.js`)];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(F.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== V && x !== "show").map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => { const u = new URL(e.request.url); if (e.request.method !== "GET" || u.origin !== location.origin || u.search || !F.includes(u.pathname)) return;
