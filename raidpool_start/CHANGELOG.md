@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.2
+- Quellenzeile der Karte nennt nur die Luftbilder, die gerade zu sehen sind
+
 ## 0.13.1
 - Liefert ein Luftbild-Dienst leere Bilder, bleibt das normale Satellitenbild stehen statt einer weißen Fläche
 
