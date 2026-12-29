@@ -1,0 +1,10 @@
+configuration:
+  public_url:
+    name: Adresse der Startseite
+    description: "Unter dieser Adresse öffnest du die Startseite, z. B. https://start.example.com"
+  ha_url:
+    name: Adresse von Home Assistant
+    description: "So öffnest du Home Assistant im Browser, z. B. https://ha.example.com"
+  ha_internal_url:
+    name: Interne Adresse von Home Assistant
+    description: "Nur ausfüllen, wenn http://homeassistant:8123 nicht passt"

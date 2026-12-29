@@ -1,0 +1,195 @@
+"""Anmeldung, Durchreichen und Schutz der Startseite gegen eine nachgebaute Home-Assistant-Schnittstelle."""
+import asyncio
+import json
+import sys
+from pathlib import Path
+
+import aiohttp
+import pytest
+from aiohttp import web
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "app"))
+import server  # noqa: E402
+
+BASE, TOKEN = "http://localhost:18790", "T" * 43
+APP = f"/api/hassio_ingress/{TOKEN}/"
+
+
+class FakeHa:
+    def __init__(self):
+        self.seen, self.valid, self.sessions, self.revoked = [], True, 0, []
+
+    async def token(self, r):
+        d = await r.post()
+        if d["grant_type"] == "refresh_token" and not self.valid:
+            return web.json_response({"error": "invalid_grant"}, status=400)
+        if d["grant_type"] == "authorization_code" and d["code"] != "gut":
+            return web.json_response({}, status=400)
+        return web.json_response({"access_token": "geheim-access", "refresh_token": "geheim-refresh", "expires_in": 1800})
+
+    async def revoke(self, r):
+        self.revoked.append((await r.post())["token"])
+        return web.Response()
+
+    async def ws(self, r):
+        w = web.WebSocketResponse()
+        await w.prepare(r)
+        await w.send_json({"type": "auth_required"})
+        a = await w.receive_json()
+        await w.send_json({"type": "auth_ok" if a["access_token"] == "geheim-access" else "auth_invalid", "ha_version": "1"})
+        async for m in w:
+            d = json.loads(m.data)
+            if d.get("endpoint") == "/ingress/session":
+                self.sessions += 1
+            await w.send_json({"id": d["id"], "type": "result", "success": True, "result": {"session": f"s{self.sessions}", "id": "u1"}})
+        return w
+
+    async def any(self, r):
+        self.seen.append((r.method, r.path, dict(r.headers), await r.read()))
+        if r.path.startswith("/api/hassio_ingress/") and "ingress_session=alt" in r.headers.get("Cookie", ""):
+            return web.Response(status=401)
+        return web.Response(body=b"0123456789"[2:5] if "Range" in r.headers else b"ok", status=206 if "Range" in r.headers else 200,
+                            headers={"X-Echo": "1"})
+
+
+def run(coro, tmp_path, monkeypatch):
+    async def go():
+        ha = FakeHa()
+        a = web.Application(client_max_size=1 << 26)
+        a.router.add_post("/auth/token", ha.token)
+        a.router.add_post("/auth/revoke", ha.revoke)
+        a.router.add_get("/api/websocket", ha.ws)
+        a.router.add_route("*", "/{p:.*}", ha.any)
+        r = web.AppRunner(a)
+        await r.setup()
+        await web.TCPSite(r, "127.0.0.1", 18123).start()
+        (tmp_path / "options.json").write_text(json.dumps({"public_url": BASE + "/", "ha_url": "https://ha.example.com", "ha_internal_url": "http://127.0.0.1:18123"}))
+        monkeypatch.setattr(server, "DATA", tmp_path)
+        monkeypatch.setattr(server, "PORT", 18790)
+        monkeypatch.setattr(server, "INFO_PORT", 18791)
+        s = server.Start()
+        job = asyncio.ensure_future(s.run())
+        await asyncio.sleep(.3)
+        try:
+            async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as c:
+                await coro(c, ha, s)
+        finally:
+            job.cancel()
+            await asyncio.gather(job, return_exceptions=True)
+            await r.cleanup()
+    asyncio.run(go())
+
+
+async def login(c):
+    async with c.get(BASE + "/auth/login", allow_redirects=False) as r:
+        to = r.headers["Location"]
+        assert r.status == 302 and to.startswith("https://ha.example.com/auth/authorize?")
+        state = aiohttp.client.URL(to).query["state"]
+    async with c.get(BASE + "/auth/callback", params={"code": "gut", "state": state}, allow_redirects=False) as r:
+        assert r.headers["Location"] == "/"
+
+
+def test_login_keeps_tokens_on_server(tmp_path, monkeypatch):
+    async def t(c, ha, s):
+        await login(c)
+        jar = "".join(x.value for x in c.cookie_jar)
+        disk = (tmp_path / "sessions.json").read_text()
+        for secret in ("geheim-access", "geheim-refresh"):
+            assert secret not in jar and secret not in disk
+        assert jar not in disk
+        async with c.get(BASE + "/x/me") as r:
+            assert (await r.json())["in"] is True
+    run(t, tmp_path, monkeypatch)
+
+
+@pytest.mark.parametrize("state", ["", "falsch"])
+def test_callback_needs_state(tmp_path, monkeypatch, state):
+    async def t(c, ha, s):
+        async with c.get(BASE + "/auth/callback", params={"code": "gut", "state": state}, allow_redirects=False) as r:
+            assert "anmeldung" in r.headers["Location"]
+        async with c.get(BASE + "/x/me") as r:
+            assert (await r.json())["in"] is False
+    run(t, tmp_path, monkeypatch)
+
+
+def test_nothing_without_login(tmp_path, monkeypatch):
+    async def t(c, ha, s):
+        for p in (APP, "/api/states", "/lovelace", "/api/hassio/addons/x/icon", "/x/suggest?q=a", "/x/bg/" + "0" * 32 + ".jpg"):
+            async with c.get(BASE + p) as r:
+                assert r.status in (401, 404), p
+        assert not ha.seen
+        async with c.get(BASE + "/") as r:
+            assert r.status == 200 and "frame-ancestors 'self'" in r.headers["Content-Security-Policy"]
+        for p in ("/../server.py", "/%2e%2e/server.py", "/..%2f..%2fserver.py"):
+            async with c.get(aiohttp.client.URL(BASE + p, encoded=True)) as r:
+                assert r.status == 404
+    run(t, tmp_path, monkeypatch)
+
+
+def test_foreign_sites_are_rejected(tmp_path, monkeypatch):
+    async def t(c, ha, s):
+        await login(c)
+        for h in ({}, {"Origin": "https://boese.example.com"}, {"Sec-Fetch-Site": "cross-site"}):
+            for p in (APP + "api/fm/delete", "/api/services/light/turn_on", "/auth/logout"):
+                async with c.post(BASE + p, headers=h) as r:
+                    assert r.status == 403
+            for p in ("/x/ws", "/api/websocket", APP + "ws"):
+                with pytest.raises(aiohttp.WSServerHandshakeError) as e:
+                    await c.ws_connect(BASE + p, headers=h)
+                assert e.value.status == 403
+        assert not ha.seen
+    run(t, tmp_path, monkeypatch)
+
+
+def test_ingress_passes_body_and_strips_headers(tmp_path, monkeypatch):
+    async def t(c, ha, s):
+        await login(c)
+        big = b"x" * 20_000_000
+        async with c.post(BASE + APP + "api/x?a=%C3%A4", data=big, headers={"Origin": BASE, "X-Forwarded-For": "1.2.3.4", "X-Remote-User-Id": "admin", "X-PVM": "1"}) as r:
+            assert r.status == 200 and r.headers["X-Echo"] == "1"
+        m, p, h, body = ha.seen[-1]
+        assert (m, p, len(body)) == ("POST", APP + "api/x", len(big))
+        assert h["X-PVM"] == "1" and h["Cookie"] == "ingress_session=s1"
+        assert not {"X-Forwarded-For", "X-Remote-User-Id", "Authorization"} & set(h)
+        async with c.get(BASE + APP, headers={"Range": "bytes=2-4"}) as r:
+            assert r.status == 206 and await r.read() == b"234"
+        next(iter(s.sessions.live.values()))["ingress"] = "alt"      # abgelaufen: wird einmal erneuert
+        async with c.get(BASE + APP) as r:
+            assert r.status == 200
+    run(t, tmp_path, monkeypatch)
+
+
+def test_sidebar_gets_access_from_server(tmp_path, monkeypatch):
+    async def t(c, ha, s):
+        await login(c)
+        async with c.get(BASE + "/api/config", headers={"Authorization": "Bearer start"}) as r:
+            assert r.status == 200
+        assert ha.seen[-1][2]["Authorization"] == "Bearer geheim-access" and "Cookie" not in ha.seen[-1][2]
+        async with c.get(BASE + "/frontend_latest/app.js") as r:
+            assert r.status == 200
+        assert "Authorization" not in ha.seen[-1][2]
+        for p in ("/auth/token", "/service_worker.js", "/sw-modern.js", "/api/hassio/supervisor/info"):
+            async with c.get(BASE + p) as r:
+                assert r.status == 404, p
+        w = await c.ws_connect(BASE + "/api/websocket", headers={"Origin": BASE})
+        assert (await w.receive_json())["type"] == "auth_required"
+        await w.send_json({"type": "auth", "access_token": "start"})
+        assert (await w.receive_json())["type"] == "auth_ok"
+        await w.send_json({"id": 1, "type": "ping"})
+        assert (await w.receive_json())["success"]
+        await w.close()
+    run(t, tmp_path, monkeypatch)
+
+
+def test_logout_and_withdrawn_access(tmp_path, monkeypatch):
+    async def t(c, ha, s):
+        await login(c)
+        async with c.post(BASE + "/auth/logout", headers={"Origin": BASE}) as r:
+            assert r.status == 200
+        assert ha.revoked == ["geheim-refresh"] and not s.sessions.all
+        await login(c)
+        ha.valid = False
+        async with c.get(BASE + "/api/config") as r:
+            assert r.status == 401
+        assert not s.sessions.all
+    run(t, tmp_path, monkeypatch)

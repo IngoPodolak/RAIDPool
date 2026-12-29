@@ -1,0 +1,28 @@
+name: RAIDPool Start
+version: "0.1.0"
+slug: raidpool_start
+description: >-
+  Browser start page for your home server: search, files, photos, storage, machines,
+  apps and smart home in one place. Signs in with your Home Assistant account.
+url: https://github.com/IngoPodolak/RAIDPool
+stage: experimental
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8791
+panel_icon: mdi:view-dashboard-outline
+panel_title: Start
+ports:
+  8790/tcp: null
+ports_description:
+  8790/tcp: Start page (only needed if your reverse proxy does not run inside Home Assistant)
+options:
+  public_url: ""
+  ha_url: ""
+schema:
+  public_url: str?
+  ha_url: str?
+  ha_internal_url: str?

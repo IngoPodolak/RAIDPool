@@ -1,0 +1,45 @@
+# RAIDPool Start
+
+Startseite für den Browser: Suche, Dateien, Fotos, Medien, Speicher, Maschinen, Apps und Zuhause an einem Ort.
+Du meldest dich mit deinem Konto von Home Assistant an. Die Seite darf danach genau das, was dein Konto darf.
+
+> Testversion. Die Oberfläche gibt es bisher nur auf Deutsch.
+
+## Voraussetzungen
+- Eine eigene Adresse mit HTTPS, z. B. `https://start.example.com`
+- **RAIDPool** für Dateien, Fotos, Medien, Speicher und Rückblick
+- **Proxmox Manager** für Maschinen und Auslastung (ohne ihn bleiben diese Fenster leer)
+
+## Einrichten
+1. App installieren. In der Konfiguration eintragen:
+   - `public_url`: Adresse der Startseite, z. B. `https://start.example.com`
+   - `ha_url`: Adresse, unter der du Home Assistant öffnest, z. B. `https://ha.example.com`
+2. Adresse auf die App leiten, WebSockets erlauben:
+   - Cloudflare-Tunnel (App Cloudflared): Dienst `http://<Hostname der App>:8790`. Den Hostnamen zeigt die Infoseite der App.
+   - Reverse-Proxy außerhalb von Home Assistant: Port 8790 in der Konfiguration freigeben. Den Original-`Host` weitergeben.
+3. App starten, Adresse öffnen, anmelden.
+4. Im Browser als Startseite eintragen.
+
+**Zwei-Faktor-Anmeldung einschalten**, bevor die Seite aus dem Internet erreichbar ist (Home Assistant → Profil → Sicherheit).
+Ein einziges Konto öffnet hier Dateien, Maschinen und das Haus.
+
+## Bedienen
+- `Strg K` oder `/` öffnet die Suche, `Esc` schließt.
+- **Zuhause** öffnet ein Dashboard als Leiste rechts. Welches, stellst du unter Einstellungen → Zuhause ein. Auf dem Handy geht
+  es auch mit einem Wisch vom rechten Rand.
+- In **Dateien** führt das Werkzeug-Symbol zum vollen Dateimanager von RAIDPool.
+- **Speicher einrichten** rechnet nur vor. Angelegt wird in RAIDPool mit dessen Nachfragen.
+
+## Sicherheit
+- Zugangsschlüssel bleiben auf dem Server. Gespeichert sind sie verschlüsselt, der Schlüssel dazu liegt nur im Cookie deines Browsers.
+- Ändernde Anfragen und WebSockets nimmt der Server nur von der eigenen Seite an.
+- Suchvorschläge holt der Server bei Google. Google sieht den Suchtext, aber weder Cookies noch dein Gerät. Abschaltbar.
+- Abmelden widerruft den Zugang in Home Assistant.
+
+## Ohne Verbindung
+Die Seite selbst öffnet sich weiter, mit Uhr und Suche. Inhalte vom Server fehlen, bis er wieder erreichbar ist.
+
+## Entwickeln
+`pip install aiohttp cryptography pytest && python3 -m pytest raidpool_start/tests`
+
+Enthalten: Material Design Icons (Apache 2.0), Schrift Roboto (Lizenz in `app/web/roboto-LICENSE.txt`).

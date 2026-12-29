@@ -1,0 +1,509 @@
+"""RAIDPool Start: Startseite für den Browser.
+
+Angemeldet wird über Home Assistant (OAuth2). Danach reicht der Server nur durch, was der angemeldete Benutzer
+auch in Home Assistant darf: den WebSocket und die Oberflächen der Apps (Ingress). Eigene Rechte hat er keine.
+"""
+import asyncio
+import base64
+import gzip
+import hashlib
+import json
+import logging
+import os
+import re
+import secrets
+import signal
+import time
+from pathlib import Path
+from urllib.parse import urlencode, urlsplit
+
+import aiohttp
+from aiohttp import WSMsgType, web
+from cryptography.fernet import Fernet, InvalidToken
+
+VERSION = "0.1.0"
+HERE = Path(__file__).resolve().parent
+WEB = HERE / "web"
+DATA = Path(os.environ.get("RPS_DATA", "/data"))
+PORT = int(os.environ.get("RPS_PORT", "8790"))
+INFO_PORT = int(os.environ.get("RPS_INFO_PORT", "8791"))
+GATE = "172.30.32.2"
+DAYS = 90
+log = logging.getLogger("start")
+
+HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding",
+       "upgrade", "host", "content-length"}
+# Weitergeleitet-Angaben nie durchreichen: Home Assistant weist sie von unbekannten Absendern ab
+DROP = HOP | {"cookie", "authorization", "forwarded", "x-real-ip", "cf-connecting-ip", "cdn-loop", "accept-encoding"}
+INGRESS = re.compile(r"/api/hassio_ingress/[A-Za-z0-9_-]{20,}(/.*)?")
+# Eigene Pfade. Alles andere gehört Home Assistant und wird für die Seitenleiste durchgereicht
+OWN = re.compile(r"/(x|auth)/.*|/service_worker\.js|/sw-[a-z]+\.js")
+APP_ICON = re.compile(r"/api/hassio/(addons|apps)/[A-Za-z0-9_-]+/(icon|logo)")
+
+
+def options():
+    try:
+        o = json.loads((DATA / "options.json").read_text())
+    except (OSError, ValueError):
+        o = {}
+    origin = lambda v: (lambda u: f"{u.scheme}://{u.netloc}" if u.scheme in ("http", "https") and u.netloc else "")(urlsplit(str(v or "").strip()))  # noqa: E731
+    return {"base": origin(o.get("public_url")), "ha": origin(o.get("ha_url")),
+            "intern": origin(o.get("ha_internal_url")) or "http://homeassistant:8123"}
+
+
+class Sessions:
+    """Anmeldungen. Auf der Platte liegt der Zugang nur verschlüsselt, der Schlüssel steckt allein im Cookie."""
+
+    def __init__(self, path):
+        self.path = path
+        try:
+            self.all = json.loads(path.read_text())
+        except (OSError, ValueError):
+            self.all = {}
+        self.live = {}
+
+    @staticmethod
+    def _keys(token):
+        h = lambda x: hashlib.sha256(f"{x}:{token}".encode()).digest()  # noqa: E731
+        return h("id").hex(), Fernet(base64.urlsafe_b64encode(h("key")))
+
+    def save(self):
+        now = time.time()
+        self.all = {k: v for k, v in self.all.items() if v["seen"] > now - DAYS * 86400}
+        tmp = self.path.with_suffix(".tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            json.dump(self.all, fh)
+        os.replace(tmp, self.path)
+
+    def create(self, refresh):
+        token = secrets.token_urlsafe(32)
+        sid, box = self._keys(token)
+        self.all[sid] = {"r": box.encrypt(refresh.encode()).decode(), "seen": int(time.time())}
+        self.save()
+        return token
+
+    def get(self, token):
+        if not token or len(token) > 100:
+            return None
+        sid, box = self._keys(token)
+        row = self.all.get(sid)
+        if not row or row["seen"] < time.time() - DAYS * 86400:
+            return None
+        s = self.live.get(sid)
+        if not s:
+            try:
+                s = self.live[sid] = {"id": sid, "refresh": box.decrypt(row["r"].encode()).decode(), "lock": asyncio.Lock()}
+            except InvalidToken:
+                return None
+        if time.time() - row["seen"] > 86400:
+            row["seen"] = int(time.time())
+            self.save()
+        return s
+
+    def drop(self, sid):
+        self.live.pop(sid, None)
+        if self.all.pop(sid, None):
+            self.save()
+
+
+class Gone(Exception):
+    """Home Assistant kennt die Anmeldung nicht mehr."""
+
+
+class Start:
+    def __init__(self):
+        DATA.mkdir(parents=True, exist_ok=True)
+        self.o = options()
+        self.sessions = Sessions(DATA / "sessions.json")
+        self.secure = self.o["base"].startswith("https://")
+        self.cookie = "__Host-rps" if self.secure else "rps"
+        self.icons = json.loads(gzip.decompress((HERE / "mdi.json.gz").read_bytes()))
+        self.http = self.raw = None
+        self.sockets = {}
+
+    # ---------------------------------------------------------------- Home Assistant
+    async def token(self, s):
+        async with s["lock"]:
+            if s.get("until", 0) > time.time() + 60:
+                return s["access"]
+            async with self.http.post(self.o["intern"] + "/auth/token", data={
+                    "grant_type": "refresh_token", "refresh_token": s["refresh"], "client_id": self.o["base"] + "/"}) as r:
+                if r.status in (400, 401, 403):
+                    self.sessions.drop(s["id"])
+                    raise Gone
+                r.raise_for_status()
+                d = await r.json()
+            s["access"], s["until"] = d["access_token"], time.time() + d["expires_in"]
+            return s["access"]
+
+    async def ws(self, s):
+        """Angemeldete Verbindung zu Home Assistant."""
+        up = await self.http.ws_connect(self.o["intern"] + "/api/websocket", max_msg_size=0, heartbeat=40)
+        try:
+            await up.receive_json(timeout=10)
+            await up.send_json({"type": "auth", "access_token": await self.token(s)})
+            hello = await up.receive_json(timeout=10)
+            if hello.get("type") != "auth_ok":
+                raise Gone
+            up.ha_version = hello.get("ha_version")
+        except BaseException:
+            await up.close()
+            raise
+        return up
+
+    async def ask(self, s, command):
+        up = await self.ws(s)
+        try:
+            await up.send_json({"id": 1, **command})
+            while True:
+                m = await up.receive_json(timeout=20)
+                if m.get("id") == 1 and m.get("type") == "result":
+                    if not m.get("success"):
+                        raise ValueError((m.get("error") or {}).get("message") or "Abgelehnt")
+                    return m.get("result")
+        finally:
+            await up.close()
+
+    async def ingress(self, s, fresh=False):
+        """Ingress-Sitzung des Benutzers: damit öffnet Home Assistant genau die Apps, die er auch sonst sieht."""
+        async with s.setdefault("ilock", asyncio.Lock()):
+            if fresh or s.get("iuntil", 0) < time.time():
+                r = await self.ask(s, {"type": "supervisor/api", "endpoint": "/ingress/session", "method": "post"})
+                s["ingress"], s["iuntil"] = r["session"], time.time() + 600
+            return s["ingress"]
+
+    # ---------------------------------------------------------------- Anfragen
+    def session(self, request):
+        s = self.sessions.get(request.cookies.get(self.cookie))
+        if not s:
+            raise web.HTTPUnauthorized(text="Nicht angemeldet")
+        return s
+
+    def same(self, request):
+        """Ändernde Anfragen und WebSockets nur von der eigenen Seite."""
+        o = request.headers.get("Origin")
+        return o == self.o["base"] if o else request.headers.get("Sec-Fetch-Site") == "same-origin"
+
+    @web.middleware
+    async def guard(self, request, handler):
+        try:
+            if request.method not in ("GET", "HEAD") or request.headers.get("Upgrade", "").lower() == "websocket":
+                if not self.same(request):
+                    raise web.HTTPForbidden(text="Anfrage von einer fremden Seite abgelehnt")
+            r = await handler(request)
+        except Gone:
+            r = web.Response(status=401, text="Anmeldung abgelaufen")
+            r.del_cookie(self.cookie, path="/", secure=self.secure)
+            return r
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
+            log.warning("%s: %s", request.path.split("/")[1], e or type(e).__name__)
+            return web.json_response({"error": "Home Assistant ist nicht erreichbar"}, status=502)
+        except ValueError as e:
+            return web.json_response({"error": str(e)}, status=400)
+        if not r.prepared:
+            r.headers.setdefault("X-Content-Type-Options", "nosniff")
+            r.headers.setdefault("Referrer-Policy", "same-origin")
+            r.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        return r
+
+    async def login(self, request):
+        if not self.o["base"] or not self.o["ha"]:
+            return web.Response(text="Bitte zuerst in der Konfiguration der App public_url und ha_url eintragen.", status=503)
+        if request.url.host != urlsplit(self.o["base"]).hostname:
+            raise web.HTTPFound(self.o["base"] + "/auth/login")
+        state = secrets.token_urlsafe(24)
+        r = web.HTTPFound(self.o["ha"] + "/auth/authorize?" + urlencode({
+            "response_type": "code", "client_id": self.o["base"] + "/", "redirect_uri": self.o["base"] + "/auth/callback", "state": state}))
+        r.set_cookie("rps_state", state, max_age=600, httponly=True, secure=self.secure, samesite="Lax", path="/auth")
+        raise r
+
+    async def callback(self, request):
+        state, want = request.query.get("state", ""), request.cookies.get("rps_state", "")
+        if not want or not secrets.compare_digest(state.encode(), want.encode()):
+            raise web.HTTPFound("/#anmeldung-abgelaufen")
+        async with self.http.post(self.o["intern"] + "/auth/token", data={
+                "grant_type": "authorization_code", "code": request.query.get("code", ""), "client_id": self.o["base"] + "/"}) as r:
+            if r.status != 200:
+                raise web.HTTPFound("/#anmeldung-abgelehnt")
+            d = await r.json()
+        r = web.HTTPFound("/")
+        r.set_cookie(self.cookie, self.sessions.create(d["refresh_token"]), max_age=DAYS * 86400, httponly=True,
+                     secure=self.secure, samesite="Lax", path="/")
+        r.del_cookie("rps_state", path="/auth")
+        raise r
+
+    async def logout(self, request):
+        s = self.session(request)
+        for up in list(self.sockets.get(s["id"], ())):
+            await up.close()
+        self.sessions.drop(s["id"])
+        try:
+            async with self.http.post(self.o["intern"] + "/auth/revoke", data={"token": s["refresh"]}):
+                pass
+        except aiohttp.ClientError:
+            pass
+        r = web.json_response({"ok": True})
+        r.del_cookie(self.cookie, path="/", secure=self.secure)
+        return r
+
+    async def me(self, request):
+        s = self.sessions.get(request.cookies.get(self.cookie))
+        return web.json_response({"in": bool(s), "ha": self.o["ha"], "version": VERSION, "ready": bool(self.o["base"] and self.o["ha"])},
+                                 headers={"Cache-Control": "no-store"})
+
+    async def socket(self, request):
+        s = self.session(request)
+        up = await self.ws(s)
+        down = web.WebSocketResponse(max_msg_size=8 * 1024 * 1024, heartbeat=40)
+        await down.prepare(request)
+        self.sockets.setdefault(s["id"], set()).add(down)
+        try:
+            await down.send_json({"type": "ready"})
+            await self.pump(down, up)
+        finally:
+            self.sockets[s["id"]].discard(down)
+        return down
+
+    @staticmethod
+    async def pump(a, b):
+        async def one(src, dst):
+            async for m in src:
+                if m.type == WSMsgType.TEXT:
+                    await dst.send_str(m.data)
+                elif m.type == WSMsgType.BINARY:
+                    await dst.send_bytes(m.data)
+        jobs = [asyncio.ensure_future(one(a, b)), asyncio.ensure_future(one(b, a))]
+        try:
+            await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for j in jobs:
+                j.cancel()
+            await asyncio.gather(*jobs, return_exceptions=True)
+            await b.close()
+            await a.close()
+
+    async def proxy(self, request):
+        """Oberflächen der Apps, unter derselben Adresse wie in Home Assistant."""
+        if not INGRESS.fullmatch(request.path):
+            raise web.HTTPNotFound()
+        s = self.session(request)
+        head = {k: v for k, v in request.headers.items()
+                if k.lower() not in DROP and not k.lower().startswith(("x-forwarded", "x-remote-user", "x-hass", "x-ingress", "cf-"))}
+        head["Host"] = request.host
+        own = {k: v for k, v in request.cookies.items() if k not in (self.cookie, "rps_state", "ingress_session")}
+        url = self.o["intern"] + request.raw_path
+
+        def cookies(session):
+            return "; ".join(f"{k}={v}" for k, v in {**own, "ingress_session": session}.items())
+
+        if request.headers.get("Upgrade", "").lower() == "websocket":
+            head = {k: v for k, v in head.items() if not k.lower().startswith("sec-websocket")}
+            head["Cookie"] = cookies(await self.ingress(s))
+            protos = [p.strip() for p in request.headers.get("Sec-WebSocket-Protocol", "").split(",") if p.strip()]
+            up = await self.http.ws_connect(url, headers=head, protocols=protos, max_msg_size=0, autoping=True)
+            down = web.WebSocketResponse(protocols=[up.protocol] if up.protocol else (), max_msg_size=0, heartbeat=40)
+            await down.prepare(request)
+            self.sockets.setdefault(s["id"], set()).add(down)
+            try:
+                await self.pump(down, up)
+            finally:
+                self.sockets[s["id"]].discard(down)
+            return down
+
+        body = request.content if request.can_read_body else None
+        if body is not None and request.content_length is not None:
+            head["Content-Length"] = str(request.content_length)
+        for fresh in (False, True):
+            head["Cookie"] = cookies(await self.ingress(s, fresh))
+            up = await self.raw.request(request.method, url, headers=head, data=body, allow_redirects=False,
+                                         timeout=aiohttp.ClientTimeout(total=None, connect=10, sock_read=600))
+            if up.status == 401 and not fresh and body is None:   # Ingress-Sitzung abgelaufen: einmal erneuern
+                up.release()
+                continue
+            break
+        return await self.relay(request, up)
+
+    @staticmethod
+    async def relay(request, up):
+        try:
+            out = web.StreamResponse(status=up.status, reason=up.reason)
+            for k, v in up.headers.items():
+                if k.lower() not in HOP:
+                    out.headers.add(k, v)
+            if up.content_length is not None and "Content-Encoding" not in up.headers:
+                out.content_length = up.content_length
+            await out.prepare(request)
+            if request.method != "HEAD":
+                async for part in up.content.iter_chunked(256 * 1024):
+                    await out.write(part)
+            await out.write_eof()
+            return out
+        finally:
+            up.release()
+
+    async def frontend(self, request):
+        """Oberfläche von Home Assistant für die Seitenleiste.
+
+        Der Browser bekommt nie einen Zugang zu sehen: Die Seite meldet sich mit einem Platzhalter an,
+        der Server setzt hier den echten Zugang der Sitzung ein.
+        """
+        s = self.sessions.get(request.cookies.get(self.cookie))
+        if not s or OWN.fullmatch(request.path) or request.path.startswith("/api/hassio"):
+            raise web.HTTPNotFound()
+        head = {k: v for k, v in request.headers.items()
+                if k.lower() not in DROP and not k.lower().startswith(("x-forwarded", "x-remote-user", "x-hass", "x-ingress", "cf-"))}
+        head["Host"] = request.host
+        url = self.o["intern"] + request.raw_path
+        if request.path == "/api/websocket":
+            down = web.WebSocketResponse(max_msg_size=0, heartbeat=40)
+            up = await self.ws(s)
+            await down.prepare(request)
+            self.sockets.setdefault(s["id"], set()).add(down)
+            try:
+                await down.send_json({"type": "auth_required", "ha_version": up.ha_version})
+                await down.receive_json(timeout=15)
+                await down.send_json({"type": "auth_ok", "ha_version": up.ha_version})
+                await self.pump(down, up)
+            except TypeError:   # Seite wurde vor der Anmeldung geschlossen
+                await up.close()
+            finally:
+                self.sockets[s["id"]].discard(down)
+            return down
+        if request.path.startswith("/api/"):
+            head["Authorization"] = "Bearer " + await self.token(s)
+        elif request.method not in ("GET", "HEAD"):
+            raise web.HTTPNotFound()
+        body = request.content if request.can_read_body else None
+        if body is not None and request.content_length is not None:
+            head["Content-Length"] = str(request.content_length)
+        return await self.relay(request, await self.raw.request(
+            request.method, url, headers=head, data=body, allow_redirects=False,
+            timeout=aiohttp.ClientTimeout(total=None, connect=10, sock_read=600)))
+
+    async def app_icon(self, request):
+        if not APP_ICON.fullmatch(request.path):
+            raise web.HTTPNotFound()
+        self.session(request)
+        async with self.http.get(self.o["intern"] + request.path) as r:
+            if r.status != 200 or not r.content_type.startswith("image/"):
+                raise web.HTTPNotFound()
+            return web.Response(body=await r.content.read(2_000_000), content_type=r.content_type,
+                                headers={"Cache-Control": "private, max-age=86400"})
+
+    async def suggest(self, request):
+        """Suchvorschläge von Google. Der Server fragt, so sieht Google weder Cookies noch die Adresse des Geräts."""
+        self.session(request)
+        q = request.query.get("q", "").strip()[:200]
+        if not q:
+            return web.json_response([])
+        async with self.http.get("https://suggestqueries.google.com/complete/search",
+                                 params={"client": "firefox", "hl": "de", "q": q}, timeout=aiohttp.ClientTimeout(total=4)) as r:
+            raw = await r.content.read(200_000)
+            try:
+                items = json.loads(raw.decode(r.charset or "utf-8", "replace"))[1]
+            except (ValueError, IndexError, LookupError):
+                items = []
+        return web.json_response([str(x) for x in items[:8]])
+
+    async def icon(self, request):
+        names = request.query.get("n", "").split(",")[:200]
+        return web.json_response({n: self.icons.get(n, "") for n in names}, headers={"Cache-Control": "public, max-age=604800"})
+
+    async def paper_get(self, request):
+        self.session(request)
+        f = DATA / "bg" / request.match_info["id"]
+        if not re.fullmatch(r"[0-9a-f]{32}\.jpg", request.match_info["id"]) or not f.is_file():
+            raise web.HTTPNotFound()
+        return web.FileResponse(f, headers={"Cache-Control": "private, max-age=31536000, immutable"})
+
+    async def paper_put(self, request):
+        """Eigenes Hintergrundbild. Der Browser hat es schon verkleinert."""
+        s = self.session(request)
+        raw = await request.read()
+        if raw[:3] != b"\xff\xd8\xff":
+            raise ValueError("Bitte ein Foto wählen")
+        uid = (await self.ask(s, {"type": "auth/current_user"}))["id"]
+        tag = hashlib.sha256(uid.encode()).hexdigest()[:12]
+        d = DATA / "bg"
+        d.mkdir(exist_ok=True)
+        name = tag + hashlib.sha256(raw).hexdigest()[:20] + ".jpg"
+        for old in sorted(d.glob(tag + "*.jpg"), key=lambda p: p.stat().st_mtime)[:-7]:   # je Benutzer höchstens acht
+            old.unlink()
+        (d / name).write_bytes(raw)
+        return web.json_response({"id": name})
+
+    async def static(self, request):
+        name = request.match_info.get("name") or "index.html"
+        f = (WEB / name).resolve()
+        if not f.is_relative_to(WEB) or not f.is_file():
+            return await self.frontend(request)
+        head = {"Cache-Control": "no-cache"}
+        if name == "index.html":
+            head["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+                                               "media-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; "
+                                               "form-action 'self'; frame-ancestors 'self'")
+        r = web.FileResponse(f, headers=head)
+        if f.suffix == ".js":
+            r.content_type = "text/javascript"
+        if f.suffix == ".webmanifest":
+            r.content_type = "application/manifest+json"
+        return r
+
+    # ---------------------------------------------------------------- Betrieb
+    async def run(self):
+        def client(**k):
+            return aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar(), headers={"User-Agent": "RAIDPool-Start/" + VERSION},
+                                         connector=aiohttp.TCPConnector(limit=0), timeout=aiohttp.ClientTimeout(total=30, connect=10), **k)
+        self.http, self.raw = client(), client(auto_decompress=False)   # raw reicht Komprimiertes unverändert weiter
+        app = web.Application(middlewares=[self.guard], client_max_size=12 * 1024 * 1024)
+        r = app.router
+        r.add_get("/auth/login", self.login)
+        r.add_get("/auth/callback", self.callback)
+        r.add_post("/auth/logout", self.logout)
+        r.add_get("/x/me", self.me)
+        r.add_get("/x/ws", self.socket)
+        r.add_get("/x/suggest", self.suggest)
+        r.add_get("/x/icons", self.icon)
+        r.add_get("/x/bg/{id}", self.paper_get)
+        r.add_put("/x/bg", self.paper_put)
+        r.add_get("/api/hassio/{p:.+}", self.app_icon)
+        r.add_route("*", "/api/hassio_ingress/{p:.+}", self.proxy)
+        r.add_get("/", self.static)
+        r.add_get("/{name:.+}", self.static)
+        r.add_route("*", "/api/{p:.+}", self.frontend)
+        info = web.Application()
+        info.router.add_get("/{p:.*}", self.info)
+        runners = [(web.AppRunner(a, access_log=None, auto_decompress=False, shutdown_timeout=2), port) for a, port in ((app, PORT), (info, INFO_PORT))]
+        for runner, port in runners:
+            await runner.setup()
+            await web.TCPSite(runner, None, port).start()
+        log.info("RAIDPool Start %s läuft auf Port %s", VERSION, PORT)
+        if not self.o["base"] or not self.o["ha"]:
+            log.warning("Bitte in der Konfiguration public_url und ha_url eintragen")
+        stop = asyncio.Event()
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            asyncio.get_running_loop().add_signal_handler(sig, stop.set)
+        try:
+            await stop.wait()
+        finally:
+            for runner, _ in runners:
+                await runner.cleanup()
+            await self.http.close()
+            await self.raw.close()
+
+    async def info(self, request):
+        """Eintrag in der Seitenleiste von Home Assistant: nur ein Verweis auf die Startseite."""
+        if request.remote != GATE:
+            raise web.HTTPForbidden()
+        b = self.o["base"]
+        text = (f'<a href="{b}" target="_blank" rel="noopener">Startseite öffnen</a>' if b and self.o["ha"] else
+                "<p>Bitte zuerst in der Konfiguration der App <b>public_url</b> und <b>ha_url</b> eintragen.</p>")
+        return web.Response(content_type="text/html", text="<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+                            "<style>body{font:17px system-ui;display:grid;place-items:center;height:90vh;background:#111214;color:#f2f3f5}"
+                            "a{background:#5aa2ff;color:#111;padding:16px 28px;border-radius:30px;text-decoration:none;font-weight:600}</style>" + text)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    asyncio.run(Start().run())
