@@ -1,6 +1,7 @@
 """Anmeldung, Durchreichen und Schutz der Startseite gegen eine nachgebaute Home-Assistant-Schnittstelle."""
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -247,6 +248,21 @@ def test_fotosuche(tmp_path, monkeypatch):
             assert [x["t"] for x in got] == ["Berg 1", "Berg 3"]
             assert got[0]["by"] == "Max & Anna" and got[0]["full"].endswith("/3840px-1.jpg") and got[1]["full"].endswith("/a/3.jpg")
             assert '"' not in asked[0].split("incategory")[0]
+            n = len(asked)
+            assert json.loads((await s.photos(Q)).body) == got and len(asked) == n   # gespeichert, keine neue Anfrage
+            for f in (tmp_path / "photolists").glob("*.json"):
+                os.utime(f, (0, 0))
+            monkeypatch.setattr(server, "COMMONS", "http://127.0.0.1:9/api")
+
+            async def sofort(_):
+                pass
+            monkeypatch.setattr(server.asyncio, "sleep", sofort)
+            assert json.loads((await s.photos(Q)).body) == got   # Suche nicht erreichbar: letzte Treffer
+            Q.query = {"q": "neu"}
+            with pytest.raises(ValueError):
+                await s.photos(Q)
+            js = (server.WEB / "js" / "settings.js").read_text()
+            assert all(f'"{t}"]' in js for t in server.PHOTO_TOPICS)
             for bad in ("http://upload.wikimedia.org/a.jpg", "https://example.com/a.jpg", "https://upload.wikimedia.org:8123/a.jpg", "https://upload.wikimedia.org@example.com/a.jpg"):
                 with pytest.raises(ValueError):
                     await s.fetch_photo(bad, 100)

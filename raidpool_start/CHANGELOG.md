@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.2
+- Bildersuche: Treffer bleiben gespeichert, die Themen werden vorab geholt, und bei Überlastung fragt die Seite selbst weiter nach
+
 ## 0.4.1
 - Fotos und Medien lassen sich auf dem Handy wieder mit dem Finger scrollen
 - Suche über einem offenen Fenster ist gut lesbar, das Fenster blendet so lange aus

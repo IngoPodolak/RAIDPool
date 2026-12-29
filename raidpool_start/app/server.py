@@ -22,7 +22,7 @@ import aiohttp
 from aiohttp import WSMsgType, web
 from cryptography.fernet import Fernet, InvalidToken
 
-VERSION = "0.4.1"
+VERSION = "0.4.2"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -32,6 +32,8 @@ GATE = "172.30.32.2"
 SUPERVISOR = os.environ.get("RPS_SUPERVISOR", "http://supervisor")
 DAYS = 90
 COMMONS = os.environ.get("RPS_COMMONS", "https://commons.wikimedia.org/w/api.php")
+PHOTO_TOPICS = ("mountain landscape", "sea coast sunset", "forest", "aurora borealis", "milky way night sky", "skyline night", "desert dunes",
+                "mountain lake", "winter snow landscape", "autumn landscape", "nebula galaxy", "modern architecture")   # wie TOPICS in settings.js
 PHOTO_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org"}
 log = logging.getLogger("start")
 
@@ -127,6 +129,7 @@ class Start:
         self.sockets = {}
         self.fails = []
         self.photo_gate = asyncio.Semaphore(3)
+        self.photo_locks = {}
 
     # ---------------------------------------------------------------- Home Assistant
     async def find_ha(self):
@@ -138,7 +141,7 @@ class Start:
             # Mit eigenem Zertifikat passt nur die Adresse, für die es ausgestellt ist
             return self.o["ha"] if d.get("ssl") and self.o["ha"] else f"http://homeassistant:{int(d['port'])}"
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError, KeyError, TypeError) as e:
-            log.warning("Port von Home Assistant nicht ermittelt (%s), nehme 8123", e or type(e).__name__)
+            log.warning("Port von Home Assistant nicht ermittelt (%s), nehme 8123", str(e) or type(e).__name__)
             return "http://homeassistant:8123"
 
     async def token(self, s):
@@ -215,7 +218,7 @@ class Start:
             r.del_cookie(self.cookie, path="/", secure=self.secure)
             return r
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
-            log.warning("%s: %s", request.path.split("/")[1], e or type(e).__name__)
+            log.warning("%s: %s", request.path.split("/")[1], str(e) or type(e).__name__)
             return web.json_response({"error": "Home Assistant ist nicht erreichbar"}, status=502)
         except ValueError as e:
             return web.json_response({"error": str(e)}, status=400)
@@ -470,33 +473,92 @@ class Start:
         """Fotos für den Hintergrund aus Wikimedia Commons: frei nutzbar, von der Gemeinschaft ausgezeichnet, ohne Konto."""
         self.session(request)
         q = re.sub(r'[":|~*]', " ", request.query.get("q", "")).strip()[:80] or "landscape"
-        found = {}
-        for group in ("Featured pictures on Wikimedia Commons", "Quality images"):
-            p = {"action": "query", "format": "json", "generator": "search", "gsrnamespace": "6", "gsrlimit": "50",
-                 "gsrsearch": f'{q} incategory:"{group}"', "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiurlwidth": "500",
-                 "iiextmetadatafilter": "Artist|LicenseShortName"}
-            for wait in (0.6, 1.5, 0):   # die Suche dort ist manchmal kurz überlastet
-                async with self.http.get(COMMONS, params=p, timeout=aiohttp.ClientTimeout(total=12)) as r:
-                    r.raise_for_status()
-                    d = await r.json()
-                if "error" not in d:
+        return web.json_response(await self.photo_list(q))
+
+    async def photo_list(self, q, patient=False):
+        """Treffer bleiben gespeichert. Ist die Suche dort überlastet, zeigt die Seite die letzten Treffer."""
+        f = DATA / "photolists" / (hashlib.sha256(q.lower().encode()).hexdigest()[:32] + ".json")
+        try:
+            old = json.loads(f.read_text())
+            if time.time() - f.stat().st_mtime < 30 * 86400:
+                return old
+        except (OSError, ValueError):
+            old = None
+        lock = self.photo_locks.setdefault(q.lower(), asyncio.Lock())
+        async with lock:
+            if f.is_file() and time.time() - f.stat().st_mtime < 30 * 86400:   # inzwischen von einer anderen Anfrage geholt
+                return json.loads(f.read_text())
+            found, full = {}, True
+            for group in ("Featured pictures on Wikimedia Commons", "Quality images"):
+                d = await self.commons(q, group, (2, 5, 10, 20) if patient else (1, 2, 4))
+                if d is None:
+                    full = False
+                    continue
+                self.pick_photos(d, found)
+                if len(found) >= 24:
                     break
-                await asyncio.sleep(wait)
-            else:
-                if not found:
-                    raise ValueError("Die Bildersuche ist gerade überlastet. Bitte gleich noch einmal versuchen.")
-            for x in sorted((d.get("query") or {}).get("pages", {}).values(), key=lambda y: y.get("index", 0)):
-                i = (x.get("imageinfo") or [{}])[0]
-                w, h = i.get("width", 0), i.get("height", 1)
-                if i.get("mime") == "image/jpeg" and w >= 2400 and 1.25 <= w / h <= 2.6 and i.get("thumburl") and x["pageid"] not in found:
-                    m = i.get("extmetadata") or {}
-                    text = lambda k: html.unescape(re.sub(r"<[^>]+>", " ", str((m.get(k) or {}).get("value", "")))).split()  # noqa: E731, B023
-                    found[x["pageid"]] = {"t": x["title"].removeprefix("File:").rsplit(".", 1)[0], "by": " ".join(text("Artist"))[:80],
-                                          "lic": " ".join(text("LicenseShortName"))[:40], "page": i.get("descriptionurl", ""),
-                                          "thumb": i["thumburl"], "full": i["thumburl"].replace("/500px-", "/3840px-") if w > 3840 else i["url"]}
-            if len(found) >= 24:
-                break
-        return web.json_response(list(found.values())[:36])
+            got = list(found.values())[:36]
+            if not got and not full:
+                if old:
+                    return old
+                raise ValueError("Die Bildersuche ist gerade überlastet. Bitte gleich noch einmal versuchen.")
+            if full:   # halbe Ergebnisse nicht für Wochen festhalten
+                f.parent.mkdir(exist_ok=True)
+                f.with_suffix(".tmp").write_text(json.dumps(got))
+                f.with_suffix(".tmp").replace(f)
+                for x in sorted(f.parent.glob("*.json"), key=lambda p: p.stat().st_mtime)[:-300]:
+                    x.unlink(missing_ok=True)
+            return got
+
+    async def commons(self, q, group, waits):
+        """Eine Suche bei Wikimedia Commons, mit Geduld: None heißt, auch nach mehreren Versuchen keine Antwort."""
+        p = {"action": "query", "format": "json", "generator": "search", "gsrnamespace": "6", "gsrlimit": "50",
+             "gsrsearch": f'{q} incategory:"{group}"', "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiurlwidth": "500",
+             "iiextmetadatafilter": "Artist|LicenseShortName"}
+        why = ""
+        for wait in (*waits, 0):
+            try:
+                async with self.http.get(COMMONS, params=p, timeout=aiohttp.ClientTimeout(total=20)) as r:
+                    if r.status == 200:
+                        d = await r.json()
+                        if "error" not in d:
+                            return d
+                        why = (d["error"] or {}).get("code") or "Fehler"
+                    else:
+                        why = f"Antwort {r.status}"
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
+                why = str(e) or type(e).__name__
+            await asyncio.sleep(wait)
+        log.warning("Bildersuche: %s", why)
+        return None
+
+    @staticmethod
+    def pick_photos(d, found):
+        for x in sorted((d.get("query") or {}).get("pages", {}).values(), key=lambda y: y.get("index", 0)):
+            i = (x.get("imageinfo") or [{}])[0]
+            w, h = i.get("width", 0), i.get("height", 1)
+            if i.get("mime") == "image/jpeg" and w >= 2400 and 1.25 <= w / h <= 2.6 and i.get("thumburl") and x["pageid"] not in found:
+                m = i.get("extmetadata") or {}
+                text = lambda k: html.unescape(re.sub(r"<[^>]+>", " ", str((m.get(k) or {}).get("value", "")))).split()  # noqa: E731, B023
+                found[x["pageid"]] = {"t": x["title"].removeprefix("File:").rsplit(".", 1)[0], "by": " ".join(text("Artist"))[:80],
+                                      "lic": " ".join(text("LicenseShortName"))[:40], "page": i.get("descriptionurl", ""),
+                                      "thumb": i["thumburl"], "full": i["thumburl"].replace("/500px-", "/3840px-") if w > 3840 else i["url"]}
+
+    async def warm_photos(self):
+        """Die Themen aus den Einstellungen in Ruhe vorab holen, damit sie sofort da sind."""
+        left = list(PHOTO_TOPICS)
+        for pause in (0, 300, 1800, 7200, 21600):
+            await asyncio.sleep(pause)
+            for q in left[:]:
+                try:
+                    await self.photo_list(q, True)
+                    left.remove(q)
+                except Exception:  # noqa: BLE001 – läuft nebenbei, der nächste Durchgang versucht es wieder
+                    pass
+                await asyncio.sleep(3)
+            if not left:
+                log.info("Bildersuche: alle %d Themen gespeichert", len(PHOTO_TOPICS))
+                return
 
     async def fetch_photo(self, url, limit):
         u = urlsplit(url)
@@ -622,6 +684,7 @@ class Start:
         log.info("RAIDPool Start %s läuft auf Port %s, Home Assistant intern: %s", VERSION, PORT, self.o["intern"])
         if not self.o["base"] or not self.o["ha"]:
             log.warning("Bitte in der Konfiguration public_url und ha_url eintragen")
+        self.warm = asyncio.create_task(self.warm_photos())
         stop = asyncio.Event()
         for sig in (signal.SIGTERM, signal.SIGINT):
             asyncio.get_running_loop().add_signal_handler(sig, stop.set)
