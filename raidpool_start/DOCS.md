@@ -49,6 +49,7 @@ Google zeigt beim ersten Anmelden „Diese App wurde nicht überprüft“, weil 
 - Ausnahme YouTube: Client-Daten und Google-Verbindung liegen unverschlüsselt im Datenordner der App, lesbar nur für die App. Sie sind auch in Sicherungen der App enthalten.
 - Ändernde Anfragen und WebSockets nimmt der Server nur von der eigenen Seite an.
 - Suchvorschläge holt der Server bei Google. Google sieht den Suchtext, aber weder Cookies noch dein Gerät. Abschaltbar.
+- Hintergrundbilder sucht der Server bei Wikimedia Commons oder wallhaven.cc. Dort ist nur der Suchbegriff und die Adresse des Servers sichtbar.
 - Abmelden widerruft den Zugang in Home Assistant.
 
 ## Ohne Verbindung

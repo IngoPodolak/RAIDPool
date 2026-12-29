@@ -24,7 +24,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from tube import Tube
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -37,7 +37,10 @@ COMMONS = os.environ.get("RPS_COMMONS", "https://commons.wikimedia.org/w/api.php
 PHOTO_TOPICS = ("mountain landscape", "sea coast sunset", "forest", "aurora borealis", "milky way night sky", "skyline night", "desert dunes",
                 "mountain lake", "winter snow landscape", "autumn landscape", "nebula galaxy", "modern architecture")   # wie TOPICS in settings.js
 PHOTO_FORMATS = {"": (1.25, 2.6, 2400), "16:9": (1.45, 2.05, 3000), "21:9": (2.05, 2.8, 3800), "32:9": (2.8, 4.8, 5000), "hoch": (0.4, 0.85, 1400)}   # Breite zu Höhe, Mindestbreite
-PHOTO_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org"}
+PHOTO_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org", "w.wallhaven.cc", "th.wallhaven.cc"}
+WALLHAVEN = os.environ.get("RPS_WALLHAVEN", "https://wallhaven.cc/api/v1/search")
+WALL_RATIOS = {"": "16x9,16x10,21x9", "16:9": "16x9,16x10", "21:9": "21x9", "32:9": "32x9,48x9", "hoch": "9x16,10x16,9x18"}
+WALL_LEAST = {"": "2560x1440", "16:9": "3840x2160", "21:9": "3440x1440", "32:9": "3840x1080", "hoch": "1080x1920"}
 log = logging.getLogger("start")
 
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding",
@@ -526,20 +529,51 @@ class Start:
     async def photos(self, request):
         """Fotos für den Hintergrund aus Wikimedia Commons: frei nutzbar, von der Gemeinschaft ausgezeichnet, ohne Konto."""
         self.session(request)
-        q = re.sub(r'[":|~*]', " ", request.query.get("q", "")).strip()[:80] or "landscape"
-        fmt = request.query.get("f", "")
-        return web.json_response(await self.photo_list(q, fmt=fmt if fmt in PHOTO_FORMATS else ""))
+        g = request.query
+        q, fmt, page = re.sub(r'[":|~*]', " ", g.get("q", "")).strip()[:80], g.get("f", ""), g.get("p", "0")
+        fmt, page = fmt if fmt in PHOTO_FORMATS else "", min(int(page), 40) if page.isdigit() else 0
+        if g.get("s") == "wallhaven":
+            return web.json_response(await self.wallhaven(q, fmt, page))
+        return web.json_response(await self.photo_list(q or "landscape", fmt=fmt, page=page))
 
-    async def photo_list(self, q, patient=False, fmt=""):
+    async def wallhaven(self, q, fmt, page):
+        """Hintergründe von wallhaven.cc, nur jugendfreie Motive ohne Personen und Zeichentrick. Ohne Suchwort die beliebtesten des Jahres."""
+        key = f"wall|{q.lower()}|{fmt}|{page}"
+        f = DATA / "photolists" / (hashlib.sha256(key.encode()).hexdigest()[:32] + ".json")
+        if f.is_file() and time.time() - f.stat().st_mtime < 7 * 86400:
+            return json.loads(f.read_text())
+        p = {"categories": "100", "purity": "100", "ratios": WALL_RATIOS[fmt], "atleast": WALL_LEAST[fmt], "page": str(page + 1)}
+        out = []
+        for words in ([q] if page or " " not in q else [q, q.split()[0]]):
+            more = {"q": words, "sorting": "favorites"} if words else {"sorting": "toplist", "topRange": "1y"}
+            try:
+                async with self.http.get(WALLHAVEN, params=p | more, timeout=aiohttp.ClientTimeout(total=15)) as r:
+                    if r.status == 429:
+                        raise ValueError("Wallhaven bremst gerade. Bitte in einer Minute noch einmal versuchen.")
+                    d = await r.json() if r.status == 200 else {}
+            except (aiohttp.ClientError, asyncio.TimeoutError):
+                raise ValueError("Wallhaven antwortet gerade nicht")
+            have = {x["page"] for x in out}
+            for x in d.get("data") or []:
+                if x.get("purity") == "sfw" and x.get("url") not in have and x.get("file_size", 0) <= 45 << 20:
+                    out.append({"t": f"Wallhaven {x['id']}", "by": "Wallhaven", "lic": x.get("resolution", ""), "page": x["url"], "thumb": x["thumbs"]["original"],
+                                "full": x["path"], "orig": x["path"], "w": x["dimension_x"], "h": x["dimension_y"], "raw": 1})
+            if len(out) >= 12:
+                break
+        f.parent.mkdir(exist_ok=True)
+        f.write_text(json.dumps(out))
+        return out
+
+    async def photo_list(self, q, patient=False, fmt="", page=0):
         """Treffer bleiben gespeichert. Ist die Suche dort überlastet, zeigt die Seite die letzten Treffer."""
-        f = DATA / "photolists" / (hashlib.sha256((q.lower() + ("|2|" + fmt)).encode()).hexdigest()[:32] + ".json")
+        f = DATA / "photolists" / (hashlib.sha256((q.lower() + "|2|" + fmt + (f"|{page}" if page else "")).encode()).hexdigest()[:32] + ".json")
         try:
             old = json.loads(f.read_text())
             if time.time() - f.stat().st_mtime < 30 * 86400:
                 return old
         except (OSError, ValueError):
             old = None
-        lock = self.photo_locks.setdefault(q.lower() + fmt, asyncio.Lock())
+        lock = self.photo_locks.setdefault(q.lower() + fmt + str(page), asyncio.Lock())
         async with lock:
             if f.is_file() and time.time() - f.stat().st_mtime < 30 * 86400:   # inzwischen von einer anderen Anfrage geholt
                 return json.loads(f.read_text())
@@ -552,7 +586,7 @@ class Start:
             else:
                 tries = [(q, best), (q, good)]
             for words, group in tries:
-                d = await self.commons(words, group, (2, 5, 10, 20) if patient else (1, 2, 4))
+                d = await self.commons(words, group, (2, 5, 10, 20) if patient else (1, 2, 4), page * 50)
                 if d is None:
                     full = False
                     continue
@@ -572,11 +606,11 @@ class Start:
                     x.unlink(missing_ok=True)
             return got
 
-    async def commons(self, q, group, waits):
+    async def commons(self, q, group, waits, skip=0):
         """Eine Suche bei Wikimedia Commons, mit Geduld: None heißt, auch nach mehreren Versuchen keine Antwort."""
         p = {"action": "query", "format": "json", "generator": "search", "gsrnamespace": "6", "gsrlimit": "50",
              "gsrsearch": f'{q} incategory:"{group}"', "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiurlwidth": "500",
-             "iiextmetadatafilter": "Artist|LicenseShortName"}
+             "iiextmetadatafilter": "Artist|LicenseShortName", **({"gsroffset": str(skip)} if skip else {})}
         why = ""
         for wait in (*waits, 0):
             try:
@@ -644,7 +678,7 @@ class Start:
                                 raise ValueError("Das Bild ist zu groß")
                         break
                 await asyncio.sleep(wait)
-        if raw[:3] != b"\xff\xd8\xff":
+        if raw[:3] != b"\xff\xd8\xff" and raw[:8] != b"\x89PNG\r\n\x1a\n":
             raise ValueError("Das ist kein Foto")
         return bytes(raw)
 
@@ -670,7 +704,7 @@ class Start:
         d = await request.json()
         raw = await self.fetch_photo(str(d.get("url", "")), 46 << 20)
         if d.get("raw"):   # sehr breites Original: Der Browser verkleinert es auf den Bildschirm und legt es dann ab
-            return web.Response(body=raw, content_type="image/jpeg", headers={"Cache-Control": "no-store"})
+            return web.Response(body=raw, content_type="image/png" if raw[:1] == b"\x89" else "image/jpeg", headers={"Cache-Control": "no-store"})
         return web.json_response({"id": await self.paper_save(s, raw)})
 
     async def paper_get(self, request):
@@ -716,6 +750,16 @@ class Start:
             r.content_type = "application/manifest+json"
         return r
 
+    async def privacy(self, request):
+        """Google verlangt für die Anmeldung einen Link zu dieser Seite. Sie steht jedem offen und nennt keine Personen."""
+        text = """<h1>Datenschutz</h1><p>RAIDPool Start ist eine private Startseite auf einem eigenen Server. Es gibt keine Werbung, keine Auswertung und keinen Dienst des Herstellers, der Daten erhält.</p>
+<h2>Google-Konto</h2><p>Wer sich mit Google anmeldet, erlaubt dieser Seite den Zugriff auf sein YouTube-Konto. Sie liest Abos, Playlists und Videos, die man mag, und legt auf ausdrücklichen Wunsch Playlists an oder Videos hinein. Andere Daten aus dem Google-Konto fragt sie nicht ab.</p>
+<p>Gespeichert werden auf diesem Server: der Zugang zu Google, der Name des YouTube-Kanals, der eigene Verlauf und die Liste „Später ansehen“ dieser Seite. Nichts davon wird an Dritte weitergegeben.</p>
+<h2>Löschen</h2><p>Einstellungen → Google → Abmelden widerruft den Zugriff und löscht den Zugang vom Server. Der Verlauf lässt sich in YouTube unter „Verlauf“ löschen. Der Zugriff lässt sich auch jederzeit in den Sicherheitseinstellungen des Google-Kontos entziehen.</p>
+<h2>Fragen</h2><p>Ansprechpartner ist, wer diesen Server betreibt. Die Kontaktadresse steht im Anmeldefenster von Google.</p>"""
+        return web.Response(content_type="text/html", headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"}, text=f"""<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Datenschutz</title>
+<style>body{{margin:0 auto;max-width:42rem;padding:8vh 22px;background:#0b0f18;color:#e8ecf4;font:17px/1.6 Roboto,system-ui,sans-serif}}h1{{font-size:34px}}h2{{font-size:20px;margin-top:1.8em}}</style>{text}</html>""")
+
     # ---------------------------------------------------------------- Betrieb
     async def run(self):
         def client(**k):
@@ -730,6 +774,7 @@ class Start:
         r.add_post("/auth/logout", self.logout)
         r.add_post("/auth/password", self.password)
         r.add_get("/x/me", self.me)
+        r.add_get("/datenschutz", self.privacy)
         r.add_get("/x/ws", self.socket)
         r.add_get("/x/suggest", self.suggest)
         r.add_get("/x/frame", self.framable)

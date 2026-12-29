@@ -1,7 +1,7 @@
 import { $, ic, bus } from "./core.js";
 import { paint } from "./look.js";
 import { open, VIEWS, restore, isOpen } from "./shell.js";
-import "./files.js"; import "./server.js"; import "./house.js"; import "./settings.js"; import "./drawer.js"; import "./tube.js";
+import "./files.js"; import "./server.js"; import "./house.js"; import "./settings.js"; import "./drawer.js"; import "./tube.js"; import "./plex.js";
 import { start } from "./home.js";
 for (const n of ["cloud-off-outline", "home-assistant", "magnify", "close", "cog", "login", "eye-outline", "eye-off-outline", "web", "keyboard-return", "alert-circle", "star"]) ic(n); // auch ohne Verbindung da
 $("#qi").innerHTML = ic("magnify", 26); bus.dispatchEvent(new Event("set")); paint(); start();

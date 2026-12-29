@@ -86,5 +86,5 @@ const enterView = (kind) => async (b, arg, live) => { S.kind = kind; S.items0 = 
 // Dateien: der ganze Dateimanager von RAIDPool, ohne eigenen Rahmen
 view("files", { n: "Dateien", i: "folder", c: C.bl, s: "Alle Orte und Werkzeuge", open: async (b, arg, live) => { tools("", "files"); b.innerHTML = busy(); let u; try { await rp("fm/roots"); u = await base(app.raidpool); } catch (e) { return missing(e, b); } if (!live()) return; embed(b, u + "?" + q({ solo: "files", root: arg?.root, path: arg?.path, select: arg?.sel }), seam); } });
 view("photos", { group: "lib", under: true, n: "Fotos", i: "image-multiple", c: C.he, open: enterView("photos") });
-view("media", { group: "lib", under: true, n: "Medien", i: "play-circle", c: C.ye, open: enterView("media") });
+export const oldMedia = enterView("media"), viewClose = vx;
 export { now };

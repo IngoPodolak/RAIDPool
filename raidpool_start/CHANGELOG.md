@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0
+- Medien neu: Plex mit Startseite, Mediatheken, Sammlungen, Wiedergabelisten und Musik (braucht RAIDPool ab 0.56.120)
+- Detailseiten mit Hintergrundbild, Bewertungen, Besetzung, Bild- und Tonspuren, weiteren Titeln aus der Sammlung und Ähnlichem; Serien mit Staffeln und Folgen
+- Sortieren und Filtern nach Genre, Jahrzehnt, Auflösung, Altersfreigabe, Tonsprache, Land, Regie und „Ungesehen“, Sprungleiste A–Z, Suche über Titel, Folgen, Sammlungen und Personen
+- Eigener Player: weiterschauen, wo man aufgehört hat, Tonspur und Untertitel wählen, nächste Folge, Vollbild. Der Stand landet in Plex
+- Hintergründe: Wallhaven als zweite Bildquelle, „Beliebt“ und „Mehr laden“
+- Seite zum Datenschutz unter /datenschutz, Google verlangt sie für die Anmeldung
+
 ## 0.8.0
 - Google: jeder Benutzer meldet sich mit einem Knopf an, unter Einstellungen → Google oder direkt in YouTube. Den Zugang richtet ein Administrator einmal für alle ein, indem er die Datei von Google ins Fenster zieht
 - Den Zugang zu Google kann nur noch ein Administrator ändern
