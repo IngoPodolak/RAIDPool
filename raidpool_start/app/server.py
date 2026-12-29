@@ -22,7 +22,7 @@ import aiohttp
 from aiohttp import WSMsgType, web
 from cryptography.fernet import Fernet, InvalidToken
 
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))

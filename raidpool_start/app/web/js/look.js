@@ -39,7 +39,7 @@ const render = async (key, blur) => { const wide = innerWidth / innerHeight, id 
 /** Glasflächen zeigen den passenden Ausschnitt des unscharfen Bildes. Das ersetzt die teure Unschärfe des Browsers. */
 let due = 0; export const ice = () => { if (due) return; due = requestAnimationFrame(() => { due = 0; const l = [...document.querySelectorAll(".ice")].map((e) => [e, e.getBoundingClientRect()]); for (const [e, r] of l) { e.style.setProperty("--ix", -r.left.toFixed(1) + "px"); e.style.setProperty("--iy", -r.top.toFixed(1) + "px"); } }); };
 const tap = [innerWidth / 2, innerHeight / 2]; addEventListener("pointerdown", (e) => { tap[0] = e.clientX; tap[1] = e.clientY; }, true);
-export const paint = async (again) => { const H = document.documentElement; H.dataset.d = set.design; H.dataset.icons = set.icons; H.classList.toggle("still", !set.anim || matchMedia("(prefers-reduced-motion:reduce)").matches);
+export const paint = async (again) => { const H = document.documentElement; H.dataset.d = set.design; H.dataset.icons = set.shape; H.classList.toggle("still", !set.anim || matchMedia("(prefers-reduced-motion:reduce)").matches);
   H.style.setProperty("--al", set.alpha / 100); $('meta[name="theme-color"]').content = bright() ? "#e9edf4" : "#0b0f18";
   const key = plain() ? "" : set.paper, sig = key + set.blur; if (sig === shown && again !== true) return ice(); shown = sig; const n = ++turn, w = $("#wp"), wb = $("#wb");
   if (!key) { H.style.setProperty("--ice", "none"); w.innerHTML = wb.innerHTML = ""; return; }

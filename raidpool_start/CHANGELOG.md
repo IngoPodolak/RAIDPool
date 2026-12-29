@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+- Mehrere Fenster gleichzeitig: verschieben, an Kanten und in Ecken andocken, Größe ändern, ablegen
+- Beim Ziehen erscheinen oben fertige Layouts; danach fragt die Startseite, was in die freien Felder soll
+- Angedockte Fenster teilen sich die Kante: eine ziehen, beide passen sich an
+- Layouts für sehr breite Bildschirme (21:9 und 32:9) mit bis zu fünf Feldern
+- Fenster sind nach dem Neuladen wieder da, wo sie waren; Strg+Alt+Pfeile dockt mit der Tastatur an
+- Neuer Look: Fenster aus einem Guss mit Seitenleiste, weiche Verläufe, größere Uhr, eckige Symbole (umschaltbar)
+
 ## 0.3.1
 - Suchleiste bleibt immer an ihrem Platz
 - Nach einem Update lädt sich eine offene Seite selbst neu, alte und neue Teile mischen sich nicht mehr

@@ -1,9 +1,9 @@
 // Startseite, Leiste unten und Suche
 import { $, $$, esc, ic, rb, tile, chip, sep, ring, set, change, ha, app, bus, rp, pvm, q, num, size, C, LS, supApps, debounce, connect, check } from "./core.js";
-import { open, close, now, view, VIEWS, act, put, run, sub } from "./shell.js";
+import { open, minimize, home as home2, back, now, view, VIEWS, act, put, run, sub } from "./shell.js";
 import { openFile, thumbOf } from "./files.js";
 import { facts } from "./server.js";
-import { drawer } from "./drawer.js";
+import { drawer, isOpen as isOn } from "./drawer.js";
 import { ice } from "./look.js";
 import { gate } from "./login.js";
 
@@ -37,11 +37,11 @@ for (const e of ["states", "net", "set", "facts", "ready"]) bus.addEventListener
 // ---------- Leiste: vergrößert sich unter dem Mauszeiger
 export const DOCK = { files: ["folder", "Dateien", "#5aa2ff", "#2f6fe0"], photos: ["image-multiple", "Fotos", "#ff9d6c", "#e8517f"], media: ["play-circle", "Medien", "#ffcf5a", "#e58a12"], house: ["home-assistant", "Zuhause", "#4fc6f7", "#1487c9"], storage: ["harddisk", "Speicher", "#38d6c4", "#128c8e"], machines: ["monitor", "Maschinen", "#ff9a4a", "#c95f10"], apps: ["apps", "Apps", "#8fd35f", "#4d9130"], market: ["view-grid-plus", "Marktplatz", "#a98bff", "#6549d1"], load: ["chart-donut", "Auslastung", "#5fd08a", "#23865a"], rewind: ["history", "Rückblick", "#ff7eb0", "#c23a8c"] };
 const one = (id, d) => `<button class="di ${id === (now() || "home") ? "act" : ""}" data-go="${id}" aria-label="${esc(d[1])}" style="--a:${d[2]};--z:${d[3]}"><i>${ic(d[0], 28)}</i><em>${esc(d[1])}</em></button>`;
-const dock = () => put($("#dock"), one("home", ["home", "Start", "#8a90a0", "#555b6a"]) + "<hr>" + set.dock.filter((x) => DOCK[x]).map((x) => one(x, DOCK[x])).join("") + "<hr>" + one("settings", ["cog", "Einstellungen", "#6b7383", "#3c4250"]));
+const dock = () => { for (const [k, d] of Object.entries(DOCK)) if (VIEWS[k]) VIEWS[k].g = [d[2], d[3]]; if (VIEWS.settings) VIEWS.settings.g = ["#9aa8c4", "#47546f"]; if (VIEWS.wizard) VIEWS.wizard.g = VIEWS.storage.g; put($("#dock"), one("home", ["home", "Start", "#8a90a0", "#555b6a"]) + "<hr>" + set.dock.filter((x) => DOCK[x]).map((x) => one(x, DOCK[x])).join("") + "<hr>" + one("settings", ["cog", "Einstellungen", "#9aa8c4", "#47546f"])); };
 bus.addEventListener("set", dock);
 const D = $("#dock");
 // Symbole wachsen unter dem Zeiger wie an Federn: Ziel aus dem Abstand zur Ruhelage, Bewegung mit Schwung und Dämpfung
-{ const B = 54, UP = 36, REACH = 168, st = new WeakMap(); let raf = 0, mx = null, last = 0, C0 = [];
+{ const B = 58, UP = 34, REACH = 176, st = new WeakMap(); let raf = 0, mx = null, last = 0, C0 = [];
   const rest = () => { const k = [...D.children].filter((e) => e.getClientRects().length), gap = parseFloat(getComputedStyle(D).columnGap) || 10, w = k.map((e) => (e.matches(".di") ? B : 1)), all = w.reduce((a, b) => a + b, 0) + gap * (k.length - 1); const r = D.getBoundingClientRect(); let x = r.left + r.width / 2 - all / 2; C0 = []; k.forEach((e, i) => { if (e.matches(".di")) C0.push([e, x + w[i] / 2]); x += w[i] + gap; }); };
   const step = (t) => { const dt = Math.min(0.032, (t - last) / 1000 || 0.016); last = t; let busy = false; for (const [e, c] of C0) { const s = st.get(e) || { x: 0, v: 0 }; st.set(e, s); const d = mx == null ? REACH : Math.min(REACH, Math.abs(mx - c)), goal = mx == null ? 0 : (Math.cos((d / REACH) * Math.PI) + 1) / 2; for (let n = 0; n < 2; n++) { s.v += ((goal - s.x) * 340 - s.v * 27) * (dt / 2); s.x += s.v * (dt / 2); } if (Math.abs(goal - s.x) > 0.001 || Math.abs(s.v) > 0.01) busy = true; else { s.x = goal; s.v = 0; } e.style.setProperty("--w", (B + s.x * UP).toFixed(2) + "px"); } raf = busy ? requestAnimationFrame(step) : 0; };
   const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
@@ -71,10 +71,10 @@ const fetchF = debounce(async (t, n) => { if (!app.raidpool || t.length < 3) ret
 inp.addEventListener("input", () => { const t = inp.value.trim(); pick = 0; turn++; hits = { f: hits.f }; if (!t) hits = {}; draw(); if (t) { fetchG(t, turn); fetchF(t, turn); } });
 inp.addEventListener("focus", () => search(true));
 inp.addEventListener("keydown", (e) => { const o = opts(); if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pick = (pick + (e.key === "ArrowDown" ? 1 : -1) + o.length) % o.length; mark(); o[pick]?.scrollIntoView({ block: "nearest" }); } if (e.key === "Enter" && o[pick]) { e.preventDefault(); o[pick].click(); } });
-addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); search(!document.body.classList.contains("find")); } else if (e.key === "Escape" && !$("dialog[open]") && !$("#view.on")) { document.body.classList.contains("find") ? search(false) : close(); } else if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.isContentEditable) { e.preventDefault(); search(true); } });
+addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); search(!document.body.classList.contains("find")); } else if (e.key === "Escape" && !$("dialog[open]") && !$("#view.on")) { document.body.classList.contains("find") ? search(false) : minimize(); } else if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.isContentEditable) { e.preventDefault(); search(true); } });
 $("#veil").addEventListener("click", () => search(false));
 act({ find: () => search(true), findoff: () => search(false), hit: (e) => { const x = hits.f[+e.dataset.n]; search(false); openFile(x.root, x.rel); }, entity: (e) => { search(false); open("house", null, { entity: e.dataset.id }); }, app: async (e) => { search(false); open("apps", null, { slug: e.dataset.slug }); },
-  go: (e) => { search(false); const id = e.dataset.go; id === "home" ? (drawer(false), close()) : id === "house" && set.house === "side" && !e.closest(".chs.big") ? drawer() : id === now() && e.closest("#dock") ? close() : open(id, e); } });
+  go: (e) => { search(false); const id = e.dataset.go; id === "home" ? (isOn() ? drawer(false) : 0, home2() || back()) : id === "house" && set.house === "side" && !e.closest(".chs.big") ? drawer() : id === now() && e.closest("#dock") ? minimize() : open(id, e); } });
 addEventListener("offline", check); addEventListener("online", check);
 const place = () => { const h = $("#home"); if (!$("#spot").offsetParent) return; const y = $("#spot").offsetTop - h.scrollTop; if (y === place.y) return; place.y = y; $("#find").style.setProperty("--qy", y + "px"); ice(); setTimeout(ice, 480); };
 for (const x of ["#home", "#mid", "#chips", "#note", "#widgets"]) new ResizeObserver(place).observe($(x)); $("#home").addEventListener("scroll", place, { passive: true }); addEventListener("resize", place); bus.addEventListener("set", () => requestAnimationFrame(place));
