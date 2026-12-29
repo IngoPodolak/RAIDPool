@@ -270,6 +270,39 @@ def test_fotosuche(tmp_path, monkeypatch):
     asyncio.run(go())
 
 
+def test_einbetten_umleitung(tmp_path, monkeypatch):
+    """Eine Umleitung zur Anmeldung eines anderen Dienstes darf die Seite nicht sperren."""
+    async def go():
+        a = web.Application()
+
+        async def fremd(r):
+            assert r.headers["Sec-Fetch-Dest"] == "iframe"
+            return web.Response(status=303, headers={"Location": "http://localhost:18126/anmeldung"})
+
+        async def weiter(r):
+            return web.Response(status=302, headers={"Location": "/ziel"})
+
+        async def ziel(r):
+            return web.Response(text="ja", headers={"X-Frame-Options": "DENY"})
+        for p, h in (("/fremd", fremd), ("/weiter", weiter), ("/ziel", ziel), ("/anmeldung", ziel)):
+            a.router.add_get(p, h)
+        r = web.AppRunner(a)
+        await r.setup()
+        await web.TCPSite(r, None, 18126).start()
+        monkeypatch.setattr(server, "DATA", tmp_path)
+        s = server.Start()
+        monkeypatch.setattr(s, "session", lambda _: {})
+        async with aiohttp.ClientSession() as s.http:
+            async def ask(p):
+                class Q:
+                    query = {"u": "http://127.0.0.1:18126" + p}
+                return json.loads((await s.framable(Q)).body)
+            assert await ask("/fremd") == {"ok": True, "frame": True}
+            assert await ask("/weiter") == {"ok": True, "frame": False}
+        await r.cleanup()
+    asyncio.run(go())
+
+
 def test_vorschlaege():
     raw = json.dumps(["beispiel", ["beispiel wort", "https://www.example.com/", "beispiel satz", "javascript:alert(1)"], ["", "Beispielseite", "", ""], [],
                       {"google:suggesttype": ["QUERY", "NAVIGATION", "QUERY", "NAVIGATION"], "google:suggestrelevance": [1250, 1400, 600, 500], "google:verbatimrelevance": 1300}])

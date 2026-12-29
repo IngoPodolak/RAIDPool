@@ -1,6 +1,6 @@
 // Einstellungen: Design, Hintergrund, Startseite, Leiste, Suche, Konto
 import { $, $$, esc, ic, rb, tile, chip, sep, set, change, ha, C, LS, ask } from "./core.js";
-import { view, act, put, slide, sub, tools, win } from "./shell.js";
+import { view, act, put, slide, sub, tools, win, trail } from "./shell.js";
 import { DESIGNS, PAPERS, land, share } from "./look.js";
 import { DOCK, CHIPS } from "./home.js";
 import { dashboards, board } from "./dash.js";
@@ -27,7 +27,7 @@ const P = {
 const draw = () => { const b = win("settings"); if (!b) return; sub(TABS.find((t) => t[0] === tab)[1], "settings"); if (!$("#sp", b)) b.innerHTML = '<nav id="sn" class="nav" data-t="Einstellungen"></nav><section id="sp"></section>'; put($("#sn", b), TABS.map(([k, n, i]) => `<button class="li ${k === tab ? "on" : ""}" data-a="stab" data-v="${k}">${ic(i, 20)}<span>${n}</span></button>`).join("")); put($("#sp", b), P[tab]()); const s = $("#skip"); if (s) s.onchange = () => change({ skip: s.value }); };
 view("settings", { n: "Einstellungen", i: "cog", c: "#aab0bd", under: true, free: true, open: () => { tools("", "settings"); draw(); } });
 const upd = (d) => { change(d); draw(); };
-act({ stab: async (e) => { tab = e.dataset.v; if (tab === "house" && ha.ok) boards = await dashboards(); draw(); }, sdes: (e) => upd({ design: e.dataset.v }), spap: (e) => upd({ paper: e.dataset.v, credit: null, ...(["dark", "light", "oled", "mirror"].includes(set.design) ? { design: "frosted" } : {}) }), sval: (e) => upd({ [e.dataset.k]: e.dataset.v }),
+act({ stab: async (e) => { const was = tab; if (was !== e.dataset.v) trail("settings", () => { tab = was; draw(); }); tab = e.dataset.v; if (tab === "house" && ha.ok) boards = await dashboards(); draw(); }, sdes: (e) => upd({ design: e.dataset.v }), spap: (e) => upd({ paper: e.dataset.v, credit: null, ...(["dark", "light", "oled", "mirror"].includes(set.design) ? { design: "frosted" } : {}) }), sval: (e) => upd({ [e.dataset.k]: e.dataset.v }),
   sset: async (e) => { const k = e.dataset.k; if (k === "sync" && !set.sync) { if (!(await ask({ t: "Design auch in Home Assistant setzen?", s: "Das ändert das Design aller deiner Dashboards und Karten, die der Auswahl von Rondo folgen. Deine Hintergrundbilder dort bleiben.", ok: "Übernehmen" }))) return; await share(); } upd({ [k]: !set[k] }); },
   stog: (e) => { const { l, v } = e.dataset, a = set[l]; upd({ [l]: a.includes(v) ? a.filter((x) => x !== v) : [...a, v] }); }, sup: (e) => { const { l, v } = e.dataset, a = [...set[l]], i = a.indexOf(v); [a[i - 1], a[i]] = [a[i], a[i - 1]]; upd({ [l]: a }); }, scopy: async () => { await navigator.clipboard.writeText(location.origin); const { toast } = await import("./core.js"); toast("Adresse kopiert"); },
   sout: async () => { if (!(await ask({ t: "Abmelden?", s: "Danach brauchst du wieder dein Konto von Home Assistant.", ok: "Abmelden" }))) return; await fetch("/auth/logout", { method: "POST" }); LS.set("last", null); try { localStorage.removeItem("hassTokens"); } catch { /* gesperrt */ } location.href = "/"; } });

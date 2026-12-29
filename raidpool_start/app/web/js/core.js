@@ -57,7 +57,7 @@ export const connect = () => { if (sock && sock.readyState < 2) return; sock = n
     else if (d.type === "event") subs.get(d.id)?.(d.event);
     else if (d.type === "result") { const w = wait.get(d.id); wait.delete(d.id); if (w) d.success ? w[0](d.result) : w[1](new Error(d.error?.message || "Abgelehnt")); } } };
   sock.onclose = async () => { const was = ha.ok; ha.ok = false; for (const w of wait.values()) w[1](new Error("Verbindung getrennt")); wait.clear(); subs.clear(); if (was) emit("net"); setTimeout(check, Math.min(30000, 800 * 2 ** retry++)); }; };
-const VERSION = "0.6.1";
+const VERSION = "0.7.0";
 /** Läuft auf dem Server schon eine neuere Fassung, lädt sich die Seite einmal frisch. */
 const stale = async () => { const v = ha.me.version; if (!v || v === VERSION) return false; try { if (sessionStorage.getItem("neu") === v) return false; sessionStorage.setItem("neu", v); } catch { return false; } for (const k of await caches?.keys?.() || []) await caches.delete(k); location.reload(); return true; };
 /** Angemeldet? Erreichbar? */

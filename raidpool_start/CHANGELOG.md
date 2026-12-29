@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+- YouTube: Anmelden mit Google. Die Verbindung liegt auf dem Server, je Benutzer von Home Assistant getrennt
+- YouTube: Startseite aus deinen Abos, Shorts, Abos, Playlists, „Mag ich“, „Später ansehen“ und ein eigener Verlauf
+- YouTube: Rechtsklick-Menü (neuer Tab, neues Fenster, Miniatur, Playlist, Kanal, Link), Videos lassen sich auf Tabs, Playlists und andere Fenster ziehen, Tabs herausziehen
+- YouTube: Video als Miniatur anheften, verschieben und in der Größe ändern. Sie bleibt über allen Fenstern und der Startseite
+- YouTube: Bedienelemente für Vollbild liegen nicht mehr übereinander
+- Zurück gilt für das Fenster unter der Maus: Zurück-Knopf im Fensterkopf, Maustaste, Alt+Pfeil links, Rücktaste. Auch in Speicher, Maschinen, Downloads, Dateien und Einstellungen
+- Bleibt die Mitte zwischen angedockten Fenstern frei, ist dort die Startseite mit Hintergrund zu sehen
+- Downloads: JDownloader wird im Fenster angezeigt, statt fälschlich als nicht einbettbar zu gelten
+
 ## 0.6.1
 - JDownloader liegt ohne eigenen Rahmen und Hintergrund im Fenster Downloads (ab Version 26.09.1-39 der App, Option `start_url`)
 

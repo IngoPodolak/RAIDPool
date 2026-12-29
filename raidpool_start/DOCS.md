@@ -30,8 +30,21 @@ Ein einziges Konto öffnet hier Dateien, Maschinen und das Haus.
 - In **Dateien** führt das Werkzeug-Symbol zum vollen Dateimanager von RAIDPool.
 - **Speicher einrichten** rechnet nur vor. Angelegt wird in RAIDPool mit dessen Nachfragen.
 
+- **Zurück** (Knopf im Fensterkopf, Maustaste, Alt+Pfeil links, Rücktaste) gilt für das Fenster unter der Maus.
+
+## YouTube verbinden
+Google verlangt dafür einen eigenen kostenlosen Zugang. Das Fenster YouTube führt unter „Mit Google verbinden“ durch die Schritte:
+1. In der Google Cloud Console die „YouTube Data API v3“ einschalten.
+2. In der Google Auth Platform die App anlegen (Zielgruppe „Extern“) und veröffentlichen, sonst läuft die Verbindung nach 7 Tagen ab.
+3. Einen Client vom Typ „Webanwendung“ erstellen, Weiterleitungs-URI `https://start.example.com/x/tube/back`.
+4. Client-ID und Clientschlüssel im Fenster eintragen und verbinden.
+
+Den Zugang richtet man einmal ein, danach verbindet sich jeder Benutzer mit seinem eigenen Google-Konto. Den Verlauf und die Liste
+„Später ansehen“ von YouTube selbst gibt Google nicht heraus. Beides führt die Startseite deshalb eigenständig.
+
 ## Sicherheit
 - Zugangsschlüssel bleiben auf dem Server. Gespeichert sind sie verschlüsselt, der Schlüssel dazu liegt nur im Cookie deines Browsers.
+- Ausnahme YouTube: Client-Daten und Google-Verbindung liegen unverschlüsselt im Datenordner der App, lesbar nur für die App. Sie sind auch in Sicherungen der App enthalten.
 - Ändernde Anfragen und WebSockets nimmt der Server nur von der eigenen Seite an.
 - Suchvorschläge holt der Server bei Google. Google sieht den Suchtext, aber weder Cookies noch dein Gerät. Abschaltbar.
 - Abmelden widerruft den Zugang in Home Assistant.

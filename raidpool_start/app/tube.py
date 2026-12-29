@@ -1,0 +1,394 @@
+"""YouTube: Suche, Abos, Shorts, Playlists und eigener Verlauf über die offizielle Schnittstelle (YouTube Data API v3)."""
+import asyncio
+import hashlib
+import html
+import json
+import os
+import re
+import secrets
+import time
+from urllib.parse import urlencode
+
+import aiohttp
+from aiohttp import web
+
+API = os.environ.get("RPS_YT_API", "https://www.googleapis.com/youtube/v3/")
+TOKEN = os.environ.get("RPS_YT_TOKEN", "https://oauth2.googleapis.com/token")
+LOGIN = os.environ.get("RPS_YT_LOGIN", "https://accounts.google.com/o/oauth2/v2/auth")
+REVOKE = os.environ.get("RPS_YT_REVOKE", "https://oauth2.googleapis.com/revoke")
+SCOPE = "https://www.googleapis.com/auth/youtube"   # lesen, dazu Videos in eigene Playlists legen
+VID = re.compile(r"[\w-]{11}")
+PAGES = ("home", "shorts", "subs", "hist", "lists", "list", "liked", "chan", "search")
+
+
+def seconds(iso):
+    m = re.fullmatch(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", iso or "")
+    return sum(int(x or 0) * f for x, f in zip(m.groups(), (86400, 3600, 60, 1))) if m else 0
+
+
+def video(x):
+    n, c, p = x.get("snippet", {}), x.get("contentDetails", {}), x.get("player", {})
+    th, s = n.get("thumbnails", {}), seconds(c.get("duration"))
+    tall = int(p.get("embedHeight") or 0) > int(p.get("embedWidth") or 1)
+    return {"v": x["id"], "t": n.get("title", ""), "by": n.get("channelTitle", ""), "c": n.get("channelId", ""), "at": n.get("publishedAt", ""),
+            "th": (th.get("medium") or th.get("default") or {}).get("url", ""), "s": s, "live": n.get("liveBroadcastContent") == "live",
+            "n": int(x.get("statistics", {}).get("viewCount", 0) or 0), "short": bool(tall and 0 < s <= 180)}
+
+
+class Tube:
+    def __init__(self, app, folder):
+        self.app, self.dir, self.cache, self.locks, self.users = app, folder, {}, {}, {}
+
+    # ------------------------------------------------------------ Ablage, nur für die App lesbar
+    def read(self, name, default):
+        try:
+            return json.loads((self.dir / name).read_text())
+        except (OSError, ValueError):
+            return default
+
+    def write(self, name, value):
+        self.dir.mkdir(exist_ok=True, mode=0o700)
+        tmp = self.dir / (name + ".tmp")
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+            json.dump(value, f)
+        os.replace(tmp, self.dir / name)
+
+    async def user(self, s):
+        """Benutzer in Home Assistant. Jeder hat seinen eigenen Verlauf und seine eigene Verbindung."""
+        if "tube" not in s:
+            uid = (await self.app.ask(s, {"type": "auth/current_user"}))["id"]
+            s["tube"] = hashlib.sha256(str(uid).encode()).hexdigest()[:24]
+        k = s["tube"]
+        if k not in self.users:
+            self.users[k] = {"k": k, **self.read(k + ".json", {})}
+        return self.users[k]
+
+    def keep(self, u):
+        self.write(u["k"] + ".json", {k: v for k, v in u.items() if k in ("refresh", "name", "hist", "later")})
+
+    def setup(self):
+        old = self.dir.parent / "youtube.key"   # aus 0.6.0
+        if old.is_file():
+            self.write("app.json", {**self.read("app.json", {}), "key": old.read_text().strip()})
+            old.unlink()
+        return self.read("app.json", {})
+
+    # ------------------------------------------------------------ Abrufe
+    async def token(self, u):
+        if u.get("until", 0) > time.time() + 60:
+            return u["access"]
+        a = self.setup()
+        if not u.get("refresh") or not a.get("id"):
+            return None
+        async with self.app.http.post(TOKEN, data={"grant_type": "refresh_token", "refresh_token": u["refresh"], "client_id": a["id"], "client_secret": a["secret"]}) as r:
+            d = await r.json(content_type=None)
+        if r.status != 200:
+            if d.get("error") == "invalid_grant":
+                u.pop("refresh", None)
+                self.keep(u)
+                raise ValueError("Die Verbindung zu deinem Google-Konto ist abgelaufen. Bitte neu verbinden.")
+            raise ValueError("Google antwortet gerade nicht")
+        u["access"], u["until"] = d["access_token"], time.time() + int(d.get("expires_in", 3000))
+        return u["access"]
+
+    async def get(self, u, what, **p):
+        t, head = await self.token(u), {}
+        if t:
+            head["Authorization"] = "Bearer " + t
+        else:
+            p["key"] = self.setup().get("key", "")
+        async with self.app.http.get(API + what, params={k: str(v) for k, v in p.items() if v not in (None, "")}, headers=head, timeout=aiohttp.ClientTimeout(total=12)) as r:
+            d = await r.json(content_type=None)
+        if r.status == 200:
+            return d
+        why = {x.get("reason", "") for x in (d or {}).get("error", {}).get("errors", [])}
+        if why & {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"}:
+            raise ValueError("Das kostenlose Tageskontingent von YouTube ist aufgebraucht. Morgen geht es weiter.")
+        if r.status in (400, 401, 403):
+            raise ValueError("YouTube lehnt die Anfrage ab. Ist die „YouTube Data API v3“ eingeschaltet?")
+        raise ValueError("YouTube antwortet gerade nicht")
+
+    async def once(self, key, ttl, make, new=False):
+        """Merkt sich Antworten, damit das Tageskontingent reicht. Gleichzeitige Anfragen warten aufeinander."""
+        async with self.locks.setdefault(key, asyncio.Lock()):
+            hit = self.cache.get(key)
+            if hit and time.time() - hit[0] < (60 if new else ttl):
+                return hit[1]
+            val = await make()
+            for old in sorted(self.cache, key=lambda k: self.cache[k][0])[:-300]:
+                del self.cache[old]
+                self.locks.pop(old, None)
+            self.cache[key] = (time.time(), val)
+            return val
+
+    async def videos(self, u, ids):
+        ids, out = list(dict.fromkeys(ids)), {}
+        for i in range(0, len(ids), 50):
+            d = await self.get(u, "videos", part="snippet,contentDetails,statistics,player", maxHeight=360, maxWidth=640, id=",".join(ids[i:i + 50]))
+            out.update((x["id"], video(x)) for x in d.get("items", []))
+        return [out[i] for i in ids if i in out]
+
+    async def channels(self, u, new=False):
+        async def make():
+            out, page = [], None
+            for _ in range(12):
+                d = await self.get(u, "subscriptions", part="snippet", mine="true", maxResults=50, order="alphabetical", pageToken=page)
+                for x in d.get("items", []):
+                    n = x["snippet"]
+                    out.append({"c": n["resourceId"]["channelId"], "n": n.get("title", ""), "th": (n.get("thumbnails", {}).get("default") or {}).get("url", "")})
+                page = d.get("nextPageToken")
+                if not page:
+                    break
+            return out
+        return await self.once("ch:" + u["k"], 6 * 3600, make, new)
+
+    async def uploads(self, u, channel, n):
+        d = await self.get(u, "playlistItems", part="contentDetails", playlistId="UU" + channel[2:], maxResults=n)
+        return [(x["contentDetails"].get("videoPublishedAt", ""), x["contentDetails"]["videoId"]) for x in d.get("items", [])]
+
+    async def feed(self, u, new=False):
+        """Neueste Videos aller Abos. Kostet je Kanal einen Punkt vom Kontingent, deshalb eine Stunde gemerkt."""
+        async def make():
+            gate, bad = asyncio.Semaphore(10), []
+
+            async def one(c):
+                async with gate:
+                    try:
+                        return await self.uploads(u, c["c"], 6)
+                    except ValueError as e:   # leerer Kanal oder Störung
+                        bad.append(e)
+                        return []
+            ch = await self.channels(u, new)
+            got = sorted((x for l in await asyncio.gather(*map(one, ch)) for x in l), reverse=True)
+            if ch and not got and bad:
+                raise bad[0]
+            return await self.videos(u, [v for _, v in got[:150]])
+        return await self.once("feed:" + u["k"], 3600, make, new)
+
+    async def popular(self, u):
+        async def make():
+            d = await self.get(u, "videos", part="snippet,contentDetails,statistics,player", maxHeight=360, maxWidth=640, chart="mostPopular", regionCode="DE", maxResults=36)
+            return [video(x) for x in d.get("items", [])]
+        return await self.once("popular", 6 * 3600, make)
+
+    async def find(self, u, q, **more):
+        async def make():
+            d = await self.get(u, "search", part="id", type="video", q=q, maxResults=more.pop("n", 24), relevanceLanguage="de", regionCode="DE", **more)
+            return await self.videos(u, [x["id"]["videoId"] for x in d.get("items", []) if x.get("id", {}).get("videoId")])
+        return await self.once("q:" + q.lower() + json.dumps(more, sort_keys=True), 6 * 3600, make)
+
+    # ------------------------------------------------------------ Seiten
+    async def page(self, request):
+        u, q = await self.user(self.app.session(request)), request.query
+        p = q.get("p", "home") if q.get("p") in PAGES else "home"
+        new, a, on = q.get("new") == "1", self.setup(), bool(u.get("refresh"))
+        base = {"key": bool(a.get("key") or on), "me": u.get("name") if on else None, "items": []}
+        if p == "hist":
+            return web.json_response(base | {"key": True, "items": u.get("hist", [])[:300]})
+        if p == "list" and q.get("id") == "later":
+            return web.json_response(base | {"key": True, "items": u.get("later", [])})
+        if p == "lists" and not on:
+            return web.json_response(base | {"key": True, "lists": [self.later(u)]})
+        if not base["key"]:
+            return web.json_response(base)
+        if p in ("subs", "liked") and not on:
+            return web.json_response(base | {"login": True})
+        text = " ".join(q.get("q", "").split())[:120]
+        ident = q.get("id", "") if re.fullmatch(r"[\w-]{2,64}", q.get("id", "")) else ""
+        if p == "search" and text:
+            base["items"] = await self.find(u, text)
+        elif p == "subs":
+            base["channels"] = await self.channels(u, new)
+            base["items"] = [x for x in await self.feed(u, new) if not x["short"]][:96]
+        elif p == "shorts":
+            own = [x for x in await self.feed(u, new) if x["short"]] if on else []
+            more = [x for x in await self.find(u, "#shorts", videoDuration="short", n=50) if x["short"]] if len(own) < 40 else []
+            seen = {x["v"] for x in own}
+            base["items"] = own[:80] + [x for x in more if x["v"] not in seen]
+        elif p == "liked":
+            async def liked():
+                d = await self.get(u, "videos", part="snippet,contentDetails,statistics,player", maxHeight=360, maxWidth=640, myRating="like", maxResults=50)
+                return [video(x) for x in d.get("items", [])]
+            base["items"] = await self.once("liked:" + u["k"], 900, liked, new)
+        elif p == "lists":
+            async def lists():
+                d = await self.get(u, "playlists", part="snippet,contentDetails", mine="true", maxResults=50)
+                return [{"id": x["id"], "t": x["snippet"].get("title", ""), "n": x.get("contentDetails", {}).get("itemCount", 0),
+                         "th": (x["snippet"].get("thumbnails", {}).get("medium") or {}).get("url", "")} for x in d.get("items", [])]
+            base["lists"] = [self.later(u)] + await self.once("lists:" + u["k"], 900, lists, new)
+        elif p == "list" and ident:
+            async def entries():
+                d = await self.get(u, "playlistItems", part="contentDetails", playlistId=ident, maxResults=50)
+                return await self.videos(u, [x["contentDetails"]["videoId"] for x in d.get("items", [])])
+            base["items"] = await self.once(f"list:{u['k']}:{ident}", 900, entries, new)
+        elif p == "chan" and ident.startswith("UC"):
+            async def channel():
+                return await self.videos(u, [v for _, v in await self.uploads(u, ident, 50)])
+            base["items"] = await self.once("chan:" + ident, 1800, channel, new)
+        else:
+            go = [x for x in u.get("hist", []) if x.get("s") and 20 < x.get("pos", 0) < x["s"] * 0.92][:6]
+            base["parts"] = [["Weiterschauen", go]] if go else []
+            if on:
+                try:
+                    base["parts"].append(["Neu in deinen Abos", [x for x in await self.feed(u, new) if not x["short"]][:24]])
+                    base["parts"].append(["Shorts", [x for x in await self.feed(u) if x["short"]][:14]])
+                except ValueError as e:
+                    base["note"] = str(e)
+                base["on"] = bool(u.get("refresh"))
+            try:
+                base["parts"].append(["Gerade beliebt", [x for x in await self.popular(u) if not x["short"]]])
+            except ValueError as e:
+                if not any(x[1] for x in base["parts"]):
+                    raise
+                base.setdefault("note", str(e))
+            base["parts"] = [x for x in base["parts"] if x[1]]
+        return web.json_response(base)
+
+    @staticmethod
+    def later(u):
+        x = u.get("later", [])
+        return {"id": "later", "t": "Später ansehen", "n": len(x), "th": x[0]["th"] if x else ""}
+
+    @staticmethod
+    def row(d, old):
+        num = lambda k: max(0, min(int(d.get(k) or 0), 10 ** 6))  # noqa: E731
+        text = lambda k, n: str(d.get(k) or old.get(k, ""))[:n]  # noqa: E731
+        return {"v": d["v"], "t": text("t", 200), "by": text("by", 100), "th": f"https://i.ytimg.com/vi/{d['v']}/mqdefault.jpg", "s": num("s") or old.get("s", 0)}
+
+    async def list(self, request):
+        """Legt ein Video in „Später ansehen“ (nur hier, YouTube gibt seine Liste nicht frei) oder in eine Playlist bei YouTube."""
+        u, d = await self.user(self.app.session(request)), await request.json()
+        if d.get("drop"):
+            u["later"] = [x for x in u.get("later", []) if x["v"] != d["drop"]]
+            self.keep(u)
+            return web.json_response({"ok": True, "text": "Entfernt"})
+        if not VID.fullmatch(str(d.get("v", ""))):
+            raise ValueError("Kein Video")
+        if d.get("list") == "later":
+            u["later"] = [self.row(d, {})] + [x for x in u.get("later", []) if x["v"] != d["v"]][:499]
+            self.keep(u)
+            return web.json_response({"ok": True, "text": "Steht jetzt in „Später ansehen“"})
+        if not u.get("refresh"):
+            raise ValueError("Dafür bitte zuerst mit Google verbinden")
+        ident = str(d.get("list", ""))
+        if not ident:
+            name = " ".join(str(d.get("name", "")).split())[:120]
+            if not name:
+                raise ValueError("Bitte einen Namen eingeben")
+            ident = (await self.send(u, "playlists", "snippet,status", {"snippet": {"title": name}, "status": {"privacyStatus": "private"}}))["id"]
+        elif not re.fullmatch(r"[\w-]{2,64}", ident):
+            raise ValueError("Unbekannte Playlist")
+        await self.send(u, "playlistItems", "snippet", {"snippet": {"playlistId": ident, "resourceId": {"kind": "youtube#video", "videoId": d["v"]}}})
+        for k in ("lists:" + u["k"], f"list:{u['k']}:{ident}"):
+            self.cache.pop(k, None)
+        return web.json_response({"ok": True, "text": "Zur Playlist hinzugefügt"})
+
+    async def send(self, u, what, part, body):
+        t = await self.token(u)
+        async with self.app.http.post(API + what, params={"part": part}, json=body, headers={"Authorization": "Bearer " + str(t)}, timeout=aiohttp.ClientTimeout(total=12)) as r:
+            d = await r.json(content_type=None)
+        if r.status != 200:
+            raise ValueError("YouTube hat das Video nicht hinzugefügt. Vielleicht ist das Tageskontingent aufgebraucht.")
+        return d
+
+    # ------------------------------------------------------------ Einrichten und verbinden
+    def back_url(self):
+        return self.app.o["base"] + "/x/tube/back"
+
+    async def info(self, request):
+        u, a = await self.user(self.app.session(request)), self.setup()
+        return web.json_response({"key": bool(a.get("key")), "app": bool(a.get("id")), "me": u.get("name") if u.get("refresh") else None, "back": self.back_url()}, headers={"Cache-Control": "no-store"})
+
+    async def save(self, request):
+        u, d = await self.user(self.app.session(request)), await request.json()
+        a = self.setup()
+        if d.get("out"):
+            t = u.pop("refresh", None)
+            for k in ("access", "until", "name"):
+                u.pop(k, None)
+            self.keep(u)
+            for k in [k for k in self.cache if u["k"] in k]:
+                del self.cache[k]
+            if t:
+                try:
+                    async with self.app.http.post(REVOKE, data={"token": t}):
+                        pass
+                except (aiohttp.ClientError, asyncio.TimeoutError):
+                    pass
+        elif "id" in d:
+            cid, sec = str(d.get("id", "")).strip(), str(d.get("secret", "")).strip()
+            if not re.fullmatch(r"[\w.-]{10,200}\.apps\.googleusercontent\.com", cid):
+                raise ValueError("Die Client-ID endet auf .apps.googleusercontent.com. Bitte prüfen.")
+            if not re.fullmatch(r"[\w-]{10,100}", sec):
+                raise ValueError("Das sieht nicht nach einem Clientschlüssel aus")
+            self.write("app.json", {**a, "id": cid, "secret": sec})
+        elif "key" in d:
+            key = str(d["key"]).strip()
+            if key and not re.fullmatch(r"[\w-]{20,80}", key):
+                raise ValueError("Das sieht nicht nach einem Schlüssel aus")
+            if key:
+                async with self.app.http.get(API + "videos", params={"part": "id", "chart": "mostPopular", "regionCode": "DE", "maxResults": "1", "key": key}) as r:
+                    if r.status != 200:
+                        raise ValueError("YouTube nimmt den Schlüssel nicht an. Ist die „YouTube Data API v3“ dafür eingeschaltet?")
+            self.write("app.json", {**a, "key": key})
+        return web.json_response({"ok": True})
+
+    async def login(self, request):
+        await self.user(self.app.session(request))
+        a = self.setup()
+        if not a.get("id"):
+            raise ValueError("Bitte zuerst Client-ID und Clientschlüssel eintragen")
+        state = secrets.token_urlsafe(24)
+        r = web.HTTPFound(LOGIN + "?" + urlencode({"client_id": a["id"], "redirect_uri": self.back_url(), "response_type": "code", "scope": SCOPE,
+                                                  "access_type": "offline", "prompt": "consent", "state": state}))
+        r.set_cookie("rps_yt", state, path="/x/tube", max_age=900, httponly=True, secure=self.app.secure, samesite="Lax")
+        raise r
+
+    async def back(self, request):
+        want, state = request.cookies.get("rps_yt", ""), request.query.get("state", "")
+        text, ok = "Die Anmeldung ist abgelaufen. Bitte noch einmal versuchen.", False
+        u = await self.user(self.app.session(request))
+        if want and secrets.compare_digest(want.encode(), state.encode()):
+            if request.query.get("error"):
+                text = "Du hast die Verbindung abgebrochen."
+            else:
+                a = self.setup()
+                async with self.app.http.post(TOKEN, data={"grant_type": "authorization_code", "code": request.query.get("code", ""), "redirect_uri": self.back_url(),
+                                                          "client_id": a.get("id", ""), "client_secret": a.get("secret", "")}) as r:
+                    d = await r.json(content_type=None)
+                if r.status != 200 or not d.get("refresh_token"):
+                    text = "Google hat die Anmeldung nicht bestätigt. Stimmen Client-ID und Clientschlüssel?"
+                elif SCOPE not in d.get("scope", SCOPE).split():
+                    text = "Der Haken für dein YouTube-Konto hat gefehlt. Bitte noch einmal verbinden und ihn setzen."
+                else:
+                    u["refresh"], u["access"], u["until"] = d["refresh_token"], d["access_token"], time.time() + int(d.get("expires_in", 3000))
+                    try:
+                        c = (await self.get(u, "channels", part="snippet", mine="true")).get("items", [])
+                        u["name"] = c[0]["snippet"]["title"] if c else "YouTube"
+                        text, ok = "YouTube ist verbunden. Du kannst diesen Tab schließen.", True
+                    except ValueError as e:
+                        u.pop("refresh")
+                        text = str(e)
+                    self.keep(u)
+        r = web.Response(content_type="text/html", text=f"""<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>YouTube</title>
+<style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f18;color:#fff;font:18px/1.5 Roboto,system-ui,sans-serif;text-align:center;padding:20px}}a{{color:#8fbcff}}</style>
+<div><p>{html.escape(text)}</p><p><a href="/#youtube">Zur Startseite</a></p></div>{"<script>new BroadcastChannel('rps-yt').postMessage('ok');setTimeout(()=>window.close(),900)</script>" if ok else ""}</html>""")
+        r.del_cookie("rps_yt", path="/x/tube")
+        return r
+
+    async def seen(self, request):
+        """Eigener Verlauf: YouTube gibt seinen nicht heraus."""
+        u, d = await self.user(self.app.session(request)), await request.json()
+        h = u.setdefault("hist", [])
+        if d.get("clear"):
+            h.clear()
+        elif d.get("drop"):
+            u["hist"] = [x for x in h if x["v"] != d["drop"]]
+        elif VID.fullmatch(str(d.get("v", ""))):
+            old = next((x for x in h if x["v"] == d["v"]), {})
+            row = {**self.row(d, old), "pos": max(0, min(int(d.get("pos") or 0), 10 ** 6)), "when": int(time.time())}
+            u["hist"] = [row] + [x for x in h if x["v"] != d["v"]][:999]
+        else:
+            raise ValueError("Kein Video")
+        self.keep(u)
+        return web.json_response({"ok": True})
