@@ -56,8 +56,8 @@ class Tube:
     async def user(self, s):
         """Benutzer in Home Assistant. Jeder hat seinen eigenen Verlauf und seine eigene Verbindung."""
         if "tube" not in s:
-            uid = (await self.app.ask(s, {"type": "auth/current_user"}))["id"]
-            s["tube"] = hashlib.sha256(str(uid).encode()).hexdigest()[:24]
+            me = await self.app.ask(s, {"type": "auth/current_user"})
+            s["tube"], s["boss"] = hashlib.sha256(str(me["id"]).encode()).hexdigest()[:24], bool(me.get("is_admin") or me.get("is_owner"))
         k = s["tube"]
         if k not in self.users:
             self.users[k] = {"k": k, **self.read(k + ".json", {})}
@@ -86,7 +86,7 @@ class Tube:
             if d.get("error") == "invalid_grant":
                 u.pop("refresh", None)
                 self.keep(u)
-                raise ValueError("Die Verbindung zu deinem Google-Konto ist abgelaufen. Bitte neu verbinden.")
+                raise ValueError("Die Verbindung zu deinem Google-Konto ist abgelaufen. Bitte neu anmelden.")
             raise ValueError("Google antwortet gerade nicht")
         u["access"], u["until"] = d["access_token"], time.time() + int(d.get("expires_in", 3000))
         return u["access"]
@@ -182,7 +182,7 @@ class Tube:
         u, q = await self.user(self.app.session(request)), request.query
         p = q.get("p", "home") if q.get("p") in PAGES else "home"
         new, a, on = q.get("new") == "1", self.setup(), bool(u.get("refresh"))
-        base = {"key": bool(a.get("key") or on), "me": u.get("name") if on else None, "items": []}
+        base = {"key": bool(a.get("key") or on), "app": bool(a.get("id")), "me": u.get("name") if on else None, "items": []}
         if p == "hist":
             return web.json_response(base | {"key": True, "items": u.get("hist", [])[:300]})
         if p == "list" and q.get("id") == "later":
@@ -269,7 +269,7 @@ class Tube:
             self.keep(u)
             return web.json_response({"ok": True, "text": "Steht jetzt in „Später ansehen“"})
         if not u.get("refresh"):
-            raise ValueError("Dafür bitte zuerst mit Google verbinden")
+            raise ValueError("Dafür bitte zuerst mit Google anmelden")
         ident = str(d.get("list", ""))
         if not ident:
             name = " ".join(str(d.get("name", "")).split())[:120]
@@ -293,15 +293,25 @@ class Tube:
 
     # ------------------------------------------------------------ Einrichten und verbinden
     def back_url(self):
-        return self.app.o["base"] + "/x/tube/back"
+        return self.app.o["base"] + "/x/google/back"
 
     async def info(self, request):
-        u, a = await self.user(self.app.session(request)), self.setup()
-        return web.json_response({"key": bool(a.get("key")), "app": bool(a.get("id")), "me": u.get("name") if u.get("refresh") else None, "back": self.back_url()}, headers={"Cache-Control": "no-store"})
+        s = self.app.session(request)
+        u, a = await self.user(s), self.setup()
+        return web.json_response({"admin": s["boss"], "key": bool(a.get("key")), "app": bool(a.get("id")), "me": u.get("name") if u.get("refresh") else None, "back": self.back_url()}, headers={"Cache-Control": "no-store"})
 
     async def save(self, request):
-        u, d = await self.user(self.app.session(request)), await request.json()
-        a = self.setup()
+        s = self.app.session(request)
+        u, d, a = await self.user(s), await request.json(), self.setup()
+        if ("id" in d or "key" in d or "file" in d) and not s["boss"]:
+            raise ValueError("Das kann nur ein Administrator einrichten")
+        if "file" in d:   # Datei client_secret_….json aus der Google Cloud Console
+            w = d["file"].get("web") if isinstance(d["file"], dict) else None
+            if not isinstance(w, dict):
+                raise ValueError("Das ist nicht die Datei einer „Webanwendung“ von Google")
+            if self.back_url() not in (w.get("redirect_uris") or []):
+                raise ValueError("In diesem Zugang fehlt die Weiterleitungsadresse " + self.back_url())
+            d = {"id": w.get("client_id", ""), "secret": w.get("client_secret", "")}
         if d.get("out"):
             t = u.pop("refresh", None)
             for k in ("access", "until", "name"):
@@ -337,11 +347,11 @@ class Tube:
         await self.user(self.app.session(request))
         a = self.setup()
         if not a.get("id"):
-            raise ValueError("Bitte zuerst Client-ID und Clientschlüssel eintragen")
+            raise ValueError("Google ist auf diesem Server noch nicht eingerichtet")
         state = secrets.token_urlsafe(24)
         r = web.HTTPFound(LOGIN + "?" + urlencode({"client_id": a["id"], "redirect_uri": self.back_url(), "response_type": "code", "scope": SCOPE,
-                                                  "access_type": "offline", "prompt": "consent", "state": state}))
-        r.set_cookie("rps_yt", state, path="/x/tube", max_age=900, httponly=True, secure=self.app.secure, samesite="Lax")
+                                                  "access_type": "offline", "prompt": "select_account consent", "state": state}))
+        r.set_cookie("rps_yt", state, path="/x/google", max_age=900, httponly=True, secure=self.app.secure, samesite="Lax")
         raise r
 
     async def back(self, request):
@@ -350,30 +360,30 @@ class Tube:
         u = await self.user(self.app.session(request))
         if want and secrets.compare_digest(want.encode(), state.encode()):
             if request.query.get("error"):
-                text = "Du hast die Verbindung abgebrochen."
+                text = "Du hast die Anmeldung abgebrochen."
             else:
                 a = self.setup()
                 async with self.app.http.post(TOKEN, data={"grant_type": "authorization_code", "code": request.query.get("code", ""), "redirect_uri": self.back_url(),
                                                           "client_id": a.get("id", ""), "client_secret": a.get("secret", "")}) as r:
                     d = await r.json(content_type=None)
                 if r.status != 200 or not d.get("refresh_token"):
-                    text = "Google hat die Anmeldung nicht bestätigt. Stimmen Client-ID und Clientschlüssel?"
+                    text = "Google hat die Anmeldung nicht bestätigt. Bitte noch einmal versuchen. Bleibt es dabei, muss ein Administrator den Zugang prüfen."
                 elif SCOPE not in d.get("scope", SCOPE).split():
-                    text = "Der Haken für dein YouTube-Konto hat gefehlt. Bitte noch einmal verbinden und ihn setzen."
+                    text = "Der Haken für dein YouTube-Konto hat gefehlt. Bitte noch einmal anmelden und ihn setzen."
                 else:
                     u["refresh"], u["access"], u["until"] = d["refresh_token"], d["access_token"], time.time() + int(d.get("expires_in", 3000))
                     try:
                         c = (await self.get(u, "channels", part="snippet", mine="true")).get("items", [])
                         u["name"] = c[0]["snippet"]["title"] if c else "YouTube"
-                        text, ok = "YouTube ist verbunden. Du kannst diesen Tab schließen.", True
+                        text, ok = "Du bist angemeldet. Dieses Fenster kannst du schließen.", True
                     except ValueError as e:
                         u.pop("refresh")
                         text = str(e)
                     self.keep(u)
-        r = web.Response(content_type="text/html", text=f"""<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>YouTube</title>
+        r = web.Response(content_type="text/html", text=f"""<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Google</title>
 <style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f18;color:#fff;font:18px/1.5 Roboto,system-ui,sans-serif;text-align:center;padding:20px}}a{{color:#8fbcff}}</style>
 <div><p>{html.escape(text)}</p><p><a href="/#youtube">Zur Startseite</a></p></div>{"<script>new BroadcastChannel('rps-yt').postMessage('ok');setTimeout(()=>window.close(),900)</script>" if ok else ""}</html>""")
-        r.del_cookie("rps_yt", path="/x/tube")
+        r.del_cookie("rps_yt", path="/x/google")
         return r
 
     async def seen(self, request):

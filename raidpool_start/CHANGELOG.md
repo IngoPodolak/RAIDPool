@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+- Google: jeder Benutzer meldet sich mit einem Knopf an, unter Einstellungen → Google oder direkt in YouTube. Den Zugang richtet ein Administrator einmal für alle ein, indem er die Datei von Google ins Fenster zieht
+- Den Zugang zu Google kann nur noch ein Administrator ändern
+- YouTube: alle Tasten und Tabs sind auch im Vollbild da, im Fenster und auf dem ganzen Bildschirm. Sie blenden sich aus und kommen bei Mausbewegung zurück
+- YouTube: beim Ziehen eines Videos zeigt ein Platzhalter in der Tableiste, wo es landet
+- Hintergründe: Filter nach Bildformat (16:9, 21:9, 32:9, Hochformat) mit echten Panoramen, volle Schärfe bis 5120 Pixel Breite
+- Sehr breite Bildschirme und Handys merken sich einen eigenen Hintergrund
+
 ## 0.7.0
 - YouTube: Anmelden mit Google. Die Verbindung liegt auf dem Server, je Benutzer von Home Assistant getrennt
 - YouTube: Startseite aus deinen Abos, Shorts, Abos, Playlists, „Mag ich“, „Später ansehen“ und ein eigener Verlauf

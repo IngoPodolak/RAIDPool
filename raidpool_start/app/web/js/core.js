@@ -57,7 +57,7 @@ export const connect = () => { if (sock && sock.readyState < 2) return; sock = n
     else if (d.type === "event") subs.get(d.id)?.(d.event);
     else if (d.type === "result") { const w = wait.get(d.id); wait.delete(d.id); if (w) d.success ? w[0](d.result) : w[1](new Error(d.error?.message || "Abgelehnt")); } } };
   sock.onclose = async () => { const was = ha.ok; ha.ok = false; for (const w of wait.values()) w[1](new Error("Verbindung getrennt")); wait.clear(); subs.clear(); if (was) emit("net"); setTimeout(check, Math.min(30000, 800 * 2 ** retry++)); }; };
-const VERSION = "0.7.0";
+const VERSION = "0.8.0";
 /** Läuft auf dem Server schon eine neuere Fassung, lädt sich die Seite einmal frisch. */
 const stale = async () => { const v = ha.me.version; if (!v || v === VERSION) return false; try { if (sessionStorage.getItem("neu") === v) return false; sessionStorage.setItem("neu", v); } catch { return false; } for (const k of await caches?.keys?.() || []) await caches.delete(k); location.reload(); return true; };
 /** Angemeldet? Erreichbar? */
@@ -91,3 +91,8 @@ export const q = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => 
 export const set = Object.assign({ design: "frosted", paper: "aurora", alpha: 46, blur: 26, back: 50, shape: "eckig", anim: true, home: "minimal", house: "side", board: "", chips: ["ok", "pool", "windows", "lights", "weather"], google: true, sites: {}, known: [], sync: false, skip: "", dock: ["files", "photos", "media", "youtube", "house", "storage", "machines", "downloads", "apps", "market", "load"] }, LS.get("set", {}));
 const push = debounce(() => { if (ha.ok) call("frontend/set_user_data", { key: "raidpool_start", value: { ...set } }).catch(() => {}); }, 700);
 export const change = (d) => { Object.assign(set, d); LS.set("set", set); emit("set"); push(); };
+/** Bildschirmformat. Breite Schirme und Handys merken sich ihren eigenen Hintergrund, alle anderen teilen sich einen. */
+export const screenFormat = () => { const r = screen.width / screen.height; return r >= 2.9 ? "32:9" : r >= 2.1 && Math.min(screen.width, screen.height) > 600 ? "21:9" : r < 0.8 ? "hoch" : ""; };
+export const paper = () => set.papers?.[screenFormat()]?.p || set.paper;
+export const credit = () => { const x = set.papers?.[screenFormat()]; return x ? x.c : set.credit; };
+export const withPaper = (p, c = null) => { const f = screenFormat(); return f ? { papers: { ...set.papers, [f]: { p, c } } } : { paper: p, credit: c }; };

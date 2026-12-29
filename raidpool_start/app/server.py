@@ -24,7 +24,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from tube import Tube
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -36,6 +36,7 @@ DAYS = 90
 COMMONS = os.environ.get("RPS_COMMONS", "https://commons.wikimedia.org/w/api.php")
 PHOTO_TOPICS = ("mountain landscape", "sea coast sunset", "forest", "aurora borealis", "milky way night sky", "skyline night", "desert dunes",
                 "mountain lake", "winter snow landscape", "autumn landscape", "nebula galaxy", "modern architecture")   # wie TOPICS in settings.js
+PHOTO_FORMATS = {"": (1.25, 2.6, 2400), "16:9": (1.45, 2.05, 3000), "21:9": (2.05, 2.8, 3800), "32:9": (2.8, 4.8, 5000), "hoch": (0.4, 0.85, 1400)}   # Breite zu Höhe, Mindestbreite
 PHOTO_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org"}
 log = logging.getLogger("start")
 
@@ -526,28 +527,36 @@ class Start:
         """Fotos für den Hintergrund aus Wikimedia Commons: frei nutzbar, von der Gemeinschaft ausgezeichnet, ohne Konto."""
         self.session(request)
         q = re.sub(r'[":|~*]', " ", request.query.get("q", "")).strip()[:80] or "landscape"
-        return web.json_response(await self.photo_list(q))
+        fmt = request.query.get("f", "")
+        return web.json_response(await self.photo_list(q, fmt=fmt if fmt in PHOTO_FORMATS else ""))
 
-    async def photo_list(self, q, patient=False):
+    async def photo_list(self, q, patient=False, fmt=""):
         """Treffer bleiben gespeichert. Ist die Suche dort überlastet, zeigt die Seite die letzten Treffer."""
-        f = DATA / "photolists" / (hashlib.sha256(q.lower().encode()).hexdigest()[:32] + ".json")
+        f = DATA / "photolists" / (hashlib.sha256((q.lower() + ("|2|" + fmt)).encode()).hexdigest()[:32] + ".json")
         try:
             old = json.loads(f.read_text())
             if time.time() - f.stat().st_mtime < 30 * 86400:
                 return old
         except (OSError, ValueError):
             old = None
-        lock = self.photo_locks.setdefault(q.lower(), asyncio.Lock())
+        lock = self.photo_locks.setdefault(q.lower() + fmt, asyncio.Lock())
         async with lock:
             if f.is_file() and time.time() - f.stat().st_mtime < 30 * 86400:   # inzwischen von einer anderen Anfrage geholt
                 return json.loads(f.read_text())
             found, full = {}, True
-            for group in ("Featured pictures on Wikimedia Commons", "Quality images"):
-                d = await self.commons(q, group, (2, 5, 10, 20) if patient else (1, 2, 4))
+            best, good = "Featured pictures on Wikimedia Commons", "Quality images"
+            if fmt in ("21:9", "32:9"):   # sehr breite Bilder heißen dort fast immer Panorama
+                tries = [(q + " panorama", best), (q + " panorama", good), (q.split()[0] + " panorama filewidth:>7000", good)]
+            elif fmt == "hoch":
+                tries = [(q + " fileheight:>3000", best), (q + " fileheight:>3000", good), (q.split()[0] + " vertical fileheight:>3000", good)]
+            else:
+                tries = [(q, best), (q, good)]
+            for words, group in tries:
+                d = await self.commons(words, group, (2, 5, 10, 20) if patient else (1, 2, 4))
                 if d is None:
                     full = False
                     continue
-                self.pick_photos(d, found)
+                self.pick_photos(d, found, fmt)
                 if len(found) >= 24:
                     break
             got = list(found.values())[:36]
@@ -586,16 +595,18 @@ class Start:
         return None
 
     @staticmethod
-    def pick_photos(d, found):
+    def pick_photos(d, found, fmt=""):
+        lo, hi, least = PHOTO_FORMATS[fmt]
         for x in sorted((d.get("query") or {}).get("pages", {}).values(), key=lambda y: y.get("index", 0)):
             i = (x.get("imageinfo") or [{}])[0]
             w, h = i.get("width", 0), i.get("height", 1)
-            if i.get("mime") == "image/jpeg" and w >= 2400 and 1.25 <= w / h <= 2.6 and i.get("thumburl") and x["pageid"] not in found:
+            if i.get("mime") == "image/jpeg" and w >= least and lo <= w / h <= hi and i.get("thumburl") and x["pageid"] not in found:
                 m = i.get("extmetadata") or {}
                 text = lambda k: html.unescape(re.sub(r"<[^>]+>", " ", str((m.get(k) or {}).get("value", "")))).split()  # noqa: E731, B023
                 found[x["pageid"]] = {"t": x["title"].removeprefix("File:").rsplit(".", 1)[0], "by": " ".join(text("Artist"))[:80],
                                       "lic": " ".join(text("LicenseShortName"))[:40], "page": i.get("descriptionurl", ""),
-                                      "thumb": i["thumburl"], "full": i["thumburl"].replace("/500px-", "/3840px-") if w > 3840 else i["url"]}
+                                      "thumb": i["thumburl"], "full": i["thumburl"].replace("/500px-", "/3840px-") if w > 3840 else i["url"],
+                                      "w": w, "h": h, **({"orig": i["url"]} if w > 3840 and i.get("size", 0) <= 45 << 20 else {})}
 
     async def warm_photos(self):
         """Die Themen aus den Einstellungen in Ruhe vorab holen, damit sie sofort da sind."""
@@ -656,7 +667,11 @@ class Start:
 
     async def photo_use(self, request):
         s = self.session(request)
-        return web.json_response({"id": await self.paper_save(s, await self.fetch_photo(str((await request.json()).get("url", "")), 40 << 20))})
+        d = await request.json()
+        raw = await self.fetch_photo(str(d.get("url", "")), 46 << 20)
+        if d.get("raw"):   # sehr breites Original: Der Browser verkleinert es auf den Bildschirm und legt es dann ab
+            return web.Response(body=raw, content_type="image/jpeg", headers={"Cache-Control": "no-store"})
+        return web.json_response({"id": await self.paper_save(s, raw)})
 
     async def paper_get(self, request):
         self.session(request)
@@ -679,7 +694,7 @@ class Start:
         d = DATA / "bg"
         d.mkdir(exist_ok=True)
         name = tag + hashlib.sha256(raw).hexdigest()[:20] + ".jpg"
-        for old in sorted(d.glob(tag + "*.jpg"), key=lambda p: p.stat().st_mtime)[:-7]:   # je Benutzer höchstens acht
+        for old in sorted(d.glob(tag + "*.jpg"), key=lambda p: p.stat().st_mtime)[:-19]:   # je Benutzer höchstens zwanzig
             old.unlink()
         (d / name).write_bytes(raw)
         return name
@@ -721,9 +736,9 @@ class Start:
         t = self.tube
         r.add_get("/x/tube", t.page)
         r.add_post("/x/tube", t.save)
-        r.add_get("/x/tube/info", t.info)
-        r.add_get("/x/tube/login", t.login)
-        r.add_get("/x/tube/back", t.back)
+        r.add_get("/x/google", t.info)
+        r.add_get("/x/google/login", t.login)
+        r.add_get("/x/google/back", t.back)
         r.add_post("/x/tube/seen", t.seen)
         r.add_post("/x/tube/list", t.list)
         r.add_get("/x/icons", self.icon)

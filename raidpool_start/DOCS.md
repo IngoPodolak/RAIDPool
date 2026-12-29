@@ -32,14 +32,16 @@ Ein einziges Konto öffnet hier Dateien, Maschinen und das Haus.
 
 - **Zurück** (Knopf im Fensterkopf, Maustaste, Alt+Pfeil links, Rücktaste) gilt für das Fenster unter der Maus.
 
-## YouTube verbinden
-Google verlangt dafür einen eigenen kostenlosen Zugang. Das Fenster YouTube führt unter „Mit Google verbinden“ durch die Schritte:
-1. In der Google Cloud Console die „YouTube Data API v3“ einschalten.
-2. In der Google Auth Platform die App anlegen (Zielgruppe „Extern“) und veröffentlichen, sonst läuft die Verbindung nach 7 Tagen ab.
-3. Einen Client vom Typ „Webanwendung“ erstellen, Weiterleitungs-URI `https://start.example.com/x/tube/back`.
-4. Client-ID und Clientschlüssel im Fenster eintragen und verbinden.
+## Google-Konto
+Jeder Benutzer meldet sich unter **Einstellungen → Google** oder im Fenster YouTube mit seinem eigenen Konto an. Die Anmeldung bleibt gespeichert.
 
-Den Zugang richtet man einmal ein, danach verbindet sich jeder Benutzer mit seinem eigenen Google-Konto. Den Verlauf und die Liste
+Vorher richtet ein Administrator einmal den Zugang ein. Google verlangt ihn, er ist kostenlos. Die Schritte mit Links stehen unter Einstellungen → Google:
+1. In der Google Cloud Console die „YouTube Data API v3“ einschalten.
+2. In der Google Auth Platform die App anlegen (Zielgruppe „Extern“) und veröffentlichen, sonst endet jede Anmeldung nach 7 Tagen.
+3. Einen Client vom Typ „Webanwendung“ erstellen, Weiterleitungs-URI `https://start.example.com/x/google/back`.
+4. Die JSON-Datei des Clients herunterladen und ins Fenster ziehen.
+
+Google zeigt beim ersten Anmelden „Diese App wurde nicht überprüft“, weil es der eigene Server ist. Den Verlauf und die Liste
 „Später ansehen“ von YouTube selbst gibt Google nicht heraus. Beides führt die Startseite deshalb eigenständig.
 
 ## Sicherheit

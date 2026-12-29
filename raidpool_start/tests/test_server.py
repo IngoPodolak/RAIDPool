@@ -372,3 +372,36 @@ def test_eine_version():
     assert f'version: "{v}"' in (root / "config.yaml").read_text()
     assert f'VERSION = "{v}"' in (root / "app/web/js/core.js").read_text()
     assert f'"start-{v}"' in (root / "app/web/sw.js").read_text()
+
+
+def test_google_zugang_nur_administrator(tmp_path, monkeypatch):
+    """Den Zugang bei Google richtet nur ein Administrator ein, mit der Datei von Google und der richtigen Weiterleitung."""
+    async def go():
+        monkeypatch.setattr(server, "DATA", tmp_path)
+        s = server.Start()
+        s.o["base"] = "https://start.example.com"
+        me = {"id": "u1", "is_admin": False}
+        sess = {}
+        monkeypatch.setattr(s, "session", lambda _: sess)
+
+        async def ask(*_):
+            return me
+        monkeypatch.setattr(s, "ask", ask)
+
+        async def save(d):
+            class Q:
+                async def json(self):
+                    return d
+            return await s.tube.save(Q())
+        web1 = {"client_id": "123456789012-abc.apps.googleusercontent.com", "client_secret": "geheim-geheim", "redirect_uris": ["https://start.example.com/x/google/back"]}
+        for d in ({"file": {"web": web1}}, {"key": "k" * 30}, {"id": web1["client_id"], "secret": "geheim-geheim"}):
+            with pytest.raises(ValueError, match="Administrator"):
+                await save(d)
+        sess.clear()
+        me["is_admin"] = True
+        for bad in ({"installed": web1}, "x", {"web": {**web1, "redirect_uris": ["https://andere.example.com/"]}}):
+            with pytest.raises(ValueError):
+                await save({"file": bad})
+        await save({"file": {"web": web1}})
+        assert s.tube.setup() == {"id": web1["client_id"], "secret": "geheim-geheim"}
+    asyncio.run(go())
