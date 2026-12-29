@@ -6,7 +6,7 @@ import { mount, picker, tabs, dashboards, board } from "./dash.js";
 export { dashboards, board };
 const el = () => $("#side"); let on = false, page = null, ready = null;
 const paint = async () => { await (ready ??= dashboards()); $("#sideh").innerHTML = `${picker()}<i style="flex:1"></i>${rb("arrow-expand", { a: { a: "sidebig" }, t: "Groß anzeigen" })}${rb("close", { a: { a: "sidex" }, t: "Schließen" })}`; tabs($("#sidet")); (page ??= mount($("#sideb"))).go(board()); };
-export const drawer = async (want = !on) => { if (want === on) return; if (want && !ha.me.in) return; on = want; document.body.classList.toggle("side", on); el().inert = !on; $('#dock [data-go="house"]')?.classList.toggle("open", on); if (on) await paint(); };
+export const drawer = async (want = !on) => { if (want === on) return; if (want && !ha.me.in) return; if (want && innerWidth >= 860) return void open("house"); on = want; document.body.classList.toggle("side", on); el().inert = !on; $('#dock [data-go="house"]')?.classList.toggle("open", on); if (on) await paint(); };
 act({ sidex: () => drawer(false), side: () => drawer(), sidebig: (e) => { drawer(false); open("house", e, { mode: "dash" }); } });
 export const isOpen = () => on;
 let bd = set.board; bus.addEventListener("set", () => { page?.look(); if (bd !== set.board) { bd = set.board; if (on) paint(); } });

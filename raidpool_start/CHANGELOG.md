@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1
+- Home Assistant öffnet sich als Fenster am Rand. Andere Fenster rücken zur Seite, statt überdeckt zu werden. Es lässt sich verschieben, breiter ziehen und links oder rechts anlegen
+- YouTube: Einstellungen im Fensterkopf für Untertitel (aus, Deutsch, Englisch), Tempo und Wiederholen. Untertitel sind zunächst aus
+- Frei liegende Fenster lassen den Inhalt dahinter nicht mehr durchscheinen
+- Auswahllisten erscheinen auch im Vollbild
+
 ## 0.9.0
 - Medien neu: Plex mit Startseite, Mediatheken, Sammlungen, Wiedergabelisten und Musik (braucht RAIDPool ab 0.56.120)
 - Detailseiten mit Hintergrundbild, Bewertungen, Besetzung, Bild- und Tonspuren, weiteren Titeln aus der Sammlung und Ähnlichem; Serien mit Staffeln und Folgen

@@ -1,6 +1,6 @@
 // Startseite, Leiste unten und Suche
 import { $, $$, esc, ic, rb, tile, chip, sep, ring, set, change, ha, app, bus, rp, pvm, q, num, size, C, LS, supApps, debounce, connect, check } from "./core.js";
-import { open, minimize, home as home2, back, now, view, VIEWS, act, put, run, sub } from "./shell.js";
+import { open, minimize, home as home2, back, now, view, VIEWS, act, put, run, sub, docked } from "./shell.js";
 import { openFile, thumbOf } from "./files.js";
 import { facts } from "./server.js";
 import { drawer, isOpen as isOn } from "./drawer.js";
@@ -88,7 +88,7 @@ inp.addEventListener("keydown", (e) => { const o = opts(); if (e.key === "ArrowD
 addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); search(!document.body.classList.contains("find")); } else if (e.key === "Escape" && !$("dialog[open]") && !$("#view.on")) { document.body.classList.contains("find") ? search(false) : minimize(); } else if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.isContentEditable) { e.preventDefault(); search(true); } });
 $("#veil").addEventListener("click", () => search(false));
 act({ yts: (e) => { search(false); watch({ q: e.dataset.q }); }, ytv: (e) => { search(false); watch({ v: e.dataset.v }); }, gu: (e, ev) => visit(e.dataset.u, ev?.ctrlKey || ev?.metaKey), gs: (e, ev) => gsearch(e.dataset.q, ev?.ctrlKey || ev?.metaKey), find: () => search(true), findoff: () => search(false), hit: (e) => { const x = hits.f[+e.dataset.n]; search(false); openFile(x.root, x.rel); }, entity: (e) => { search(false); open("house", null, { entity: e.dataset.id }); }, app: async (e) => { search(false); open("apps", null, { slug: e.dataset.slug }); },
-  go: (e) => { search(false); const id = e.dataset.go; id === "home" ? (isOn() ? drawer(false) : 0, home2() || back()) : id === "house" && set.house === "side" && !e.closest(".chs.big") ? drawer() : id === now() && e.closest("#dock") ? minimize() : open(id, e); } });
+  go: (e) => { search(false); const id = e.dataset.go; id === "home" ? (isOn() ? drawer(false) : 0, home2() || back()) : id === "house" && set.house === "side" && innerWidth < 860 && !e.closest(".chs.big") ? drawer() : docked(id) && e.closest("#dock") ? minimize(id) : id === now() && e.closest("#dock") ? minimize() : open(id, e); } });
 addEventListener("offline", check); addEventListener("online", check);
 const place = () => { const h = $("#home"); if (!$("#spot").offsetParent) return; const y = $("#spot").offsetTop - h.scrollTop; if (y === place.y) return; place.y = y; $("#find").style.setProperty("--qy", y + "px"); ice(); setTimeout(ice, 480); };
 for (const x of ["#home", "#mid", "#chips", "#note", "#widgets"]) new ResizeObserver(place).observe($(x)); $("#home").addEventListener("scroll", place, { passive: true }); addEventListener("resize", place); bus.addEventListener("set", () => requestAnimationFrame(place));
