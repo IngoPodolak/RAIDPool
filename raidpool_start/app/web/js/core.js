@@ -57,8 +57,11 @@ export const connect = () => { if (sock && sock.readyState < 2) return; sock = n
     else if (d.type === "event") subs.get(d.id)?.(d.event);
     else if (d.type === "result") { const w = wait.get(d.id); wait.delete(d.id); if (w) d.success ? w[0](d.result) : w[1](new Error(d.error?.message || "Abgelehnt")); } } };
   sock.onclose = async () => { const was = ha.ok; ha.ok = false; for (const w of wait.values()) w[1](new Error("Verbindung getrennt")); wait.clear(); subs.clear(); if (was) emit("net"); setTimeout(check, Math.min(30000, 800 * 2 ** retry++)); }; };
+const VERSION = "0.3.1";
+/** Läuft auf dem Server schon eine neuere Fassung, lädt sich die Seite einmal frisch. */
+const stale = async () => { const v = ha.me.version; if (!v || v === VERSION) return false; try { if (sessionStorage.getItem("neu") === v) return false; sessionStorage.setItem("neu", v); } catch { return false; } for (const k of await caches?.keys?.() || []) await caches.delete(k); location.reload(); return true; };
 /** Angemeldet? Erreichbar? */
-export const check = async () => { try { const r = await fetch("/x/me"); if (!r.ok || r.headers.get("X-Offline")) throw 0; ha.me = await r.json(); ha.net = true; LS.set("ha", ha.me.ha); if (ha.me.in) connect(); emit("net"); } catch { ha.net = false; emit("net"); setTimeout(check, 15000); } };
+export const check = async () => { try { const r = await fetch("/x/me"); if (!r.ok || r.headers.get("X-Offline")) throw 0; ha.me = await r.json(); ha.net = true; if (await stale()) return; LS.set("ha", ha.me.ha); if (ha.me.in) connect(); emit("net"); } catch { ha.net = false; emit("net"); setTimeout(check, 15000); } };
 const init = async () => {
   await listen({ type: "subscribe_entities" }, merge);
   const [u, areas, floors, ents, devs, st] = await Promise.all([call("auth/current_user"), call("config/area_registry/list"), call("config/floor_registry/list").catch(() => []), call("config/entity_registry/list_for_display").catch(() => ({ entities: [] })), call("config/device_registry/list").catch(() => []), call("frontend/get_user_data", { key: "raidpool_start" }).catch(() => ({}))]);

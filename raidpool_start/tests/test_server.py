@@ -295,3 +295,12 @@ def test_anmeldung_mit_passwort(tmp_path, monkeypatch):
             assert (await ask(user="max", password="richtig")).status == 429
         await r.cleanup()
     asyncio.run(go())
+
+
+def test_eine_version():
+    """Server, App, Oberfläche und Zwischenspeicher tragen dieselbe Nummer."""
+    root = Path(server.HERE).parent
+    v = server.VERSION
+    assert f'version: "{v}"' in (root / "config.yaml").read_text()
+    assert f'VERSION = "{v}"' in (root / "app/web/js/core.js").read_text()
+    assert f'"start-{v}"' in (root / "app/web/sw.js").read_text()

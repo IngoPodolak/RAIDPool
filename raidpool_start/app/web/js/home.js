@@ -9,7 +9,7 @@ import { gate } from "./login.js";
 
 // ---------- Uhr, Datum, Hinweise
 const tick = () => { const d = new Date(), t = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }), h = d.getHours(); if ($("#clock").textContent !== t) $("#clock").textContent = t; $("#date").textContent = d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }); const n = (ha.user?.name || LS.get("name", "")).split(" ")[0]; $("#hello").textContent = `${h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend"}${n ? ", " + n : ""}`; };
-setInterval(tick, 1000);
+setInterval(() => { tick(); if (!document.hidden) place(); }, 1000);
 const WX = { "clear-night": ["weather-night", "Klar"], cloudy: ["weather-cloudy", "Bewölkt"], fog: ["weather-fog", "Nebel"], hail: ["weather-hail", "Hagel"], lightning: ["weather-lightning", "Gewitter"], "lightning-rainy": ["weather-lightning-rainy", "Gewitter"], partlycloudy: ["weather-partly-cloudy", "Leicht bewölkt"], pouring: ["weather-pouring", "Starkregen"], rainy: ["weather-rainy", "Regen"], snowy: ["weather-snowy", "Schnee"], "snowy-rainy": ["weather-snowy-rainy", "Schneeregen"], sunny: ["weather-sunny", "Sonnig"], windy: ["weather-windy", "Windig"], "windy-variant": ["weather-windy", "Windig"], exceptional: ["alert-circle-outline", "Unwetter"] };
 const of = (d) => Object.values(ha.states).filter((x) => x.id.startsWith(d + ".") && !ha.ents[x.id]?.hb);
 export const CHIPS = { ok: "Zustand des Servers", pool: "Füllstand der Pools", windows: "Offene Fenster", lights: "Lichter an", weather: "Wetter", updates: "Updates" };
@@ -76,7 +76,7 @@ $("#veil").addEventListener("click", () => search(false));
 act({ find: () => search(true), findoff: () => search(false), hit: (e) => { const x = hits.f[+e.dataset.n]; search(false); openFile(x.root, x.rel); }, entity: (e) => { search(false); open("house", null, { entity: e.dataset.id }); }, app: async (e) => { search(false); open("apps", null, { slug: e.dataset.slug }); },
   go: (e) => { search(false); const id = e.dataset.go; id === "home" ? (drawer(false), close()) : id === "house" && set.house === "side" && !e.closest(".chs.big") ? drawer() : id === now() && e.closest("#dock") ? close() : open(id, e); } });
 addEventListener("offline", check); addEventListener("online", check);
-const place = () => { const h = $("#home"); if (!$("#spot").offsetParent) return; const y = $("#spot").offsetTop - h.scrollTop; $("#find").style.setProperty("--qy", y + "px"); ice(); setTimeout(ice, 480); };
+const place = () => { const h = $("#home"); if (!$("#spot").offsetParent) return; const y = $("#spot").offsetTop - h.scrollTop; if (y === place.y) return; place.y = y; $("#find").style.setProperty("--qy", y + "px"); ice(); setTimeout(ice, 480); };
 for (const x of ["#home", "#mid", "#chips", "#note", "#widgets"]) new ResizeObserver(place).observe($(x)); $("#home").addEventListener("scroll", place, { passive: true }); addEventListener("resize", place); bus.addEventListener("set", () => requestAnimationFrame(place));
 /** Auftritt beim Laden: Uhr, Suche, Hinweise und Leiste kommen nacheinander. */
 const enter = () => { if (!$("#login").hidden) return; if (document.documentElement.classList.contains("still") || !document.body.animate) return; const up = (e, d, y = 34, ms = 900) => e?.animate([{ opacity: 0, transform: `translateY(${y}px)` }, { opacity: 1, transform: "none" }], { duration: ms, delay: d, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" });

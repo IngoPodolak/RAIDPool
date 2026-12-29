@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+- Suchleiste bleibt immer an ihrem Platz
+- Nach einem Update lädt sich eine offene Seite selbst neu, alte und neue Teile mischen sich nicht mehr
+
 ## 0.3.0
 - Eigener Anmeldebildschirm vor unscharfem Hintergrund, auch mit Zwei-Faktor-Code
 - Hintergrund wird unscharf, sobald ein Fenster, die Suche oder die Seitenleiste offen ist
