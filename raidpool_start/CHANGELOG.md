@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+- Fotos und Medien lassen sich auf dem Handy wieder mit dem Finger scrollen
+- Suche über einem offenen Fenster ist gut lesbar, das Fenster blendet so lange aus
+- Handy: mehr Fotos nebeneinander, Monatszahlen stimmen auch bei vielen Bildern
+
 ## 0.4.0
 - Mehrere Fenster gleichzeitig: verschieben, an Kanten und in Ecken andocken, Größe ändern, ablegen
 - Beim Ziehen erscheinen oben fertige Layouts; danach fragt die Startseite, was in die freien Felder soll
