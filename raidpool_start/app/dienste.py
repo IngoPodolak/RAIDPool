@@ -189,6 +189,8 @@ class Dienste:
             except (aiohttp.ClientError, asyncio.TimeoutError) as e:
                 self.grumble(art, type(e).__name__)
                 return web.Response(status=404, headers={"Cache-Control": "no-store"})
+            if f and LUFT[art]["s"] == 512 and len(raw) < (7000 if raw[:2] == b"\xff\xd8" else 3000):   # leere Fläche: Das Satellitenbild darunter ist besser
+                return web.Response(status=404, headers={"Cache-Control": "private, max-age=3600"})
             if f:
                 await asyncio.to_thread(self.store, f, raw)
         kind = "image/png" if raw[:4] == b"\x89PNG" else "image/webp" if raw[8:12] == b"WEBP" else "image/jpeg"

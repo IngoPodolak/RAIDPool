@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.1
+- Liefert ein Luftbild-Dienst leere Bilder, bleibt das normale Satellitenbild stehen statt einer weißen Fläche
+
 ## 0.13.0
 - Karte läuft bis unter den Fensterkopf
 - Satellitenbild scharf bis zum Haus: amtliche Luftbilder für 14 deutsche Bundesländer, Österreich, Schweiz, Frankreich, Niederlande, Spanien, Tschechien und die USA
