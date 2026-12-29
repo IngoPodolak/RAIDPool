@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.56.121
+- Orte der Fotos aus Immich für die Karte der Startseite „RAIDPool Start“, dazu Datum und Ort eines einzelnen Fotos.
+
 ## 0.56.120
 - Plex für die Startseite „RAIDPool Start“: Mediatheken mit Filtern und Sortierung, Sammlungen, Wiedergabelisten,
   Detailseiten mit Besetzung und Bewertungen, Suche und Fortschritt. Der Zugangsschlüssel von Plex bleibt auf dem Server.

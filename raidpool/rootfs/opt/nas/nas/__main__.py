@@ -30,7 +30,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.120"
+VERSION = "0.56.121"
 
 log = logging.getLogger("nas")
 
@@ -525,6 +525,10 @@ class App:
         if path == "immich/status":
             self._need_admin()
             return self.immich.status()
+        if path in ("immich/markers", "immich/about"):   # Karte: Foto-Orte bzw. Angaben zu einem Foto
+            if self.fm.limited():
+                raise ValueError("Kein Zugriff")
+            return {"items": self.immich.markers()} if path.endswith("markers") else self.immich.about(g("id"))
         if path == "lib/status":
             self._need_admin()
             return {k: lib.status() for k, lib in self.libs.items()}

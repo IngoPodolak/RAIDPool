@@ -8,6 +8,7 @@ import glob
 import json
 import logging
 import os
+import re
 import threading
 import time
 import urllib.error
@@ -454,6 +455,26 @@ class Immich:
         if person:
             return self._req("GET", f"/people/{person}/thumbnail", raw=True)
         return self._req("GET", f"/assets/{aid}/thumbnail?size={'preview' if size > 320 else 'thumbnail'}", raw=True)
+
+    def markers(self):
+        """Fotos mit Ort als [Kennung, Breite, Länge] – für die Karte, eine Viertelstunde gemerkt."""
+        hit = getattr(self, "_marks", None)
+        if hit and time.time() - hit[0] < 900:
+            return hit[1]
+        got = [[m["id"], round(m["lat"], 5), round(m["lon"], 5)] for m in self._get("/map/markers?isArchived=false", timeout=60) or []
+               if isinstance(m.get("lat"), (int, float)) and isinstance(m.get("lon"), (int, float))]
+        self._marks = (time.time(), got)
+        return got
+
+    def about(self, aid):
+        """Kurze Angaben zu einem Foto: Zeit, Ort, Art und – wenn es im Pool liegt – die Datei."""
+        if not re.fullmatch(r"[0-9a-f-]{36}", aid or ""):
+            raise ValueError("Nicht gefunden")
+        a = self._get(f"/assets/{aid}") or {}
+        ex = a.get("exifInfo") or {}
+        loc = self.to_pool(a.get("originalPath"))
+        return {"id": aid, "name": a.get("originalFileName") or "", "when": a.get("localDateTime") or a.get("fileCreatedAt") or "", "video": a.get("type") == "VIDEO",
+                "city": ex.get("city") or "", "country": ex.get("country") or "", "root": "pool:" + loc[0] if loc else "", "path": loc[1] if loc else ""}
 
     def info(self, aid):
         a = self._get(f"/assets/{aid}") or {}
