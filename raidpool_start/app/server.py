@@ -7,6 +7,7 @@ import asyncio
 import base64
 import gzip
 import hashlib
+import html
 import json
 import logging
 import os
@@ -21,7 +22,7 @@ import aiohttp
 from aiohttp import WSMsgType, web
 from cryptography.fernet import Fernet, InvalidToken
 
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -30,6 +31,8 @@ INFO_PORT = int(os.environ.get("RPS_INFO_PORT", "8791"))
 GATE = "172.30.32.2"
 SUPERVISOR = os.environ.get("RPS_SUPERVISOR", "http://supervisor")
 DAYS = 90
+COMMONS = os.environ.get("RPS_COMMONS", "https://commons.wikimedia.org/w/api.php")
+PHOTO_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org"}
 log = logging.getLogger("start")
 
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding",
@@ -122,6 +125,7 @@ class Start:
         self.icons = json.loads(gzip.decompress((HERE / "mdi.json.gz").read_bytes()))
         self.http = self.raw = None
         self.sockets = {}
+        self.photo_gate = asyncio.Semaphore(3)
 
     # ---------------------------------------------------------------- Home Assistant
     async def find_ha(self):
@@ -423,6 +427,83 @@ class Start:
         names = request.query.get("n", "").split(",")[:200]
         return web.json_response({n: self.icons.get(n, "") for n in names}, headers={"Cache-Control": "public, max-age=604800"})
 
+    async def photos(self, request):
+        """Fotos für den Hintergrund aus Wikimedia Commons: frei nutzbar, von der Gemeinschaft ausgezeichnet, ohne Konto."""
+        self.session(request)
+        q = re.sub(r'[":|~*]', " ", request.query.get("q", "")).strip()[:80] or "landscape"
+        found = {}
+        for group in ("Featured pictures on Wikimedia Commons", "Quality images"):
+            p = {"action": "query", "format": "json", "generator": "search", "gsrnamespace": "6", "gsrlimit": "50",
+                 "gsrsearch": f'{q} incategory:"{group}"', "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiurlwidth": "500",
+                 "iiextmetadatafilter": "Artist|LicenseShortName"}
+            for wait in (0.6, 1.5, 0):   # die Suche dort ist manchmal kurz überlastet
+                async with self.http.get(COMMONS, params=p, timeout=aiohttp.ClientTimeout(total=12)) as r:
+                    r.raise_for_status()
+                    d = await r.json()
+                if "error" not in d:
+                    break
+                await asyncio.sleep(wait)
+            else:
+                if not found:
+                    raise ValueError("Die Bildersuche ist gerade überlastet. Bitte gleich noch einmal versuchen.")
+            for x in sorted((d.get("query") or {}).get("pages", {}).values(), key=lambda y: y.get("index", 0)):
+                i = (x.get("imageinfo") or [{}])[0]
+                w, h = i.get("width", 0), i.get("height", 1)
+                if i.get("mime") == "image/jpeg" and w >= 2400 and 1.25 <= w / h <= 2.6 and i.get("thumburl") and x["pageid"] not in found:
+                    m = i.get("extmetadata") or {}
+                    text = lambda k: html.unescape(re.sub(r"<[^>]+>", " ", str((m.get(k) or {}).get("value", "")))).split()  # noqa: E731, B023
+                    found[x["pageid"]] = {"t": x["title"].removeprefix("File:").rsplit(".", 1)[0], "by": " ".join(text("Artist"))[:80],
+                                          "lic": " ".join(text("LicenseShortName"))[:40], "page": i.get("descriptionurl", ""),
+                                          "thumb": i["thumburl"], "full": i["thumburl"].replace("/500px-", "/3840px-") if w > 3840 else i["url"]}
+            if len(found) >= 24:
+                break
+        return web.json_response(list(found.values())[:36])
+
+    async def fetch_photo(self, url, limit):
+        u = urlsplit(url)
+        if u.scheme != "https" or u.hostname not in PHOTO_HOSTS or u.port or u.username:
+            raise ValueError("Diese Bildquelle ist nicht erlaubt")
+        raw = bytearray()
+        async with self.photo_gate:   # Wikimedia bremst viele gleichzeitige Abrufe
+            for wait in (1, 2, 4, 0):
+                async with self.http.get(url, allow_redirects=False, timeout=aiohttp.ClientTimeout(total=60)) as r:
+                    if r.status == 429 and wait:
+                        pass
+                    elif r.status == 429:
+                        raise ValueError("Die Bildquelle bremst gerade. Bitte in einer Minute noch einmal versuchen.")
+                    else:
+                        r.raise_for_status()
+                        async for part in r.content.iter_chunked(65536):
+                            raw += part
+                            if len(raw) > limit:
+                                raise ValueError("Das Bild ist zu groß")
+                        break
+                await asyncio.sleep(wait)
+        if raw[:3] != b"\xff\xd8\xff":
+            raise ValueError("Das ist kein Foto")
+        return bytes(raw)
+
+    async def photo(self, request):
+        """Vorschau. Der Server holt sie, die Bildquelle sieht das Gerät nicht."""
+        self.session(request)
+        url = request.query.get("u", "")
+        d = DATA / "photos"
+        f = d / (hashlib.sha256(url.encode()).hexdigest()[:32] + ".jpg")
+        if f.is_file():
+            raw = f.read_bytes()
+        else:
+            raw = await self.fetch_photo(url, 2 << 20)
+            d.mkdir(exist_ok=True)
+            for old in sorted(d.glob("*.jpg"), key=lambda p: p.stat().st_mtime)[:-400]:
+                old.unlink(missing_ok=True)
+            f.write_bytes(raw)
+        return web.Response(body=raw, content_type="image/jpeg",
+                            headers={"Cache-Control": "private, max-age=604800"})
+
+    async def photo_use(self, request):
+        s = self.session(request)
+        return web.json_response({"id": await self.paper_save(s, await self.fetch_photo(str((await request.json()).get("url", "")), 40 << 20))})
+
     async def paper_get(self, request):
         self.session(request)
         f = DATA / "bg" / request.match_info["id"]
@@ -436,6 +517,9 @@ class Start:
         raw = await request.read()
         if raw[:3] != b"\xff\xd8\xff":
             raise ValueError("Bitte ein Foto wählen")
+        return web.json_response({"id": await self.paper_save(s, raw)})
+
+    async def paper_save(self, s, raw):
         uid = (await self.ask(s, {"type": "auth/current_user"}))["id"]
         tag = hashlib.sha256(uid.encode()).hexdigest()[:12]
         d = DATA / "bg"
@@ -444,7 +528,7 @@ class Start:
         for old in sorted(d.glob(tag + "*.jpg"), key=lambda p: p.stat().st_mtime)[:-7]:   # je Benutzer höchstens acht
             old.unlink()
         (d / name).write_bytes(raw)
-        return web.json_response({"id": name})
+        return name
 
     async def static(self, request):
         name = request.match_info.get("name") or "index.html"
@@ -466,7 +550,7 @@ class Start:
     # ---------------------------------------------------------------- Betrieb
     async def run(self):
         def client(**k):
-            return aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar(), headers={"User-Agent": "RAIDPool-Start/" + VERSION},
+            return aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar(), headers={"User-Agent": "RAIDPool-Start/" + VERSION + " (+https://github.com/IngoPodolak/RAIDPool)"},
                                          connector=aiohttp.TCPConnector(limit=0), timeout=aiohttp.ClientTimeout(total=30, connect=10), **k)
         self.http, self.raw = client(), client(auto_decompress=False)   # raw reicht Komprimiertes unverändert weiter
         self.o["intern"] = self.o["intern"] or await self.find_ha()
@@ -481,6 +565,9 @@ class Start:
         r.add_get("/x/icons", self.icon)
         r.add_get("/x/bg/{id}", self.paper_get)
         r.add_put("/x/bg", self.paper_put)
+        r.add_get("/x/photos", self.photos)
+        r.add_get("/x/photo", self.photo)
+        r.add_post("/x/photo", self.photo_use)
         r.add_get("/api/hassio/{p:.+}", self.app_icon)
         r.add_route("*", "/api/hassio_ingress/{p:.+}", self.proxy)
         r.add_get("/", self.static)

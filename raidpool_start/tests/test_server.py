@@ -217,3 +217,38 @@ def test_interne_adresse(info, want, tmp_path, monkeypatch):
             assert await s.find_ha() == want
         await r.cleanup()
     asyncio.run(go())
+
+
+def test_fotosuche(tmp_path, monkeypatch):
+    """Nur Querformat in guter Auflösung, nur erlaubte Bildquellen."""
+    async def go():
+        def page(i, w, h):
+            t = f"https://thumb.wikimedia.org/a/500px-{i}.jpg"
+            return {"pageid": i, "index": i, "title": f"File:Berg {i}.jpg", "imageinfo": [{"width": w, "height": h, "mime": "image/jpeg", "thumburl": t,
+                    "url": f"https://upload.wikimedia.org/a/{i}.jpg", "extmetadata": {"Artist": {"value": "<a href='x'>Max &amp; Anna</a>"}, "LicenseShortName": {"value": "CC BY 4.0"}}}]}
+        asked = []
+
+        async def api(r):
+            asked.append(r.query["gsrsearch"])
+            return web.json_response({"error": {}} if len(asked) == 1 else {"query": {"pages": {str(x["pageid"]): x for x in (page(1, 6000, 4000), page(2, 2000, 3000), page(3, 3000, 2000))}}})
+        a = web.Application()
+        a.router.add_get("/api", api)
+        r = web.AppRunner(a)
+        await r.setup()
+        await web.TCPSite(r, "127.0.0.1", 18125).start()
+        monkeypatch.setattr(server, "DATA", tmp_path)
+        monkeypatch.setattr(server, "COMMONS", "http://127.0.0.1:18125/api")
+        s = server.Start()
+        monkeypatch.setattr(s, "session", lambda _: {})
+        async with aiohttp.ClientSession() as s.http:
+            class Q:
+                query = {"q": 'berge" incategory:x'}
+            got = json.loads((await s.photos(Q)).body)
+            assert [x["t"] for x in got] == ["Berg 1", "Berg 3"]
+            assert got[0]["by"] == "Max & Anna" and got[0]["full"].endswith("/3840px-1.jpg") and got[1]["full"].endswith("/a/3.jpg")
+            assert '"' not in asked[0].split("incategory")[0]
+            for bad in ("http://upload.wikimedia.org/a.jpg", "https://example.com/a.jpg", "https://upload.wikimedia.org:8123/a.jpg", "https://upload.wikimedia.org@example.com/a.jpg"):
+                with pytest.raises(ValueError):
+                    await s.fetch_photo(bad, 100)
+        await r.cleanup()
+    asyncio.run(go())

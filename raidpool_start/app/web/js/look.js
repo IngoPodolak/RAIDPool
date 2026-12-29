@@ -29,7 +29,10 @@ let shown;
 export const paint = () => { const H = document.documentElement; H.dataset.d = set.design; H.dataset.icons = set.icons; H.classList.toggle("still", !set.anim || matchMedia("(prefers-reduced-motion:reduce)").matches);
   H.style.setProperty("--al", set.alpha / 100); H.style.setProperty("--bl", set.blur + "px"); $('meta[name="theme-color"]').content = bright() ? "#e9edf4" : "#0b0f18";
   const key = plain() ? "" : set.paper; if (key === shown) return; shown = key; const w = $("#wp"), old = [...w.children], n = document.createElement("div"); n.innerHTML = !key ? "" : key.endsWith(".jpg") ? `<img src="/x/bg/${encodeURIComponent(key)}" alt="">` : land(key); w.append(n);
-  n.animate?.([{ opacity: 0 }, { opacity: 1 }], old.length ? 600 : 1).finished.then(() => old.forEach((x) => x.remove()), () => {}); };
+  const im = n.querySelector("img"), go = () => { const r = Math.hypot(Math.max(tap[0], innerWidth - tap[0]), Math.max(tap[1], innerHeight - tap[1])) * 1.15, at = `at ${tap[0]}px ${tap[1]}px`; n.style.visibility = ""; n.animate?.(old.length && !H.classList.contains("still") ? [{ clipPath: `circle(0 ${at})` }, { clipPath: `circle(${r}px ${at})` }] : [{ opacity: 0 }, { opacity: 1 }], { duration: old.length ? 1100 : 500, easing: "cubic-bezier(.5,0,.15,1)" }).finished.then(() => old.forEach((x) => x.remove()), () => {}); };
+  if (im && !im.complete) { n.style.visibility = "hidden"; im.onload = im.onerror = go; } else go(); };
+const tap = [innerWidth / 2, innerHeight / 2]; addEventListener("pointerdown", (e) => { tap[0] = e.clientX; tap[1] = e.clientY; }, true);
+if (matchMedia("(hover:hover)").matches) { let raf; addEventListener("pointermove", (e) => { if (raf || document.documentElement.classList.contains("still")) return; raf = requestAnimationFrame(() => { raf = 0; const w = $("#wp").style; w.setProperty("--mx", ((0.5 - e.clientX / innerWidth) * 18).toFixed(1) + "px"); w.setProperty("--my", ((0.5 - e.clientY / innerHeight) * 12).toFixed(1) + "px"); }); }, { passive: true }); }
 bus.addEventListener("set", paint);
 
 // Eingebettete Apps suchen im Fenster darüber nach Home Assistant, um dessen Design zu übernehmen. Hier bekommen sie das der Startseite.
