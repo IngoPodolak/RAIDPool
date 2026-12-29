@@ -1,7 +1,7 @@
 // Bausteine für Fensterinhalte: Aktionen, Regler, Auffrischen, eingebettete Apps
 import { $, $$, toast } from "./core.js";
-import { open, close, home, now, view, VIEWS, run, sub, tools, win, still, wacts, minimize, isOpen, back, restore } from "./wm.js";
-export { open, close, home, now, view, VIEWS, run, sub, tools, win, minimize, isOpen, back, restore };
+import { open, close, home, now, view, VIEWS, run, sub, tools, win, still, wacts, minimize, isOpen, back, restore, beside, extras } from "./wm.js";
+export { open, close, home, now, view, VIEWS, run, sub, tools, win, minimize, isOpen, back, restore, beside, extras };
 /** Eine App von Home Assistant im Fenster zeigen. after(doc, win) stellt den gewünschten Bereich ein. */
 export const embed = (b, url, after) => { b._h = null; b.innerHTML = '<iframe class="em" allow="clipboard-read; clipboard-write; fullscreen; autoplay"></iframe><div class="busy"><i></i><i></i><i></i></div>'; const f = $("iframe", b); f.onload = () => { $(".busy", b)?.remove(); f.classList.add("in"); try { after?.(f.contentDocument, f.contentWindow); } catch (e) { console.warn(e); } }; f.src = url; return f; };
 
@@ -16,9 +16,9 @@ document.addEventListener("click", (e) => { if (e.target.closest(".sl") && e.tar
 document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.('.tile[role="button"],[role="option"]')) fire(e, e.target); });
 
 // ---------- Klick auf den freien Hintergrund führt zurück zur Startseite, schmale Lücken zwischen Fenstern zählen nicht
-const beside = (t) => t instanceof Element && !t.closest(".win,#dock,#find,#side,#view,#toasts,#lay,#assist,#dmenu,dialog,button,a,input"); let down = false;
-document.addEventListener("pointerdown", (e) => { down = !e.button && beside(e.target) && !$$(".win:not([hidden])").some((w) => { const r = w.getBoundingClientRect(); return e.clientX > r.left - 12 && e.clientX < r.right + 12 && e.clientY > r.top - 12 && e.clientY < r.bottom + 12; }); }, true);
-document.addEventListener("click", (e) => { if (!down || !beside(e.target) || document.body.classList.contains("find")) return; down = false; if (!home() && document.body.classList.contains("side")) acts.sidex?.(); });
+const outside = (t) => t instanceof Element && !t.closest(".win,#dock,#find,#side,#view,#toasts,#lay,#assist,#dmenu,dialog,button,a,input"); let down = false;
+document.addEventListener("pointerdown", (e) => { down = !e.button && outside(e.target) && !$$(".win:not([hidden])").some((w) => { const r = w.getBoundingClientRect(); return e.clientX > r.left - 12 && e.clientX < r.right + 12 && e.clientY > r.top - 12 && e.clientY < r.bottom + 12; }); }, true);
+document.addEventListener("click", (e) => { if (!down || !outside(e.target) || document.body.classList.contains("find")) return; down = false; if (!home() && document.body.classList.contains("side")) acts.sidex?.(); });
 
 // ---------- Regler: waagerecht über eine Kachel ziehen, wie in Rondo
 const slides = {}; export const slide = (k, f) => { slides[k] = f; };

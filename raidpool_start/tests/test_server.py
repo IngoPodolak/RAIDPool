@@ -270,6 +270,14 @@ def test_fotosuche(tmp_path, monkeypatch):
     asyncio.run(go())
 
 
+def test_vorschlaege():
+    raw = json.dumps(["beispiel", ["beispiel wort", "https://www.example.com/", "beispiel satz", "javascript:alert(1)"], ["", "Beispielseite", "", ""], [],
+                      {"google:suggesttype": ["QUERY", "NAVIGATION", "QUERY", "NAVIGATION"], "google:suggestrelevance": [1250, 1400, 600, 500], "google:verbatimrelevance": 1300}])
+    assert server.suggestions(raw) == {"s": ["beispiel wort", "beispiel satz"], "n": [{"u": "https://www.example.com/", "t": "Beispielseite", "top": True}]}
+    for bad in ("", "[]", "{}", '["a"]', "null"):
+        assert server.suggestions(bad) == {"s": [], "n": []}
+
+
 def test_einbetten():
     """Welche Seiten in einem Fenster erscheinen dürfen."""
     from multidict import CIMultiDict as H

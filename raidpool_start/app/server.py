@@ -22,7 +22,7 @@ import aiohttp
 from aiohttp import WSMsgType, web
 from cryptography.fernet import Fernet, InvalidToken
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -117,6 +117,27 @@ class Gone(Exception):
     """Home Assistant kennt die Anmeldung nicht mehr."""
 
 
+def suggestions(raw):
+    """Antwort der Vorschläge zerlegen: Suchbegriffe und Webseiten. „top“ heißt, Google hält die Seite für wahrscheinlicher als die Suche."""
+    try:
+        d = json.loads(raw)
+        words, names, more = d[1], (d[2] if len(d) > 2 else []), (d[4] if len(d) > 4 else {})
+        kind, rel, own = more.get("google:suggesttype", []), more.get("google:suggestrelevance", []), more.get("google:verbatimrelevance", 1300)
+    except (ValueError, IndexError, KeyError, TypeError, AttributeError):
+        return {"s": [], "n": []}
+    out = {"s": [], "n": []}
+    for i, w in enumerate(words):
+        if not isinstance(w, str):
+            continue
+        if i < len(kind) and kind[i] == "NAVIGATION":
+            u = w if "://" in w else "https://" + w
+            if re.fullmatch(r"https?://[\w-]+(\.[\w-]+)+(:\d+)?([/?#].*)?", u):
+                out["n"].append({"u": u, "t": names[i] if i < len(names) and isinstance(names[i], str) else "", "top": i < len(rel) and rel[i] > own})
+        elif i >= len(kind) or kind[i] == "QUERY":
+            out["s"].append(w)
+    return {"s": out["s"][:8], "n": out["n"][:2]}
+
+
 def may_frame(head, me):
     """Liest aus den Kopfzeilen, ob eine Seite auf „me“ eingebettet werden darf."""
     rules = [d.split()[1:] for d in ",".join(head.getall("Content-Security-Policy", [])).replace(",", ";").split(";") if d.split()[:1] == ["frame-ancestors"]]
@@ -141,6 +162,7 @@ class Start:
         self.fails = []
         self.photo_gate = asyncio.Semaphore(3)
         self.photo_locks = {}
+        self.tubes = {}
 
     # ---------------------------------------------------------------- Home Assistant
     async def find_ha(self):
@@ -476,19 +498,78 @@ class Start:
         return web.json_response({"ok": code < 500 and code != 404, "frame": may_frame(head, urlsplit(self.o["base"]).hostname or "")})
 
     async def suggest(self, request):
-        """Suchvorschläge von Google. Der Server fragt, so sieht Google weder Cookies noch die Adresse des Geräts."""
+        """Suchvorschläge von Google, dazu passende Webseiten. Der Server fragt, so sieht Google weder Cookies noch die Adresse des Geräts."""
         self.session(request)
         q = request.query.get("q", "").strip()[:200]
         if not q:
-            return web.json_response([])
+            return web.json_response({"s": [], "n": []})
         async with self.http.get("https://suggestqueries.google.com/complete/search",
-                                 params={"client": "firefox", "hl": "de", "q": q}, timeout=aiohttp.ClientTimeout(total=4)) as r:
+                                 params={"client": "chrome", "hl": "de", "gl": "de", "q": q}, timeout=aiohttp.ClientTimeout(total=4)) as r:
             raw = await r.content.read(200_000)
-            try:
-                items = json.loads(raw.decode(r.charset or "utf-8", "replace"))[1]
-            except (ValueError, IndexError, LookupError):
-                items = []
-        return web.json_response([str(x) for x in items[:8]])
+            return web.json_response(suggestions(raw.decode(r.charset or "utf-8", "replace")), headers={"Cache-Control": "private, max-age=300"})
+
+    # ---------------------------------------------------------------- YouTube
+    async def tube(self, request):
+        """Suche und beliebte Videos über die offizielle Schnittstelle. Der Schlüssel bleibt auf dem Server, Treffer gelten sechs Stunden."""
+        self.session(request)
+        try:
+            key = (DATA / "youtube.key").read_text().strip()
+        except OSError:
+            key = ""
+        if not key:
+            return web.json_response({"key": False, "items": []})
+        q = " ".join(request.query.get("q", "").split())[:120]
+        hit = self.tubes.get(q.lower())
+        if hit and time.time() - hit[0] < 6 * 3600:
+            return web.json_response({"key": True, "items": hit[1]})
+        api = "https://www.googleapis.com/youtube/v3/"
+        full = {"part": "snippet,contentDetails,statistics", "key": key, "maxResults": "24"}
+        ids = []
+        if q:
+            d = await self.tube_get(api + "search", {"part": "id", "type": "video", "q": q, "maxResults": "24", "relevanceLanguage": "de", "regionCode": "DE", "key": key})
+            ids = [x["id"]["videoId"] for x in d.get("items", []) if x.get("id", {}).get("videoId")]
+            d = await self.tube_get(api + "videos", full | {"id": ",".join(ids)}) if ids else {}
+        else:
+            d = await self.tube_get(api + "videos", full | {"chart": "mostPopular", "regionCode": "DE"})
+        items = []
+        for x in d.get("items", []):
+            n = x.get("snippet", {})
+            th = n.get("thumbnails", {})
+            items.append({"v": x["id"], "t": n.get("title", ""), "by": n.get("channelTitle", ""), "at": n.get("publishedAt", ""),
+                          "th": (th.get("medium") or th.get("default") or {}).get("url", ""), "d": x.get("contentDetails", {}).get("duration", ""),
+                          "n": int(x.get("statistics", {}).get("viewCount", 0) or 0)})
+        if ids:
+            items.sort(key=lambda x: ids.index(x["v"]) if x["v"] in ids else 99)
+        for old in sorted(self.tubes, key=lambda k: self.tubes[k][0])[:-200]:
+            del self.tubes[old]
+        self.tubes[q.lower()] = (time.time(), items)
+        return web.json_response({"key": True, "items": items})
+
+    async def tube_get(self, url, params):
+        async with self.http.get(url, params=params, timeout=aiohttp.ClientTimeout(total=12)) as r:
+            d = await r.json(content_type=None)
+        if r.status == 200:
+            return d
+        why = {x.get("reason", "") for x in d.get("error", {}).get("errors", [])}
+        if why & {"quotaExceeded", "dailyLimitExceeded"}:
+            raise ValueError("Das kostenlose Tageskontingent für die YouTube-Suche ist aufgebraucht. Morgen geht es weiter.")
+        if r.status in (400, 401, 403):
+            raise ValueError("YouTube nimmt den Schlüssel nicht an. Ist die „YouTube Data API v3“ dafür eingeschaltet?")
+        raise ValueError("YouTube antwortet gerade nicht")
+
+    async def tube_key(self, request):
+        self.session(request)
+        key = str((await request.json()).get("key", "")).strip()
+        f = DATA / "youtube.key"
+        if not key:
+            f.unlink(missing_ok=True)
+            return web.json_response({"ok": True})
+        if not re.fullmatch(r"[A-Za-z0-9_-]{20,80}", key):
+            raise ValueError("Das sieht nicht nach einem Schlüssel aus")
+        await self.tube_get("https://www.googleapis.com/youtube/v3/videos", {"part": "id", "chart": "mostPopular", "regionCode": "DE", "maxResults": "1", "key": key})
+        f.touch(mode=0o600)
+        f.write_text(key)
+        return web.json_response({"ok": True})
 
     async def icon(self, request):
         names = request.query.get("n", "").split(",")[:200]
@@ -663,7 +744,7 @@ class Start:
             return await self.frontend(request)
         head = {"Cache-Control": "no-cache"}
         if name == "index.html":
-            head["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+            head["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' data: blob: https://i.ytimg.com; style-src 'self' 'unsafe-inline'; "
                                                "media-src 'self' blob:; frame-src 'self' https:; object-src 'none'; base-uri 'none'; "
                                                "form-action 'self'; frame-ancestors 'self'")
         r = web.FileResponse(f, headers=head)
@@ -690,6 +771,8 @@ class Start:
         r.add_get("/x/ws", self.socket)
         r.add_get("/x/suggest", self.suggest)
         r.add_get("/x/frame", self.framable)
+        r.add_get("/x/tube", self.tube)
+        r.add_post("/x/tube", self.tube_key)
         r.add_get("/x/icons", self.icon)
         r.add_get("/x/bg/{id}", self.paper_get)
         r.add_put("/x/bg", self.paper_put)

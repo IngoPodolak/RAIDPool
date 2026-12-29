@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+- Neu: YouTube mit mehreren Fenstern und Tabs. Videos laufen beim Wechseln weiter, ein Tab lässt sich in ein eigenes Fenster legen und spielt dort an derselben Stelle weiter
+- Vollbild im Fenster und auf dem ganzen Bildschirm. Links von YouTube aus der Suche öffnen sich direkt im Player
+- Suche in YouTube mit eigenem kostenlosen Schlüssel, der nur auf dem Server liegt
+- Suche: passt eine Webseite zum Getippten, öffnet Enter sie direkt. Google öffnet sich wieder richtig, denn im Fenster ließen sich Treffer nicht anklicken
+- Downloads: JDownloader und Siteloader mit allen Bereichen in einem Fenster
+
 ## 0.5.0
 - Dashboards aus Home Assistant liegen auch in neueren Versionen ohne eigenen Hintergrund auf der Seite
 - Alben mit großen Titelbildern, sortiert nach „Neueste“ oder „A bis Z“
