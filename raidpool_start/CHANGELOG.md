@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0
+- Suche ergänzt Adressen wie Chrome: ein paar Buchstaben, Enter öffnet die Seite. Tab oder Pfeil rechts übernimmt den Vorschlag
+- Dafür lernt die Startseite besuchte Seiten und Suchen, auf dem Server je Benutzer getrennt. Der Verlauf von Chrome, Edge oder Firefox lässt sich unter Einstellungen → Suche einmal übernehmen
+- Einträge lassen sich einzeln (Umschalt+Entf) oder ganz löschen, „Nie vorschlagen“ gilt jetzt auch für Webseiten
+
 ## 0.9.1
 - Home Assistant öffnet sich als Fenster am Rand. Andere Fenster rücken zur Seite, statt überdeckt zu werden. Es lässt sich verschieben, breiter ziehen und links oder rechts anlegen
 - YouTube: Einstellungen im Fensterkopf für Untertitel (aus, Deutsch, Englisch), Tempo und Wiederholen. Untertitel sind zunächst aus

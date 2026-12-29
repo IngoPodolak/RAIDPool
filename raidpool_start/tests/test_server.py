@@ -405,3 +405,34 @@ def test_google_zugang_nur_administrator(tmp_path, monkeypatch):
         await save({"file": {"web": web1}})
         assert s.tube.setup() == {"id": web1["client_id"], "secret": "geheim-geheim"}
     asyncio.run(go())
+
+
+def test_verlauf(tmp_path):
+    """Verlaufsdatei von Chrome: Anhänge und Einmal-Links entfallen, Suchen werden Begriffe, Getipptes zählt am meisten."""
+    import sqlite3
+    import time
+
+    import past
+    now = time.time()
+    f = tmp_path / "History"
+    db = sqlite3.connect(f)
+    db.execute("CREATE TABLE urls(id INTEGER PRIMARY KEY,url TEXT,title TEXT,visit_count INT,typed_count INT,last_visit_time INT,hidden INT)")
+    at = lambda days: int((now - days * 86400 + 11644473600) * 1e6)  # noqa: E731
+    for u, t, n, k, d, h in (("https://www.example.com/", "Beispiel", 40, 12, 1, 0), ("https://www.example.com/shop?session=geheim", "Shop", 5, 0, 2, 0),
+                             ("https://alt.example.org/", "Alt", 50, 0, 400, 0), ("https://example.net/reset/abc?token=geheim", "Zurücksetzen", 1, 0, 1, 0),
+                             ("https://www.google.com/search?q=lampen+garten&x=1", "Suche", 3, 0, 1, 0), ("chrome://settings", "", 9, 9, 1, 0),
+                             ("https://max:pw@example.com/", "", 1, 0, 1, 0), ("https://versteckt.example.com/", "", 9, 0, 1, 1)):
+        db.execute("INSERT INTO urls(url,title,visit_count,typed_count,last_visit_time,hidden) VALUES(?,?,?,?,?,?)", (u, t, n, k, at(d), h))
+    db.commit()
+    db.close()
+    d = {"u": {}, "q": {}, "s": {}}
+    assert past.merge(d, past.rows_of(str(f)), now) == 4
+    assert set(d["u"]) == {"example.com", "example.com/shop", "alt.example.org", "example.net"}
+    assert "geheim" not in json.dumps(d) and d["q"]["lampen garten"][1] == 3
+    s = {k: past.score(*e[2:], now) for k, e in d["u"].items()}
+    assert s["example.com"] > s["alt.example.org"]
+    (tmp_path / "x").write_text("nichts")
+    with pytest.raises(ValueError):
+        list(past.rows_of(str(tmp_path / "x")))
+    (tmp_path / "t").write_text(json.dumps({"Browser History": [{"title": "T", "url": "http://nas:8080/x", "time_usec": 1, "page_transition": "TYPED"}]}))
+    assert past.merge(d, past.rows_of(str(tmp_path / "t")), now) == 1 and d["u"]["nas:8080/x"][0] == "http://nas:8080/x"

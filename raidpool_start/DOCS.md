@@ -47,6 +47,7 @@ Google zeigt beim ersten Anmelden „Diese App wurde nicht überprüft“, weil 
 ## Sicherheit
 - Zugangsschlüssel bleiben auf dem Server. Gespeichert sind sie verschlüsselt, der Schlüssel dazu liegt nur im Cookie deines Browsers.
 - Ausnahme YouTube: Client-Daten und Google-Verbindung liegen unverschlüsselt im Datenordner der App, lesbar nur für die App. Sie sind auch in Sicherungen der App enthalten.
+- Der Verlauf für die Suchvorschläge liegt je Benutzer unverschlüsselt im Datenordner der App und damit auch in ihren Sicherungen. Gespeichert werden Adresse ohne Anhänge, Titel und Häufigkeit. Löschen unter Einstellungen → Suche.
 - Ändernde Anfragen und WebSockets nimmt der Server nur von der eigenen Seite an.
 - Suchvorschläge holt der Server bei Google. Google sieht den Suchtext, aber weder Cookies noch dein Gerät. Abschaltbar.
 - Hintergrundbilder sucht der Server bei Wikimedia Commons oder wallhaven.cc. Dort ist nur der Suchbegriff und die Adresse des Servers sichtbar.

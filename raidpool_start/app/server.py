@@ -22,9 +22,10 @@ import aiohttp
 from aiohttp import WSMsgType, web
 from cryptography.fernet import Fernet, InvalidToken
 
+from past import Past
 from tube import Tube
 
-VERSION = "0.9.1"
+VERSION = "0.10.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -169,6 +170,7 @@ class Start:
         self.photo_gate = asyncio.Semaphore(3)
         self.photo_locks = {}
         self.tube = Tube(self, DATA / "tube")
+        self.past = Past(self, DATA / "past")
 
     # ---------------------------------------------------------------- Home Assistant
     async def find_ha(self):
@@ -779,6 +781,9 @@ class Start:
         r.add_get("/x/suggest", self.suggest)
         r.add_get("/x/frame", self.framable)
         t = self.tube
+        r.add_get("/x/past", self.past.show)
+        r.add_post("/x/past", self.past.note)
+        r.add_post("/x/past/file", self.past.take)
         r.add_get("/x/tube", t.page)
         r.add_post("/x/tube", t.save)
         r.add_get("/x/google", t.info)

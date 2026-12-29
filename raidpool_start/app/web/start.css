@@ -197,3 +197,4 @@ body:not(.open) .win:not(.pin){background:var(--pane),var(--ice,none) var(--ix,0
 .tiny .tools .sf:has(#pxq){display:flex;padding:0 10px}.tiny .tools [data-a=pxapp]{display:none}.tiny:has(#px) .ht{flex:0 1 auto}.tiny:has(#px) .tools{flex:1;justify-content:end}.tiny .px-f{flex-wrap:nowrap;overflow:auto hidden;scrollbar-width:none}.tiny .px-f>*{flex:none!important}.tiny .px-f .sf input{width:150px}
 /* Freie und angedockte Fenster tragen ihren eigenen unscharfen Hintergrund, damit nichts von dahinter durchscheint */
 .win.tile2:not(.pin){background:var(--pane),var(--ice,none) var(--ix,0) var(--iy,0)/100vw 100vh no-repeat}
+.rx{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;opacity:0;flex:none;color:inherit}.rw:is(:hover,.pk) .rx{opacity:.7}.rx:hover{background:var(--b);opacity:1!important}.ppanel{margin-top:16px}
