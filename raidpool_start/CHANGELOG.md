@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0
+- Diashow für den Hintergrund: ein Thema aus dem Internet, ein eigenes Album aus Immich oder selbst zusammengestellte Bilder. Wechsel von einer Minute bis täglich, gemischt oder der Reihe nach, für jedes Bildschirmformat getrennt
+- Home Assistant lässt sich fixieren (Pin im Fensterkopf): Es bleibt an seiner Stelle, auch auf der Startseite, und der Fensterhintergrund fällt weg
+- Leiste mit Rechtsklick (auf dem Handy lange drücken): andocken, anheften oder lösen, umsortieren, schließen, Meldungen lesen
+- Fenster gruppieren: zwei Bereiche oder die offenen Fenster bekommen ein gemeinsames Symbol und öffnen sich zusammen an ihrem Platz
+- Meldungen aus Home Assistant, Updates und Warnungen vom Speicher stehen als Zahl am Symbol, je Bereich stummschaltbar
+
 ## 0.10.0
 - Suche ergänzt Adressen wie Chrome: ein paar Buchstaben, Enter öffnet die Seite. Tab oder Pfeil rechts übernimmt den Vorschlag
 - Dafür lernt die Startseite besuchte Seiten und Suchen, auf dem Server je Benutzer getrennt. Der Verlauf von Chrome, Edge oder Firefox lässt sich unter Einstellungen → Suche einmal übernehmen

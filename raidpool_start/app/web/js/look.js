@@ -1,5 +1,5 @@
 // Designs von Rondo, Hintergründe und die Weitergabe des Designs an eingebettete Apps
-import { $, set, ha, call, listen, bus, paper } from "./core.js";
+import { $, set, ha, call, listen, bus, paper, paperUrl } from "./core.js";
 export const DESIGNS = { frosted: "Frosted Glass", liquid: "Liquid Glass", frosted_light: "Frosted Hell", dark: "Dunkel", light: "Hell", oled: "OLED", mirror: "Smart Mirror" };
 export const PAPERS = { aurora: "Polarlicht", dusk: "Dämmerung", fjord: "Fjord", dune: "Düne", sea: "Meer", green: "Hügel", snow: "Schnee", morning: "Morgen" };
 const rng = (s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -31,7 +31,7 @@ const pic = (src) => new Promise((ok, no) => { const i = new Image(); i.onload =
 const blob = (c, q) => new Promise((ok) => c.toBlob((b) => ok(URL.createObjectURL(b)), "image/jpeg", q));
 const cover = (x, i, w, h, pad = 0) => { const s = Math.max((w + pad * 2) / i.width, (h + pad * 2) / i.height); x.drawImage(i, (w - i.width * s) / 2, (h - i.height * s) / 2, i.width * s, i.height * s); };
 const render = async (key, blur) => { const wide = innerWidth / innerHeight, id = [key, blur, set.back, Math.round(wide * 10)].join(); if (cache.has(id)) return cache.get(id);
-  const own = key.endsWith(".jpg"), W = Math.min(own ? 5120 : innerWidth > 2600 ? 3840 : 2560, Math.max(1280, Math.round(innerWidth * Math.min(2, devicePixelRatio)))), H = Math.round(W / wide), url = own ? `/x/bg/${encodeURIComponent(key)}` : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(land(key).replace("<svg ", '<svg width="1600" height="1000" '));
+  const own = key.endsWith(".jpg"), W = Math.min(own ? 5120 : innerWidth > 2600 ? 3840 : 2560, Math.max(1280, Math.round(innerWidth * Math.min(2, devicePixelRatio)))), H = Math.round(W / wide), url = own ? paperUrl() : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(land(key).replace("<svg ", '<svg width="1600" height="1000" '));
   const i = await pic(url), c = document.createElement("canvas"), x = c.getContext("2d"); c.width = W; c.height = H; cover(x, i, W, H);
   const s = document.createElement("canvas"), y = s.getContext("2d"), w = 720, h = Math.round(w / wide); s.width = w; s.height = h; const b = Math.max(1, (blur * w) / Math.max(innerWidth, 900)); y.filter = `blur(${b.toFixed(1)}px) saturate(1.3)`; cover(y, c, w, h, b * 2.5);
   const d = document.createElement("canvas"), z = d.getContext("2d"), v = set.back / 100, w2 = v < 0.2 ? 1920 : 720, b2 = (v * w2) / 17; d.width = w2; d.height = Math.round(w2 / wide); z.filter = b2 < 0.5 ? "none" : `blur(${b2.toFixed(1)}px) saturate(${(1 + v * 0.7).toFixed(2)})`; cover(z, c, d.width, d.height, b2 * 2.8);
@@ -39,15 +39,15 @@ const render = async (key, blur) => { const wide = innerWidth / innerHeight, id 
 /** Glasflächen zeigen den passenden Ausschnitt des unscharfen Bildes. Das ersetzt die teure Unschärfe des Browsers. */
 let due = 0; export const ice = () => { if (due) return; due = requestAnimationFrame(() => { due = 0; const l = [...document.querySelectorAll(".ice")].map((e) => [e, e.getBoundingClientRect()]); for (const [e, r] of l) { e.style.setProperty("--ix", -r.left.toFixed(1) + "px"); e.style.setProperty("--iy", -r.top.toFixed(1) + "px"); } }); };
 const tap = [innerWidth / 2, innerHeight / 2]; addEventListener("pointerdown", (e) => { tap[0] = e.clientX; tap[1] = e.clientY; }, true);
-export const paint = async (again) => { const H = document.documentElement; H.dataset.d = set.design; H.dataset.icons = set.shape; H.classList.toggle("still", !set.anim || matchMedia("(prefers-reduced-motion:reduce)").matches);
+export const paint = async (again, soft) => { const H = document.documentElement; H.dataset.d = set.design; H.dataset.icons = set.shape; H.classList.toggle("still", !set.anim || matchMedia("(prefers-reduced-motion:reduce)").matches);
   H.style.setProperty("--al", set.alpha / 100); $('meta[name="theme-color"]').content = bright() ? "#e9edf4" : "#0b0f18";
   const key = plain() ? "" : paper(), sig = [key, set.blur, set.back].join(); if (sig === shown && again !== true) return ice(); shown = sig; const n = ++turn, w = $("#wp"), wb = $("#wb");
   if (!key) { H.style.setProperty("--ice", "none"); w.innerHTML = wb.innerHTML = ""; return; }
   let r; try { r = await render(key, set.blur); } catch { if (key === "aurora") return; r = await render("aurora", set.blur).catch(() => null); if (!r) return; } if (n !== turn) return;
   H.style.setProperty("--ice", `url("${r.ice}")`); ice(); const old = [...w.children], e = document.createElement("div"), im = new Image(); im.alt = ""; im.src = r.sharp; await im.decode().catch(() => {}); if (n !== turn) return; e.append(im); const o2 = [...wb.children], im2 = new Image(); im2.alt = ""; im2.src = r.deep; wb.append(im2); w.append(e);
-  const rad = Math.hypot(Math.max(tap[0], innerWidth - tap[0]), Math.max(tap[1], innerHeight - tap[1])) * 1.15, at = `at ${tap[0]}px ${tap[1]}px`, sweep = old.length && !again && !H.classList.contains("still");
-  e.animate(sweep ? [{ clipPath: `circle(0 ${at})` }, { clipPath: `circle(${rad}px ${at})` }] : [{ opacity: 0 }, { opacity: 1 }], { duration: sweep ? 1000 : 400, easing: "cubic-bezier(.5,0,.15,1)" }).finished.then(() => { for (const x of [...old, ...o2]) x.remove(); }, () => {}); im2.animate([{ opacity: 0 }, { opacity: 1 }], 500); };
-bus.addEventListener("set", () => paint());
+  const rad = Math.hypot(Math.max(tap[0], innerWidth - tap[0]), Math.max(tap[1], innerHeight - tap[1])) * 1.15, at = `at ${tap[0]}px ${tap[1]}px`, sweep = old.length && !again && !soft && !H.classList.contains("still");
+  e.animate(sweep ? [{ clipPath: `circle(0 ${at})` }, { clipPath: `circle(${rad}px ${at})` }] : [{ opacity: 0 }, { opacity: 1 }], { duration: soft && !H.classList.contains("still") ? 1800 : sweep ? 1000 : 400, easing: "cubic-bezier(.5,0,.15,1)" }).finished.then(() => { for (const x of [...old, ...o2]) x.remove(); }, () => {}); im2.animate([{ opacity: 0 }, { opacity: 1 }], 500); };
+bus.addEventListener("set", () => paint()); bus.addEventListener("paper", () => paint(false, true));
 let rs; addEventListener("resize", () => { ice(); clearTimeout(rs); rs = setTimeout(() => paint(true), 500); });
 
 // Eingebettete Apps suchen im Fenster darüber nach Home Assistant, um dessen Design zu übernehmen. Hier bekommen sie das der Startseite.

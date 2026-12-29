@@ -14,6 +14,7 @@ import os
 import re
 import secrets
 import signal
+import tempfile
 import time
 from pathlib import Path
 from urllib.parse import urlencode, urljoin, urlsplit
@@ -22,10 +23,11 @@ import aiohttp
 from aiohttp import WSMsgType, web
 from cryptography.fernet import Fernet, InvalidToken
 
+from karte import Karte
 from past import Past
 from tube import Tube
 
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -170,6 +172,7 @@ class Start:
         self.photo_gate = asyncio.Semaphore(3)
         self.photo_locks = {}
         self.tube = Tube(self, DATA / "tube")
+        self.karte = Karte(self, DATA / "karte")
         self.past = Past(self, DATA / "past")
 
     # ---------------------------------------------------------------- Home Assistant
@@ -704,10 +707,19 @@ class Start:
     async def photo_use(self, request):
         s = self.session(request)
         d = await request.json()
-        raw = await self.fetch_photo(str(d.get("url", "")), 46 << 20)
+        url = str(d.get("url", ""))
+        big = Path(tempfile.gettempdir()) / "rps-gross" / hashlib.sha256(url.encode()).hexdigest()[:32]   # die Diashow holt Bilder mehrmals
+        if big.is_file():
+            raw = await asyncio.to_thread(big.read_bytes)
+        else:
+            raw = await self.fetch_photo(url, 46 << 20)
+            big.parent.mkdir(exist_ok=True)
+            for old in sorted(big.parent.iterdir(), key=lambda p: p.stat().st_mtime)[:-29]:
+                old.unlink(missing_ok=True)
+            await asyncio.to_thread(big.write_bytes, raw)
         if d.get("raw"):   # sehr breites Original: Der Browser verkleinert es auf den Bildschirm und legt es dann ab
             return web.Response(body=raw, content_type="image/png" if raw[:1] == b"\x89" else "image/jpeg", headers={"Cache-Control": "no-store"})
-        return web.json_response({"id": await self.paper_save(s, raw)})
+        return web.json_response({"id": await self.paper_save(s, raw, request.headers.get("X-Keep", ""))})
 
     async def paper_get(self, request):
         self.session(request)
@@ -722,16 +734,18 @@ class Start:
         raw = await request.read()
         if raw[:3] != b"\xff\xd8\xff":
             raise ValueError("Bitte ein Foto wählen")
-        return web.json_response({"id": await self.paper_save(s, raw)})
+        return web.json_response({"id": await self.paper_save(s, raw, request.headers.get("X-Keep", ""))})
 
-    async def paper_save(self, s, raw):
+    async def paper_save(self, s, raw, keep=""):
         uid = (await self.ask(s, {"type": "auth/current_user"}))["id"]
         tag = hashlib.sha256(uid.encode()).hexdigest()[:12]
         d = DATA / "bg"
         d.mkdir(exist_ok=True)
         name = tag + hashlib.sha256(raw).hexdigest()[:20] + ".jpg"
-        for old in sorted(d.glob(tag + "*.jpg"), key=lambda p: p.stat().st_mtime)[:-19]:   # je Benutzer höchstens zwanzig
-            old.unlink()
+        hold = set(keep.split(",")[:200])   # Bilder der Diashow und feste Hintergründe
+        mine = sorted(d.glob(tag + "*.jpg"), key=lambda p: p.stat().st_mtime)
+        for old in [x for x in mine if x.name not in hold][:-19] + mine[:-249]:   # dazu je Benutzer die letzten zwanzig
+            old.unlink(missing_ok=True)
         (d / name).write_bytes(raw)
         return name
 
@@ -781,6 +795,13 @@ class Start:
         r.add_get("/x/suggest", self.suggest)
         r.add_get("/x/frame", self.framable)
         t = self.tube
+        k = self.karte
+        r.add_get("/x/karte/t/{src}/{path:.+}", k.tile)
+        r.add_get("/x/karte/ort", k.find)
+        r.add_get("/x/karte/weg", k.way)
+        r.add_get("/x/karte/verlauf", k.past)
+        r.add_get("/x/karte/dawarich", k.state)
+        r.add_post("/x/karte/dawarich", k.link)
         r.add_get("/x/past", self.past.show)
         r.add_post("/x/past", self.past.note)
         r.add_post("/x/past/file", self.past.take)
