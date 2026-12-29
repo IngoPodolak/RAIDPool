@@ -148,3 +148,4 @@ body{font:15px/1.35 Roboto,"Segoe UI",system-ui,sans-serif;color:var(--ink);back
 .tb-p{container-type:inline-size}.yt-v:has(aside) .yt-f{max-height:calc(100vh - 330px);width:100%}
 @container (max-width:1080px){.yt-v{grid-template-columns:minmax(0,1fr)}.yt-v aside{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.yt-v:has(aside) .yt-f{max-height:62vh}}
 .cine .yt-v:has(aside) .yt-f{max-height:none}
+.em.clear{background:transparent}

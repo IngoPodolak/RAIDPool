@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.1
+- JDownloader liegt ohne eigenen Rahmen und Hintergrund im Fenster Downloads (ab Version 26.09.1-39 der App, Option `start_url`)
+
 ## 0.6.0
 - Neu: YouTube mit mehreren Fenstern und Tabs. Videos laufen beim Wechseln weiter, ein Tab lässt sich in ein eigenes Fenster legen und spielt dort an derselben Stelle weiter
 - Vollbild im Fenster und auf dem ganzen Bildschirm. Links von YouTube aus der Suche öffnen sich direkt im Player
