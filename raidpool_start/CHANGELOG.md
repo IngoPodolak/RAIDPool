@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0
+- Karte läuft bis unter den Fensterkopf
+- Satellitenbild scharf bis zum Haus: amtliche Luftbilder für 14 deutsche Bundesländer, Österreich, Schweiz, Frankreich, Niederlande, Spanien, Tschechien und die USA
+- Bus und Bahn mit Umstiegen, Gleisen und Verspätungen, Abfahrt oder Ankunft wählbar
+- Verkehrslage, Staus, Sperrungen und Baustellen, dazu Autorouten mit aktueller Fahrzeit (kostenloser Schlüssel von TomTom nötig, einmal für alle)
+- Suche nach Restaurants, Tankstellen, Apotheken und mehr mit Öffnungszeiten; Orte zeigen Bild, Kurztext, Telefon und Webseite
+- Touren als GPX, z. B. aus Komoot, mit Höhenprofil; Routen lassen sich als GPX speichern
+
 ## 0.12.0
 - Karte: Weltkugel mit flüssigem Zoom, hell, dunkel oder als Satellitenbild, auf Wunsch mit Gelände in 3D. Kommt ohne Konto und ohne Schlüssel aus
 - Personen, Autos und Orte aus Home Assistant, live

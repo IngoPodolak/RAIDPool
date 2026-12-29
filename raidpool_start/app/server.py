@@ -27,7 +27,7 @@ from karte import Karte
 from past import Past
 from tube import Tube
 
-VERSION = "0.12.0"
+VERSION = "0.13.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -797,6 +797,15 @@ class Start:
         t = self.tube
         k = self.karte
         r.add_get("/x/karte/t/{src}/{path:.+}", k.tile)
+        r.add_get(r"/x/karte/b/{art:[a-z]+}/{z:\d+}/{x:\d+}/{y:\d+}", k.bild)
+        r.add_get("/x/karte/dienste", k.dienste)
+        r.add_post("/x/karte/dienste", k.dienst_set)
+        r.add_get("/x/karte/stau", k.stau)
+        r.add_get("/x/karte/bahn", k.bahn)
+        r.add_get("/x/karte/nah", k.nah)
+        r.add_get("/x/karte/info", k.info)
+        for way in ("GET", "PUT", "DELETE"):
+            r.add_route(way, "/x/karte/touren", k.touren)
         r.add_get("/x/karte/ort", k.find)
         r.add_get("/x/karte/weg", k.way)
         r.add_get("/x/karte/verlauf", k.past)

@@ -446,3 +446,21 @@ def test_karte_fahrten():
     ok = karte.SRC["ofm"][1].fullmatch
     assert ok("planet/20260101_001001_pt/3/4/2.pbf") and ok("fonts/Noto Sans Regular/0-255.pbf") and ok("sprites/ofm_f384/ofm@2x.png")
     assert not ok("../x") and not ok("admin/x") and not karte.SRC["sat"][1].fullmatch("1/2/3.php")
+
+
+def test_karte_dienste():
+    import dienste as d
+    he, by, us = d.LUFT["he"], d.LUFT["by"], d.LUFT["us"]
+
+    def tile(lon, lat, z):
+        import math
+        n = 2 ** z
+        return z, int((lon + 180) / 360 * n), int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)
+    assert d.cover(by, *tile(11.5, 48.9, 15)) == 2 and not d.cover(he, *tile(11.5, 48.9, 15))
+    assert "FORMAT=image/jpeg" in d.luft_url(by, *tile(11.5, 48.9, 15), False) and "{" not in d.luft_url(us, 5, 3, 4, False)
+    z, x, y = tile(11.5, 48.9, 15)
+    a, b, c, e = d.tile_box(z, x, y)
+    assert a < 11.5 < c and b < 48.9 < e
+    assert d.unpack("_p~iF~ps|U_ulLnnqC_mqNvxq`@", 5) == [[-120.2, 38.5], [-120.95, 40.7], [-126.453, 43.252]]
+    t = d.trip({"duration": 60, "legs": [{"mode": "WALK", "duration": 20}, {"mode": "BUS", "duration": 900, "displayName": "42", "routeColor": "zz"}]})
+    assert len(t["legs"]) == 1 and t["legs"][0]["n"] == "42" and t["legs"][0]["c"] == ""

@@ -16,6 +16,8 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web
 
+from dienste import Dienste
+
 SRC = {
     "ofm": (os.environ.get("RPS_TILES", "https://tiles.openfreemap.org") + "/", re.compile(r"(styles|sprites|fonts|natural_earth|planet)(/[\w@ .,%-]+)*")),
     "sat": (os.environ.get("RPS_SAT", "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g") + "/", re.compile(r"\d{1,2}/\d{1,6}/\d{1,6}\.jpg")),
@@ -57,9 +59,10 @@ def lines(points):
     return out, round(total, 1)
 
 
-class Karte:
+class Karte(Dienste):
     def __init__(self, app, folder):
         self.app, self.dir, self.gate, self.memo, self.used = app, folder, asyncio.Semaphore(24), {}, 0
+        self.over_gate, self.woes = asyncio.Semaphore(1), {}
 
     # ------------------------------------------------------------ Kacheln
     async def tile(self, request):
@@ -68,7 +71,7 @@ class Karte:
         base, rule = SRC.get(src, (None, None))
         if not base or ".." in path or not rule.fullmatch(path):
             raise web.HTTPNotFound()
-        f = CACHE / src / hashlib.sha1(path.encode()).hexdigest()
+        f = self.spot_file(src + "/" + path)
         keep = 86400 if path.startswith("styles") or path == "planet" else 30 * 86400
         kind = {"json": "application/json", "png": "image/png", "jpg": "image/jpeg", "pbf": "application/x-protobuf"}.get(path.rsplit(".", 1)[-1], "application/json")
         if not (f.is_file() and time.time() - f.stat().st_mtime < keep):
@@ -84,6 +87,10 @@ class Karte:
                 if not f.is_file():   # lieber eine alte Kachel als eine Lücke
                     return web.json_response({"error": "Der Kartendienst antwortet gerade nicht"}, status=502)
         return web.Response(body=await asyncio.to_thread(f.read_bytes), content_type=kind, headers={"Cache-Control": f"private, max-age={min(keep, 7 * 86400)}"})
+
+    @staticmethod
+    def spot_file(key):
+        return CACHE / key.split("/")[0] / hashlib.sha1(key.encode()).hexdigest()
 
     def store(self, f, raw):
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -125,7 +132,7 @@ class Karte:
         town = " ".join(x for x in (p.get("postcode"), p.get("city") or p.get("county")) if x)
         name = p.get("name") or street or town or "Ort"
         sub = ", ".join(dict.fromkeys(x for x in (street, town, p.get("state") if not town else "", p.get("country") if p.get("countrycode") != "DE" else "") if x and x != name))
-        return {"n": name, "s": sub, "at": [round(c[0], 6), round(c[1], 6)], "k": p.get("osm_value", ""), "box": p.get("extent")}
+        return {"n": name, "s": sub, "at": [round(c[0], 6), round(c[1], 6)], "k": p.get("osm_value", ""), "id": f"{p['osm_type'][0]}{p['osm_id']}" if p.get("osm_type") and p.get("osm_id") else "", "box": p.get("extent")}
 
     async def find(self, request):
         self.app.session(request)
@@ -149,6 +156,10 @@ class Karte:
         how, pts = request.query.get("m", "car"), request.query.get("p", "")
         if how not in ("car", "bike", "foot") or not re.fullmatch(r"-?\d{1,3}(\.\d{1,7})?,-?\d{1,2}(\.\d{1,7})?(;-?\d{1,3}(\.\d{1,7})?,-?\d{1,2}(\.\d{1,7})?){1,8}", pts):
             raise ValueError("Diese Route geht nicht")
+        if how == "car" and self.keys().get("tomtom"):
+            got = await self.auto(pts)
+            if got:
+                return web.json_response({"routes": got, "live": True})
         d = await self.ask(f"w{how}{pts}", f"{ROUTE}/routed-{how}/route/v1/driving/{pts}", {"overview": "full", "geometries": "geojson", "alternatives": "true", "steps": "false"}, 900)
         if d.get("code") != "Ok" or not d.get("routes"):
             raise ValueError("Zwischen diesen Orten gibt es keine Route")
@@ -208,7 +219,7 @@ class Karte:
             u = str(d["url"]).strip().rstrip("/")
             if not re.fullmatch(r"https?://[\w.-]+(:\d{1,5})?", u):
                 raise ValueError("Das ist keine gültige Adresse")
-            self.write("app.json", {"url": u})
+            self.write("app.json", {**self.read("app.json"), "url": u})
         key = str(d.get("key", "")).strip()
         if not re.fullmatch(r"[\w.-]{16,200}", key):
             raise ValueError("Das sieht nicht nach einem API-Schlüssel aus")
