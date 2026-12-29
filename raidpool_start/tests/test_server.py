@@ -193,3 +193,27 @@ def test_logout_and_withdrawn_access(tmp_path, monkeypatch):
             assert r.status == 401
         assert not s.sessions.all
     run(t, tmp_path, monkeypatch)
+
+
+@pytest.mark.parametrize("info,want", [
+    ({"port": 80, "ssl": False}, "http://homeassistant:80"),
+    ({"port": 8123, "ssl": True}, "https://ha.example.com"),
+    (None, "http://homeassistant:8123"),
+])
+def test_interne_adresse(info, want, tmp_path, monkeypatch):
+    async def go():
+        async def core(r):
+            return web.json_response({"data": info}) if info else web.Response(status=403)
+        a = web.Application()
+        a.router.add_get("/core/info", core)
+        r = web.AppRunner(a)
+        await r.setup()
+        await web.TCPSite(r, "127.0.0.1", 18124).start()
+        (tmp_path / "options.json").write_text(json.dumps({"public_url": BASE, "ha_url": "https://ha.example.com"}))
+        monkeypatch.setattr(server, "DATA", tmp_path)
+        monkeypatch.setattr(server, "SUPERVISOR", "http://127.0.0.1:18124")
+        s = server.Start()
+        async with aiohttp.ClientSession() as s.http:
+            assert await s.find_ha() == want
+        await r.cleanup()
+    asyncio.run(go())

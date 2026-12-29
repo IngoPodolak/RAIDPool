@@ -1,2 +1,3 @@
 tools/i18n/keys.json
 raidpool/rootfs/opt/nas/web/vendor/
+__pycache__/

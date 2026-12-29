@@ -7,4 +7,4 @@ configuration:
     description: "The address you open Home Assistant with, e.g. https://ha.example.com"
   ha_internal_url:
     name: Internal Home Assistant address
-    description: "Only needed if http://homeassistant:8123 does not work"
+    description: "Usually left empty. The address is detected automatically"

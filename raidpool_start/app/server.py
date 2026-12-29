@@ -21,13 +21,14 @@ import aiohttp
 from aiohttp import WSMsgType, web
 from cryptography.fernet import Fernet, InvalidToken
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
 PORT = int(os.environ.get("RPS_PORT", "8790"))
 INFO_PORT = int(os.environ.get("RPS_INFO_PORT", "8791"))
 GATE = "172.30.32.2"
+SUPERVISOR = os.environ.get("RPS_SUPERVISOR", "http://supervisor")
 DAYS = 90
 log = logging.getLogger("start")
 
@@ -48,7 +49,7 @@ def options():
         o = {}
     origin = lambda v: (lambda u: f"{u.scheme}://{u.netloc}" if u.scheme in ("http", "https") and u.netloc else "")(urlsplit(str(v or "").strip()))  # noqa: E731
     return {"base": origin(o.get("public_url")), "ha": origin(o.get("ha_url")),
-            "intern": origin(o.get("ha_internal_url")) or "http://homeassistant:8123"}
+            "intern": origin(o.get("ha_internal_url"))}
 
 
 class Sessions:
@@ -123,6 +124,18 @@ class Start:
         self.sockets = {}
 
     # ---------------------------------------------------------------- Home Assistant
+    async def find_ha(self):
+        """Interne Adresse beim Supervisor erfragen, denn der Port von Home Assistant ist einstellbar."""
+        try:
+            async with self.http.get(SUPERVISOR + "/core/info", headers={"Authorization": "Bearer " + os.environ.get("SUPERVISOR_TOKEN", "")}) as r:
+                r.raise_for_status()
+                d = (await r.json())["data"]
+            # Mit eigenem Zertifikat passt nur die Adresse, für die es ausgestellt ist
+            return self.o["ha"] if d.get("ssl") and self.o["ha"] else f"http://homeassistant:{int(d['port'])}"
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError, KeyError, TypeError) as e:
+            log.warning("Port von Home Assistant nicht ermittelt (%s), nehme 8123", e or type(e).__name__)
+            return "http://homeassistant:8123"
+
     async def token(self, s):
         async with s["lock"]:
             if s.get("until", 0) > time.time() + 60:
@@ -456,6 +469,7 @@ class Start:
             return aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar(), headers={"User-Agent": "RAIDPool-Start/" + VERSION},
                                          connector=aiohttp.TCPConnector(limit=0), timeout=aiohttp.ClientTimeout(total=30, connect=10), **k)
         self.http, self.raw = client(), client(auto_decompress=False)   # raw reicht Komprimiertes unverändert weiter
+        self.o["intern"] = self.o["intern"] or await self.find_ha()
         app = web.Application(middlewares=[self.guard], client_max_size=12 * 1024 * 1024)
         r = app.router
         r.add_get("/auth/login", self.login)
@@ -478,7 +492,7 @@ class Start:
         for runner, port in runners:
             await runner.setup()
             await web.TCPSite(runner, None, port).start()
-        log.info("RAIDPool Start %s läuft auf Port %s", VERSION, PORT)
+        log.info("RAIDPool Start %s läuft auf Port %s, Home Assistant intern: %s", VERSION, PORT, self.o["intern"])
         if not self.o["base"] or not self.o["ha"]:
             log.warning("Bitte in der Konfiguration public_url und ha_url eintragen")
         stop = asyncio.Event()
