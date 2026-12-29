@@ -50,7 +50,7 @@ const merge = (e) => { const S = ha.states;
   for (const [id, x] of Object.entries(e.a || {})) S[id] = { id, s: x.s, a: x.a || {}, lc: x.lc };
   for (const [id, x] of Object.entries(e.c || {})) { const o = S[id], p = x["+"] || {}, m = x["-"] || {}; if (!o) continue; S[id] = { ...o, s: p.s ?? o.s, a: { ...o.a, ...p.a }, lc: p.lc ?? o.lc }; for (const k of m.a || []) delete S[id].a[k]; }
   for (const id of e.r || []) delete S[id]; pulse(); };
-let pt; const pulse = () => { if (!pt) pt = setTimeout(() => { pt = 0; emit("states"); }, 120); };
+let pt; const pulse = () => { if (!pt) pt = setTimeout(() => { pt = 0; emit("states"); }, 350); };
 export const connect = () => { if (sock && sock.readyState < 2) return; sock = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/x/ws`);
   sock.onmessage = async (m) => { for (const d of [JSON.parse(m.data)].flat()) {
     if (d.type === "ready") { ha.ok = true; retry = 0; seq = 0; init().catch((e) => console.warn(e)); }

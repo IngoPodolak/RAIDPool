@@ -22,7 +22,7 @@ import aiohttp
 from aiohttp import WSMsgType, web
 from cryptography.fernet import Fernet, InvalidToken
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -125,6 +125,7 @@ class Start:
         self.icons = json.loads(gzip.decompress((HERE / "mdi.json.gz").read_bytes()))
         self.http = self.raw = None
         self.sockets = {}
+        self.fails = []
         self.photo_gate = asyncio.Semaphore(3)
 
     # ---------------------------------------------------------------- Home Assistant
@@ -245,10 +246,48 @@ class Start:
                 raise web.HTTPFound("/#anmeldung-abgelehnt")
             d = await r.json()
         r = web.HTTPFound("/")
-        r.set_cookie(self.cookie, self.sessions.create(d["refresh_token"]), max_age=DAYS * 86400, httponly=True,
-                     secure=self.secure, samesite="Lax", path="/")
+        self.remember(r, d)
         r.del_cookie("rps_state", path="/auth")
         raise r
+
+    async def password(self, request):
+        """Eigener Anmeldebildschirm. Benutzername und Passwort gehen nur an Home Assistant und werden nie gespeichert."""
+        now = time.time()
+        self.fails = [t for t in self.fails if t > now - 300]
+        if len(self.fails) >= 4:   # vor der Sperre in Home Assistant bleiben, die sonst alle treffen würde
+            return web.json_response({"error": "Zu viele Versuche. Bitte warte ein paar Minuten."}, status=429)
+        d = await request.json()
+        me, url = self.o["base"] + "/", self.o["intern"] + "/auth/login_flow"
+        if flow := d.get("flow"):
+            if not re.fullmatch(r"[0-9a-f]{32}", str(flow)):
+                raise ValueError("Ungültige Anfrage")
+            send = {"code": str(d.get("code", ""))[:20]}
+        else:
+            async with self.http.post(url, json={"client_id": me, "handler": ["homeassistant", None], "redirect_uri": me + "auth/callback"}) as r:
+                if r.status != 200:
+                    return web.json_response({"error": "Home Assistant nimmt hier keine Anmeldung an"}, status=502)
+                flow = (await r.json())["flow_id"]
+            send = {"username": str(d.get("user", ""))[:200], "password": str(d.get("password", ""))[:1000]}
+        async with self.http.post(f"{url}/{flow}", json={"client_id": me, **send}) as r:
+            if r.status != 200:
+                return web.json_response({"error": "Bitte noch einmal von vorn", "again": True}, status=400)
+            j = await r.json()
+        if j.get("type") == "form" and j.get("step_id") == "mfa" and not j.get("errors"):
+            return web.json_response({"flow": j["flow_id"]})
+        if j.get("type") != "create_entry":
+            self.fails.append(now)
+            return web.json_response({"error": "Der Code stimmt nicht" if "code" in send else "Benutzername oder Passwort stimmt nicht", "again": j.get("type") == "abort"}, status=400)
+        async with self.http.post(self.o["intern"] + "/auth/token", data={"grant_type": "authorization_code", "code": j["result"], "client_id": me}) as r:
+            r.raise_for_status()
+            t = await r.json()
+        self.fails.clear()
+        r = web.json_response({"ok": True})
+        self.remember(r, t)
+        return r
+
+    def remember(self, r, d):
+        r.set_cookie(self.cookie, self.sessions.create(d["refresh_token"]), max_age=DAYS * 86400, httponly=True,
+                     secure=self.secure, samesite="Lax", path="/")
 
     async def logout(self, request):
         s = self.session(request)
@@ -559,6 +598,7 @@ class Start:
         r.add_get("/auth/login", self.login)
         r.add_get("/auth/callback", self.callback)
         r.add_post("/auth/logout", self.logout)
+        r.add_post("/auth/password", self.password)
         r.add_get("/x/me", self.me)
         r.add_get("/x/ws", self.socket)
         r.add_get("/x/suggest", self.suggest)

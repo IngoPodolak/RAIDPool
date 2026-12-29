@@ -25,15 +25,30 @@ export const land = (name, w = 1600, h = 1000) => { const p = PAL[name] || PAL.a
   return s + "</svg>"; };
 export const bright = () => ["light", "frosted_light"].includes(set.design);
 export const plain = () => ["oled", "mirror", "dark", "light"].includes(set.design);
-let shown;
-export const paint = () => { const H = document.documentElement; H.dataset.d = set.design; H.dataset.icons = set.icons; H.classList.toggle("still", !set.anim || matchMedia("(prefers-reduced-motion:reduce)").matches);
-  H.style.setProperty("--al", set.alpha / 100); H.style.setProperty("--bl", set.blur + "px"); $('meta[name="theme-color"]').content = bright() ? "#e9edf4" : "#0b0f18";
-  const key = plain() ? "" : set.paper; if (key === shown) return; shown = key; const w = $("#wp"), old = [...w.children], n = document.createElement("div"); n.innerHTML = !key ? "" : key.endsWith(".jpg") ? `<img src="/x/bg/${encodeURIComponent(key)}" alt="">` : land(key); w.append(n);
-  const im = n.querySelector("img"), go = () => { const r = Math.hypot(Math.max(tap[0], innerWidth - tap[0]), Math.max(tap[1], innerHeight - tap[1])) * 1.15, at = `at ${tap[0]}px ${tap[1]}px`; n.style.visibility = ""; n.animate?.(old.length && !H.classList.contains("still") ? [{ clipPath: `circle(0 ${at})` }, { clipPath: `circle(${r}px ${at})` }] : [{ opacity: 0 }, { opacity: 1 }], { duration: old.length ? 1100 : 500, easing: "cubic-bezier(.5,0,.15,1)" }).finished.then(() => old.forEach((x) => x.remove()), () => {}); };
-  if (im && !im.complete) { n.style.visibility = "hidden"; im.onload = im.onerror = go; } else go(); };
+// ---------- Hintergrund: einmal fertig gerechnet, scharf und unscharf. Danach muss beim Bewegen nichts mehr neu gemalt werden.
+let shown, turn = 0; const cache = new Map();
+const pic = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const blob = (c, q) => new Promise((ok) => c.toBlob((b) => ok(URL.createObjectURL(b)), "image/jpeg", q));
+const cover = (x, i, w, h, pad = 0) => { const s = Math.max((w + pad * 2) / i.width, (h + pad * 2) / i.height); x.drawImage(i, (w - i.width * s) / 2, (h - i.height * s) / 2, i.width * s, i.height * s); };
+const render = async (key, blur) => { const wide = innerWidth / innerHeight, id = [key, blur, Math.round(wide * 10)].join(); if (cache.has(id)) return cache.get(id);
+  const own = key.endsWith(".jpg"), W = Math.min(own ? 3840 : 2560, Math.max(1280, Math.round(innerWidth * Math.min(2, devicePixelRatio)))), H = Math.round(W / wide), url = own ? `/x/bg/${encodeURIComponent(key)}` : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(land(key).replace("<svg ", '<svg width="1600" height="1000" '));
+  const i = await pic(url), c = document.createElement("canvas"), x = c.getContext("2d"); c.width = W; c.height = H; cover(x, i, W, H);
+  const s = document.createElement("canvas"), y = s.getContext("2d"), w = 720, h = Math.round(w / wide); s.width = w; s.height = h; const b = Math.max(1, (blur * w) / Math.max(innerWidth, 900)); y.filter = `blur(${b.toFixed(1)}px) saturate(1.3)`; cover(y, c, w, h, b * 2.5);
+  const d = document.createElement("canvas"), z = d.getContext("2d"); d.width = w; d.height = h; z.filter = `blur(${(w / 34).toFixed(1)}px) saturate(1.35)`; cover(z, c, w, h, w / 12);
+  const r = { sharp: await blob(c, 0.92), ice: await blob(s, 0.9), deep: await blob(d, 0.9) }; for (const old of [...cache.keys()].slice(0, -3)) { for (const u of Object.values(cache.get(old))) URL.revokeObjectURL(u); cache.delete(old); } cache.set(id, r); return r; };
+/** Glasflächen zeigen den passenden Ausschnitt des unscharfen Bildes. Das ersetzt die teure Unschärfe des Browsers. */
+let due = 0; export const ice = () => { if (due) return; due = requestAnimationFrame(() => { due = 0; const l = [...document.querySelectorAll(".ice")].map((e) => [e, e.getBoundingClientRect()]); for (const [e, r] of l) { e.style.setProperty("--ix", -r.left.toFixed(1) + "px"); e.style.setProperty("--iy", -r.top.toFixed(1) + "px"); } }); };
 const tap = [innerWidth / 2, innerHeight / 2]; addEventListener("pointerdown", (e) => { tap[0] = e.clientX; tap[1] = e.clientY; }, true);
-if (matchMedia("(hover:hover)").matches) { let raf; addEventListener("pointermove", (e) => { if (raf || document.documentElement.classList.contains("still")) return; raf = requestAnimationFrame(() => { raf = 0; const w = $("#wp").style; w.setProperty("--mx", ((0.5 - e.clientX / innerWidth) * 18).toFixed(1) + "px"); w.setProperty("--my", ((0.5 - e.clientY / innerHeight) * 12).toFixed(1) + "px"); }); }, { passive: true }); }
-bus.addEventListener("set", paint);
+export const paint = async (again) => { const H = document.documentElement; H.dataset.d = set.design; H.dataset.icons = set.icons; H.classList.toggle("still", !set.anim || matchMedia("(prefers-reduced-motion:reduce)").matches);
+  H.style.setProperty("--al", set.alpha / 100); $('meta[name="theme-color"]').content = bright() ? "#e9edf4" : "#0b0f18";
+  const key = plain() ? "" : set.paper, sig = key + set.blur; if (sig === shown && again !== true) return ice(); shown = sig; const n = ++turn, w = $("#wp"), wb = $("#wb");
+  if (!key) { H.style.setProperty("--ice", "none"); w.innerHTML = wb.innerHTML = ""; return; }
+  let r; try { r = await render(key, set.blur); } catch { if (key === "aurora") return; r = await render("aurora", set.blur).catch(() => null); if (!r) return; } if (n !== turn) return;
+  H.style.setProperty("--ice", `url("${r.ice}")`); ice(); const old = [...w.children], e = document.createElement("div"), im = new Image(); im.alt = ""; im.src = r.sharp; await im.decode().catch(() => {}); if (n !== turn) return; e.append(im); const o2 = [...wb.children], im2 = new Image(); im2.alt = ""; im2.src = r.deep; wb.append(im2); w.append(e);
+  const rad = Math.hypot(Math.max(tap[0], innerWidth - tap[0]), Math.max(tap[1], innerHeight - tap[1])) * 1.15, at = `at ${tap[0]}px ${tap[1]}px`, sweep = old.length && !again && !H.classList.contains("still");
+  e.animate(sweep ? [{ clipPath: `circle(0 ${at})` }, { clipPath: `circle(${rad}px ${at})` }] : [{ opacity: 0 }, { opacity: 1 }], { duration: sweep ? 1000 : 400, easing: "cubic-bezier(.5,0,.15,1)" }).finished.then(() => { for (const x of [...old, ...o2]) x.remove(); }, () => {}); im2.animate([{ opacity: 0 }, { opacity: 1 }], 500); };
+bus.addEventListener("set", () => paint());
+let rs; addEventListener("resize", () => { ice(); clearTimeout(rs); rs = setTimeout(() => paint(true), 500); });
 
 // Eingebettete Apps suchen im Fenster darüber nach Home Assistant, um dessen Design zu übernehmen. Hier bekommen sie das der Startseite.
 const KEY = "hc_glass", watchers = new Set();

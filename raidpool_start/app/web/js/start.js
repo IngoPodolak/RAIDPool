@@ -3,7 +3,7 @@ import { paint } from "./look.js";
 import { open, VIEWS } from "./shell.js";
 import "./files.js"; import "./server.js"; import "./house.js"; import "./settings.js"; import "./drawer.js";
 import { start } from "./home.js";
-for (const n of ["cloud-off-outline", "home-assistant", "magnify", "close", "cog", "login", "web", "keyboard-return", "alert-circle", "star"]) ic(n); // auch ohne Verbindung da
+for (const n of ["cloud-off-outline", "home-assistant", "magnify", "close", "cog", "login", "eye-outline", "eye-off-outline", "web", "keyboard-return", "alert-circle", "star"]) ic(n); // auch ohne Verbindung da
 $("#qi").innerHTML = ic("magnify", 26); bus.dispatchEvent(new Event("set")); paint(); start();
 bus.addEventListener("ready", () => { const id = location.hash.slice(1); if (VIEWS[id]) open(id, null, undefined, false); }, { once: true });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

@@ -252,3 +252,46 @@ def test_fotosuche(tmp_path, monkeypatch):
                     await s.fetch_photo(bad, 100)
         await r.cleanup()
     asyncio.run(go())
+
+
+def test_anmeldung_mit_passwort(tmp_path, monkeypatch):
+    """Eigener Anmeldebildschirm: zweite Stufe, falsches Passwort und Bremse nach vier Fehlversuchen."""
+    async def go():
+        async def start(r):
+            assert (await r.json())["client_id"] == BASE + "/"
+            return web.json_response({"flow_id": "a" * 32})
+
+        async def step(r):
+            d = await r.json()
+            if d.get("code") == "123456":
+                return web.json_response({"type": "create_entry", "result": "gut"})
+            if d.get("password") == "richtig":
+                return web.json_response({"type": "form", "step_id": "mfa", "flow_id": "a" * 32, "errors": {}})
+            return web.json_response({"type": "form", "step_id": "init", "errors": {"base": "invalid_auth"}})
+        ha, a = FakeHa(), web.Application()
+        a.router.add_post("/auth/login_flow", start)
+        a.router.add_post("/auth/login_flow/{f}", step)
+        a.router.add_post("/auth/token", ha.token)
+        r = web.AppRunner(a)
+        await r.setup()
+        await web.TCPSite(r, "127.0.0.1", 18126).start()
+        (tmp_path / "options.json").write_text(json.dumps({"public_url": BASE, "ha_url": "https://ha.example.com", "ha_internal_url": "http://127.0.0.1:18126"}))
+        monkeypatch.setattr(server, "DATA", tmp_path)
+        s = server.Start()
+
+        def ask(**d):
+            class Q:
+                async def json(self):
+                    return d
+            return s.password(Q())
+        async with aiohttp.ClientSession() as s.http:
+            one = await ask(user="max", password="richtig")
+            assert json.loads(one.body) == {"flow": "a" * 32} and not one.cookies
+            two = await ask(flow="a" * 32, code="123456")
+            assert two.status == 200 and "rps" in two.cookies and b"geheim" not in two.body
+            with pytest.raises(ValueError):
+                await ask(flow="../token", code="1")
+            assert [(await ask(user="max", password="falsch")).status for _ in range(5)] == [400] * 4 + [429]
+            assert (await ask(user="max", password="richtig")).status == 429
+        await r.cleanup()
+    asyncio.run(go())

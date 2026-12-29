@@ -1,0 +1,21 @@
+// Anmelden mit dem Konto von Home Assistant, vor dem unscharfen Hintergrund
+import { $, esc, ic, ha, LS, C, check, bus } from "./core.js";
+const el = () => $("#login"); let step = "pw", flow = "", other = false;
+const hello = () => { const h = new Date().getHours(); return h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 18 ? "Willkommen zurück" : "Guten Abend"; };
+const draw = (err = "") => { const n = (LS.get("name", "") || "").split(" ")[0], u = other ? "" : LS.get("user", ""), known = !!u; const code = step === "code";
+  el().innerHTML = `<form class="lg" autocomplete="on"><img src="/icon.svg" alt="" width="92" height="92"><h1>${code ? "Noch ein Schritt" : known && n ? `${hello()}, ${esc(n)}` : "Willkommen"}</h1><p>${code ? "Gib den Code aus deiner Authentifizierungs-App ein" : known ? "Gib dein Passwort von Home Assistant ein" : "Melde dich mit deinem Konto von Home Assistant an"}</p>
+  ${code ? `<label class="lf"><input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code" aria-label="Code" maxlength="12" required></label>` : `<label class="lf" ${known ? "hidden" : ""}><input name="username" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Benutzername" aria-label="Benutzername" value="${esc(u)}" required></label><label class="lf"><input name="password" type="password" autocomplete="current-password" placeholder="Passwort" aria-label="Passwort" required><button type="button" class="eye" aria-label="Passwort zeigen">${ic("eye-outline", 22)}</button></label>`}
+  <p class="le" role="alert">${esc(err)}</p><button class="lb">${code ? "Bestätigen" : "Anmelden"}</button><div class="lk">${code ? '<button type="button" data-x="back">Zurück</button>' : `${known ? '<button type="button" data-x="other">Anderes Konto</button>' : ""}<a href="/auth/login">Über Home Assistant anmelden</a>`}</div></form>`;
+  const f = $("form", el()); f.onsubmit = (e) => { e.preventDefault(); send(f); }; const eye = $(".eye", f); if (eye) eye.onclick = () => { const p = f.password, on = p.type === "password"; p.type = on ? "text" : "password"; eye.innerHTML = ic(on ? "eye-off-outline" : "eye-outline", 22); p.focus(); };
+  for (const b of f.querySelectorAll("[data-x]")) b.onclick = () => { if (b.dataset.x === "other") other = true; step = "pw"; draw(); };
+  if (matchMedia("(hover:hover)").matches) (code ? f.code : known ? f.password : f.username).focus();
+  if (err) f.animate([0, -12, 10, -7, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 420, easing: "ease-out" }); };
+const send = async (f) => { const b = $(".lb", f); b.disabled = true; b.classList.add("wait"); const user = f.username?.value.trim(); let j, ok = false;
+  try { const r = await fetch("/auth/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(step === "code" ? { flow, code: f.code.value.trim() } : { user, password: f.password.value }) }); j = await r.json().catch(() => ({})); ok = r.ok; } catch { j = { error: "Dein Server ist gerade nicht erreichbar" }; }
+  if (!ok) { if (j.again) step = "pw"; return draw(j.error || "Das hat nicht geklappt"); } if (user) LS.set("user", user); if (j.flow) { flow = j.flow; step = "code"; return draw(); }
+  step = "pw"; other = false; await check(); };
+/** Zeigt oder verbirgt den Anmeldebildschirm. */
+export const gate = () => { const e = el(), want = ha.net === true && !ha.me.in && !!ha.me.ready; if (want === !e.hidden) return; document.body.classList.toggle("locked", want);
+  if (want) { const h = location.hash; e.hidden = false; step = "pw"; draw(h === "#anmeldung-abgelaufen" ? "Die Anmeldung hat zu lange gedauert" : h === "#anmeldung-abgelehnt" ? "Home Assistant hat die Anmeldung abgelehnt" : ""); if (h.startsWith("#anmeldung")) history.replaceState(null, "", "/"); $("form", e).animate([{ opacity: 0, transform: "translateY(24px) scale(.96)" }, { opacity: 1, transform: "none" }], { duration: 700, easing: "cubic-bezier(.16,1,.3,1)" }); }
+  else e.firstElementChild.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(1.12)" }], { duration: 380, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }).finished.then(() => { e.hidden = true; e.innerHTML = ""; }, () => { e.hidden = true; }); };
+bus.addEventListener("net", gate);

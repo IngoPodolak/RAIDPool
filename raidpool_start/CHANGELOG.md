@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+- Eigener Anmeldebildschirm vor unscharfem Hintergrund, auch mit Zwei-Faktor-Code
+- Hintergrund wird unscharf, sobald ein Fenster, die Suche oder die Seitenleiste offen ist
+- Leiste unten: Symbole wachsen flüssig wie an Federn
+- Viel schneller: Hintergrund und Unschärfe werden einmal fertig gerechnet statt in jedem Bild neu
+
 ## 0.2.0
 - Klick neben ein Fenster oder die Seitenleiste führt zurück zur Startseite
 - Suchleiste liegt nicht mehr über den Widgets

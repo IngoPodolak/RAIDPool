@@ -22,7 +22,7 @@ export const tools = (h) => { const e = $("#tools"); if (e) e.innerHTML = h; };
 const fill = (v, arg) => { stop?.(); stop = null; const b = body(), t = ++turn; b.className = "v-" + v.id; b.innerHTML = ""; b._h = null; b.scrollTop = 0; const live = () => t === turn; Promise.resolve(v.open(b, arg, live)).then((f) => { if (typeof f === "function") live() ? (stop = f) : f(); }, (e) => { console.error(e); if (live()) toast(e.message, true); }); };
 const mark = () => { for (const e of $$("#dock [data-go]")) e.classList.toggle("act", e.dataset.go === (cur || "home")); document.title = cur ? `${VIEWS[cur].n} · RAIDPool` : "RAIDPool Start"; };
 let job = Promise.resolve();
-export const open = (id, el, arg, hist = true) => { const v = VIEWS[id]; if (!v) return; if (!ha.me.in && !v.free) { location.href = "/auth/login"; return; }
+export const open = (id, el, arg, hist = true) => { const v = VIEWS[id]; if (!v) return; if (!ha.me.in && !v.free) return;
   if (hist && location.hash !== "#" + id) history.pushState({ id }, "", "#" + id);
   const was = cur; cur = id; mark(); document.body.classList.add("open"); document.body.classList.toggle("wide", !!v.wide);
   if (was === id) return arg !== undefined && fill(v, arg);
@@ -46,7 +46,7 @@ export const embed = (b, url, after) => { b._h = null; b.innerHTML = '<iframe cl
 export const seam = (d) => { if (!d?.head || d.getElementById("rps")) return; const s = d.createElement("style"); s.id = "rps"; s.textContent = "html,html[data-nine][data-nine],html[data-look][data-look],body,html[data-look] body,html[data-nine] body,.fm{background:none!important}body>header{display:none!important}main{padding:0!important;max-width:none!important}html.solo #tab-files{margin:0!important}"; d.head.append(s); };
 
 // ---------- Aktionen: data-a="name" an einem Element ruft die eingetragene Funktion auf
-const acts = { close: () => close(), go: (e) => open(e.dataset.go, e), login: () => { location.href = "/auth/login"; } };
+const acts = { close: () => close(), go: (e) => open(e.dataset.go, e), login: () => {} };
 export const act = (o) => Object.assign(acts, o);
 const fire = (e, t) => { const el = t.closest?.("[data-a],[data-go]"); if (!el || el.disabled) return; const f = acts[el.dataset.a || "go"]; if (f) { e.preventDefault(); Promise.resolve(f(el, e)).catch((x) => toast(x.message, true)); } };
 document.addEventListener("click", (e) => { if (e.target.closest(".sl") && e.target.closest(".sl").dataset.moved) { delete e.target.closest(".sl").dataset.moved; return; } fire(e, e.target); });
