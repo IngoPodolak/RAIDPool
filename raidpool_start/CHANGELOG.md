@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.3
+- Uhr und Suche stehen immer mittig über der Leiste, auch wenn an einer Seite ein Fenster fixiert ist
+
 ## 0.13.2
 - Quellenzeile der Karte nennt nur die Luftbilder, die gerade zu sehen sind
 
