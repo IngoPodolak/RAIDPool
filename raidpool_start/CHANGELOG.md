@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.0
+- Marktplatz: alle Updates sind zu sehen und lassen sich einzeln oder zusammen starten, mit Fortschritt und Link zu den Neuerungen
+- Marktplatz: Kacheln lagen übereinander, das ist behoben. Gestoppte Apps lassen sich dort starten
+- Anmeldung: Fehlversuche von unterwegs sperren niemanden zu Hause aus, jede Adresse zählt für sich
+
 ## 0.15.1
 - Eingebettete Dashboards laden nur die Karten, die sie zeigen. Fehlt in einem Pop-up doch eine, kommt sie von selbst nach
 

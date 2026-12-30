@@ -347,8 +347,10 @@ def test_anmeldung_mit_passwort(tmp_path, monkeypatch):
         monkeypatch.setattr(server, "DATA", tmp_path)
         s = server.Start()
 
-        def ask(**d):
+        def ask(ip="", **d):
             class Q:
+                headers = {"CF-Connecting-IP": ip} if ip else {}
+
                 async def json(self):
                     return d
             return s.password(Q())
@@ -361,6 +363,10 @@ def test_anmeldung_mit_passwort(tmp_path, monkeypatch):
                 await ask(flow="../token", code="1")
             assert [(await ask(user="max", password="falsch")).status for _ in range(5)] == [400] * 4 + [429]
             assert (await ask(user="max", password="richtig")).status == 429
+            # Fehlversuche zu Hause und unterwegs sperren sich nicht gegenseitig, jede Adresse zählt für sich
+            assert [(await ask("203.0.113.5", user="max", password="falsch")).status for _ in range(6)] == [400] * 5 + [429]
+            assert (await ask("203.0.113.6", user="max", password="richtig")).status == 200
+            assert s.origin("203.0.113.6") == {"X-Forwarded-For": "203.0.113.6"} and not s.origin("")
         await r.cleanup()
     asyncio.run(go())
 

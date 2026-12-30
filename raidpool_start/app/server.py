@@ -8,6 +8,7 @@ import base64
 import gzip
 import hashlib
 import html
+import ipaddress
 import json
 import logging
 import os
@@ -28,7 +29,7 @@ from past import Past
 from sparsam import Sparsam
 from tube import Tube
 
-VERSION = "0.15.1"
+VERSION = "0.16.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -173,6 +174,7 @@ class Start:
         self.photo_gate = asyncio.Semaphore(3)
         self.photo_locks = {}
         self.packed = {}
+        self.trusted = True   # nimmt Home Assistant den weitergereichten Absender an?
         self.sparsam = Sparsam(self)
         self.tube = Tube(self, DATA / "tube")
         self.karte = Karte(self, DATA / "karte")
@@ -300,11 +302,26 @@ class Start:
         r.del_cookie("rps_state", path="/auth")
         raise r
 
+    @staticmethod
+    def outside(request):
+        """Absender, wenn die Anfrage über Cloudflare von unterwegs kommt, sonst leer."""
+        ip = request.headers.get("CF-Connecting-IP", "")
+        try:
+            return str(ipaddress.ip_address(ip)) if ip else ""
+        except ValueError:
+            return "?"
+
+    def origin(self, ip):
+        """Nennt Home Assistant den echten Absender, damit eine Sperre ihn trifft und nicht die Startseite."""
+        return {"X-Forwarded-For": ip} if ip and ip != "?" and self.trusted else {}
+
     async def password(self, request):
         """Eigener Anmeldebildschirm. Benutzername und Passwort gehen nur an Home Assistant und werden nie gespeichert."""
-        now = time.time()
-        self.fails = [t for t in self.fails if t > now - 300]
-        if len(self.fails) >= 4:   # vor der Sperre in Home Assistant bleiben, die sonst alle treffen würde
+        now, ip = time.time(), self.outside(request)
+        self.fails = [x for x in self.fails if x[0] > now - 3600]
+        near = [x for x in self.fails if bool(x[1]) == bool(ip) and x[0] > now - 300]
+        # Unterwegs zählt jede Adresse für sich, dazu alle zusammen. Wer von außen rät, sperrt niemanden zu Hause aus
+        if len(near) >= (12 if ip and self.trusted else 4) or (ip and sum(x[1] == ip for x in self.fails) >= 5):
             return web.json_response({"error": "Zu viele Versuche. Bitte warte ein paar Minuten."}, status=429)
         d = await request.json()
         me, url = self.o["base"] + "/", self.o["intern"] + "/auth/login_flow"
@@ -313,24 +330,30 @@ class Start:
                 raise ValueError("Ungültige Anfrage")
             send = {"code": str(d.get("code", ""))[:20]}
         else:
-            async with self.http.post(url, json={"client_id": me, "handler": ["homeassistant", None], "redirect_uri": me + "auth/callback"}) as r:
-                if r.status != 200:
-                    return web.json_response({"error": "Home Assistant nimmt hier keine Anmeldung an"}, status=502)
-                flow = (await r.json())["flow_id"]
+            ask = {"client_id": me, "handler": ["homeassistant", None], "redirect_uri": me + "auth/callback"}
+            for _ in range(2):
+                async with self.http.post(url, json=ask, headers=self.origin(ip)) as r:
+                    if r.status == 400 and ip and self.trusted:   # Home Assistant kennt die Startseite nicht als Vermittler
+                        self.trusted = False
+                        continue
+                    if r.status != 200:
+                        return web.json_response({"error": "Home Assistant nimmt hier keine Anmeldung an"}, status=502)
+                    flow = (await r.json())["flow_id"]
+                    break
             send = {"username": str(d.get("user", ""))[:200], "password": str(d.get("password", ""))[:1000]}
-        async with self.http.post(f"{url}/{flow}", json={"client_id": me, **send}) as r:
+        async with self.http.post(f"{url}/{flow}", json={"client_id": me, **send}, headers=self.origin(ip)) as r:
             if r.status != 200:
                 return web.json_response({"error": "Bitte noch einmal von vorn", "again": True}, status=400)
             j = await r.json()
         if j.get("type") == "form" and j.get("step_id") == "mfa" and not j.get("errors"):
             return web.json_response({"flow": j["flow_id"]})
         if j.get("type") != "create_entry":
-            self.fails.append(now)
+            self.fails.append((now, ip))
             return web.json_response({"error": "Der Code stimmt nicht" if "code" in send else "Benutzername oder Passwort stimmt nicht", "again": j.get("type") == "abort"}, status=400)
         async with self.http.post(self.o["intern"] + "/auth/token", data={"grant_type": "authorization_code", "code": j["result"], "client_id": me}) as r:
             r.raise_for_status()
             t = await r.json()
-        self.fails.clear()
+        self.fails = [x for x in self.fails if x[1] != ip]
         r = web.json_response({"ok": True})
         self.remember(r, t)
         return r
