@@ -55,7 +55,7 @@ object Art {
     fun move(x: Maneuver, s: Int = 128, col: Int = Color.WHITE): Bitmap {
         val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888); val c = Canvas(b); val p = paint(col); val f = s.toFloat(); val u = f / 24
         when (x.kind) {
-            Kind.ARRIVE, Kind.ARRIVE_L, Kind.ARRIVE_R -> {
+            Kind.ARRIVE, Kind.ARRIVE_L, Kind.ARRIVE_R, Kind.STOP -> {
                 val path = Path().apply { moveTo(12 * u, 22 * u); cubicTo(12 * u, 22 * u, 19 * u, 14 * u, 19 * u, 9 * u); arcTo(RectF(5 * u, 2 * u, 19 * u, 16 * u), 0f, -180f); cubicTo(5 * u, 14 * u, 12 * u, 22 * u, 12 * u, 22 * u); close(); addCircle(12 * u, 9 * u, 2.8f * u, Path.Direction.CW); fillType = Path.FillType.EVEN_ODD }
                 c.drawPath(path, p)
             }
@@ -140,6 +140,9 @@ object Art {
     }
 
     fun pin(l: String, col: Int, s: Int = 84): Bitmap { val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888); val c = Canvas(b); val m = s / 2f; c.drawCircle(m, m, m * .94f, paint(Color.WHITE)); c.drawCircle(m, m, m * .82f, paint(col)); val t = text(Color.WHITE, s * .42f); t.textAlign = Paint.Align.CENTER; c.drawText(l, m, m + s * .15f, t); return b }
+    /** Runder Punkt mit Symbol für Orte in der Nähe. */
+    fun glyph(x: android.content.Context, id: Int, s: Int = 80): Bitmap { val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888); val c = Canvas(b); val m = s / 2f; c.drawCircle(m, m, m * .94f, paint(Color.WHITE)); c.drawCircle(m, m, m * .82f, paint(Near.color(id)))
+        x.getDrawable(id)?.mutate()?.run { setTint(Color.WHITE); val q = (s * .25f).toInt(); setBounds(q, q, s - q, s - q); draw(c) }; return b }
     fun me(s: Int = 120): Bitmap { val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888); val c = Canvas(b); val u = s / 24f
         fun p(k: Float) = Path().apply { moveTo(12 * u, (12 - 10 * k) * u); lineTo((12 + 8 * k) * u, (12 + 9 * k) * u); lineTo(12 * u, (12 + 5 * k) * u); lineTo((12 - 8 * k) * u, (12 + 9 * k) * u); close() }
         c.drawPath(p(1f), paint(Color.WHITE).apply { setShadowLayer(3 * u, 0f, u, 0x99000000.toInt()) }); c.drawPath(p(.72f), paint(0xFF2F7BF0.toInt())); return b }

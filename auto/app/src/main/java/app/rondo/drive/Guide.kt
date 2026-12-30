@@ -78,11 +78,11 @@ object Speech {
             Kind.EXIT_R, Kind.EXIT_L -> (if (x.exit.isNotBlank()) "die Ausfahrt ${x.exit}" else if (x.kind == Kind.EXIT_L) "die Ausfahrt links" else "die Ausfahrt") + (if (long) to(x) else "") + " nehmen"
             Kind.MERGE -> "auffahren$o"
             Kind.ROUNDABOUT -> if (x.ring > 0) "im Kreisverkehr die ${nth.getOrElse(x.ring) { "${x.ring}." }} Ausfahrt nehmen" else "in den Kreisverkehr fahren"
-            Kind.FERRY -> "auf die Fähre fahren"; Kind.ARRIVE -> "ist das Ziel erreicht"; Kind.ARRIVE_R -> "liegt das Ziel rechts"; Kind.ARRIVE_L -> "liegt das Ziel links"
+            Kind.FERRY -> "auf die Fähre fahren"; Kind.ARRIVE -> "ist das Ziel erreicht"; Kind.ARRIVE_R -> "liegt das Ziel rechts"; Kind.ARRIVE_L -> "liegt das Ziel links"; Kind.STOP -> "kommt der Zwischenstopp"
         }
     }
     fun now(x: Maneuver, l: List<Lane>) = when (x.kind) {
-        Kind.ARRIVE -> "Du hast dein Ziel erreicht"; Kind.ARRIVE_R -> "Dein Ziel liegt rechts"; Kind.ARRIVE_L -> "Dein Ziel liegt links"; Kind.UTURN -> "Bitte wenden"
+        Kind.ARRIVE -> "Du hast dein Ziel erreicht"; Kind.ARRIVE_R -> "Dein Ziel liegt rechts"; Kind.ARRIVE_L -> "Dein Ziel liegt links"; Kind.UTURN -> "Bitte wenden"; Kind.STOP -> "Zwischenstopp erreicht"
         else -> "Jetzt " + act(x, true)
     }
     fun lanes(l: List<Lane>): String {
@@ -97,6 +97,7 @@ object Speech {
     /** Kurztext für die Abbiegekarte. */
     fun cue(x: Maneuver): String = when {
         x.kind in Routing.ARR -> "Ziel"
+        x.kind == Kind.STOP -> "Zwischenstopp"
         x.kind == Kind.EXIT_R || x.kind == Kind.EXIT_L -> listOf(if (x.exit.isNotBlank()) "Ausfahrt ${x.exit}" else "Ausfahrt", x.toward.ifBlank { x.road }).filter { it.isNotBlank() }.joinToString(", ")
         x.toward.isNotBlank() && x.motorway -> x.toward
         x.road.isNotBlank() -> x.road

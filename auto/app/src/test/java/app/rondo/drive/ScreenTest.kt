@@ -37,7 +37,7 @@ class ScreenTest {
 
     @Test fun alleSeiten() {
         fun ok(s: Screen) = s.onGetTemplate()
-        ok(MainScreen(car, null)); ok(GoalScreen(car)); ok(FindScreen(car)); ok(PeopleScreen(car)); ok(HouseScreen(car)); ok(ChargeScreen(car)); ok(AskScreen(car, "Garage: öffnen?") { }); ok(RouteScreen(car))
+        ok(MainScreen(car, null)); ok(GoalScreen(car)); ok(FindScreen(car)); ok(PeopleScreen(car)); ok(HouseScreen(car)); ok(ChargeScreen(car)); ok(AskScreen(car, "Garage: öffnen?") { }); ok(RouteScreen(car)); ok(StopScreen(car)); ok(StopScreen(car, true)); ok(HaltScreen(car, Stops.MARKET))
         Store.setPlaces("fav", listOf(Place("Büro", "Beispielweg 1", b))); ok(GoalScreen(car))
     }
     @Test fun fahrt() {

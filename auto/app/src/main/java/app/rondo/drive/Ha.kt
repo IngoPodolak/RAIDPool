@@ -69,10 +69,18 @@ object Ha {
 
     fun people(): List<Entity> { val own = states.values.filter { it.domain == "person" }.map { it.attr.optString("source") }.toSet()
         return states.values.filter { it.at != null && (it.domain == "person" || it.domain == "device_tracker" && it.id !in own) && it.id !in Store.list("hide") }.sortedWith(compareBy({ it.domain != "person" }, { it.name })) }
-    fun home(): Place? = states["zone.home"]?.at?.let { Place("Zuhause", "", it) }
+    fun home(): Place? = Store.spot("home") ?: states["zone.home"]?.at?.let { Place("Zuhause", "", it) }
 
     /** Ladeplanung: Die Rollen lassen sich in den Einstellungen zuordnen; hier nur ein Vorschlag nach Namen. */
     val ROLES = linkedMapOf("soc" to "Akkustand", "start" to "Geplanter Start", "end" to "Geplantes Ende", "price" to "Strompreis jetzt", "now" to "Taste „Jetzt laden“", "cheap" to "Taste „Wenn günstig“", "stop" to "Taste „Laden beenden“")
+    /** Akkustand am Ziel in Prozent, wenn Akkugröße und Verbrauch eingetragen sind. */
+    fun after(m: Double): Int? { val s = role("soc")?.state?.toDoubleOrNull() ?: return null; val cap = Store.num("car.kwh"); val use = Store.num("car.use"); return if (cap <= 0 || use <= 0) null else Math.round(s - m / 1000 * use / cap).toInt() }
+    /** Preise der nächsten Stunden, falls der Preissensor sie als Liste mitliefert: Beginn und Preis. */
+    fun prices(): List<Pair<Long, Double>> = prices(role("price")?.attr)
+    fun prices(a: JSONObject?): List<Pair<Long, Double>> { if (a == null) return emptyList(); val out = java.util.TreeMap<Long, Double>()
+        for (k in a.keys()) { val l = a.optJSONArray(k) ?: continue; for (o in l.objs()) { val s = o.keys().asSequence().firstOrNull { it.contains("start", true) || it == "from" || it == "time" } ?: continue; val v = o.keys().asSequence().firstOrNull { Regex("price|value|total", RegexOption.IGNORE_CASE).containsMatchIn(it) && !o.optDouble(it).isNaN() } ?: continue
+            val t = try { java.time.OffsetDateTime.parse(o.optString(s).replace(' ', 'T')).toInstant().toEpochMilli() } catch (_: Exception) { continue }; out[t] = o.optDouble(v) } }
+        return out.toList() }
     fun role(r: String): Entity? = states[Store.get("charge.$r")]
     private fun guess() {
         fun find(r: String, d: Set<String>, re: String) { if (Store.get("charge.$r").isEmpty()) states.values.firstOrNull { it.domain in d && Regex(re, RegexOption.IGNORE_CASE).containsMatchIn(it.id + " " + it.name) }?.let { Store.set("charge.$r", it.id) } }

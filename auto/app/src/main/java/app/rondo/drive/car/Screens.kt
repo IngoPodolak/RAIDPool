@@ -40,7 +40,8 @@ class MainScreen(c: CarContext, private val stage: Stage?) : Live(c) {
         val fast = Drive.faster
         if (on && fast != null) s.addAction(Cards.act("${Units.time(fast.second)} schneller") { Drive.takeFaster() }).addAction(Cards.act(carContext, R.drawable.ic_close) { Drive.leaveFaster() })
         else { if (!on) s.addAction(Cards.act(carContext, R.drawable.ic_search) { go(GoalScreen(carContext)) })
-            s.addAction(Cards.act(carContext, R.drawable.ic_home) { go(HouseScreen(carContext)) }).addAction(Cards.act(carContext, R.drawable.ic_charge) { go(ChargeScreen(carContext)) })
+            if (on) s.addAction(Cards.act(carContext, R.drawable.ic_stop_add) { go(StopScreen(carContext)) })
+            s.addAction(Cards.act(carContext, R.drawable.ic_home) { go(HouseScreen(carContext)) }); if (!on) s.addAction(Cards.act(carContext, R.drawable.ic_charge) { go(ChargeScreen(carContext)) })
             if (on) { s.addAction(Cards.act(carContext, if (Store.voice) R.drawable.ic_sound else R.drawable.ic_mute) { Store.voice = !Store.voice; invalidate() }); s.addAction(Cards.act("Beenden") { Drive.stop() }) } else s.addAction(Cards.act(carContext, R.drawable.ic_people) { go(PeopleScreen(carContext)) }) }
         b.setActionStrip(s.build())
         b.setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN).addAction(Cards.act(carContext, R.drawable.ic_locate) { stage?.host?.let { h -> if (!h.follow && Store.look != Look.ROUTE) h.center() else { val l = Look.values().filter { it != Look.ROUTE || Drive.route != null }; val n = l[(l.indexOf(Store.look) + 1) % l.size]; h.look(n); toast(n.title) } } }).addAction(Cards.act(carContext, R.drawable.ic_plus) { stage?.host?.zoomStep(.8) }).addAction(Cards.act(carContext, R.drawable.ic_minus) { stage?.host?.zoomStep(-.8) }).build())
@@ -96,6 +97,26 @@ class RouteScreen(c: CarContext) : Live(c) {
     init { lifecycle.addObserver(object : DefaultLifecycleObserver { override fun onDestroy(owner: LifecycleOwner) { if (Drive.guide == null && Drive.target != null) Drive.stop() } }) }
 }
 
+/** Zwischenstopp: erst die Art, dann die nächsten drei an der Strecke. */
+class StopScreen(c: CarContext, private val food: Boolean = false) : Live(c, 60000) {
+    override fun onGetTemplate(): Template {
+        val l = ItemList.Builder(); fun add(n: String, i: Int, f: () -> Unit) { l.addItem(GridItem.Builder().setTitle(n).setImage(Cards.icon(carContext, i, CarColor.BLUE), GridItem.IMAGE_TYPE_ICON).setOnClickListener { f() }.build()) }
+        fun add(s: Stops.Sort) = add(s.name, s.icon) { go(HaltScreen(carContext, s)) }
+        if (food) (listOf(Stops.ANY) + Stops.FOOD).take(limit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID)).forEach { add(it) }
+        else { Stops.WC.forEach { add(it) }; add("Essen", R.drawable.ic_food) { go(StopScreen(carContext, true)) }; add(Stops.MARKET); Stops.MORE.forEach { add(it) } }
+        return GridTemplate.Builder().setTitle(if (food) "Essen an der Strecke" else "Zwischenstopp").setHeaderAction(Action.BACK).setSingleList(l.build()).build()
+    }
+}
+class HaltScreen(c: CarContext, private val s: Stops.Sort) : Live(c, Long.MAX_VALUE) {
+    private var hits: List<Halt>? = null; private var bad = false
+    init { val r = Drive.route; val m = Drive.now?.m ?: 0.0; if (r == null) hits = emptyList() else Drive.back { val h = try { Stops.find(s, r, m) } catch (_: Exception) { bad = true; emptyList() }; Drive.ui { hits = h; invalidate() } } }
+    override fun onGetTemplate(): Template {
+        val b = ListTemplate.Builder().setTitle(s.name).setHeaderAction(Action.BACK); val h = hits ?: return b.setLoading(true).build(); val l = ItemList.Builder()
+        for (x in h) l.addItem(Row.Builder().setTitle(x.place.name).addText(Stops.ahead(x)).addText(listOfNotNull(Stops.extra(x), x.open?.second ?: x.place.more["info"]).joinToString(", ")).setImage(Cards.icon(carContext, s.icon, CarColor.BLUE)).setOnClickListener { Drive.addStop(x.place); screenManager.popToRoot() }.build())
+        return b.setSingleList(l.setNoItemsMessage(if (bad) "Die Suche hat gerade nicht geklappt" else "Auf der weiteren Strecke gibt es nichts Passendes").build()).build()
+    }
+}
+
 class PeopleScreen(c: CarContext) : Live(c, 25000) {
     override fun onGetTemplate(): Template {
         val f = Drive.fix?.at; val l = ItemList.Builder()
@@ -107,8 +128,8 @@ class PeopleScreen(c: CarContext) : Live(c, 25000) {
 }
 
 class HouseScreen(c: CarContext) : Live(c, 5000) {
-    private fun pic(e: Entity) = when (e.domain) { "light" -> R.drawable.ic_light; "lock" -> R.drawable.ic_lock; "cover" -> if (e.risky) R.drawable.ic_garage else R.drawable.ic_cover; "climate" -> R.drawable.ic_thermo; "script", "button", "input_button" -> R.drawable.ic_script; "scene" -> R.drawable.ic_scene; "fan" -> R.drawable.ic_fan; else -> R.drawable.ic_switch }
-    private fun say(e: Entity) = when (e.state) { "on" -> "An"; "off" -> "Aus"; "open" -> "Offen"; "closed" -> "Zu"; "locked" -> "Verriegelt"; "unlocked" -> "Offen"; "opening" -> "Öffnet"; "closing" -> "Schließt"; "unavailable" -> "Nicht erreichbar"; "heat" -> "Heizt"; "cool" -> "Kühlt"; else -> if (e.domain in setOf("script", "scene", "button", "input_button")) "Tippen" else e.state.ifEmpty { "Bereit" } }
+    private fun pic(e: Entity) = House.pic(e)
+    private fun say(e: Entity) = House.say(e)
     private fun tap(e: Entity) { Drive.back { try { Ha.tap(e); Thread.sleep(700); Ha.refresh(); Drive.ui { invalidate() } } catch (x: Exception) { Drive.ui { toast(x.message ?: "Das hat nicht geklappt") } } } }
     override fun onGetTemplate(): Template {
         val b = GridTemplate.Builder().setTitle("Haus").setHeaderAction(Action.BACK); val l = ItemList.Builder()

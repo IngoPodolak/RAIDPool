@@ -11,7 +11,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 data class P(val lon: Double, val lat: Double)
-data class Place(val name: String, val sub: String, val at: P, val country: String = "")
+data class Place(val name: String, val sub: String, val at: P, val country: String = "", val more: Map<String, String> = emptyMap())
 
 object Geo {
     fun dist(a: P, b: P): Double {
@@ -39,7 +39,7 @@ object Geo {
     }
 }
 
-enum class Kind { DEPART, STRAIGHT, SLIGHT_R, RIGHT, SHARP_R, UTURN, SHARP_L, LEFT, SLIGHT_L, KEEP_R, KEEP_L, EXIT_R, EXIT_L, MERGE, ROUNDABOUT, FERRY, ARRIVE, ARRIVE_R, ARRIVE_L }
+enum class Kind { DEPART, STRAIGHT, SLIGHT_R, RIGHT, SHARP_R, UTURN, SHARP_L, LEFT, SLIGHT_L, KEEP_R, KEEP_L, EXIT_R, EXIT_L, MERGE, ROUNDABOUT, FERRY, ARRIVE, ARRIVE_R, ARRIVE_L, STOP }
 
 /** Pfeilrichtungen auf der Fahrbahn. */
 enum class Dir { UTURN_L, SHARP_L, LEFT, SLIGHT_L, STRAIGHT, SLIGHT_R, RIGHT, SHARP_R, UTURN_R }

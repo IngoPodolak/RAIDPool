@@ -8,7 +8,7 @@ import org.maplibre.android.MapLibre
 
 class App : Application() {
     override fun onCreate() {
-        super.onCreate(); Store.init(this); Drive.init(this)
+        super.onCreate(); Store.init(this); Drive.init(this); Pods.init(this)
         try { MapLibre.getInstance(this) } catch (_: Throwable) { }    // in Tests ohne Grafikteil
     }
 }
@@ -31,6 +31,15 @@ object Store {
     var design get() = get("design", "auto"); set(v) = set("design", v)
     var style get() = get("style", "auto"); set(v) = set("style", v)
     var traffic get() = get("traffic", "1") == "1"; set(v) = set("traffic", if (v) "1" else "0")
+    fun flag(k: String, d: Boolean = true) = get(k, if (d) "1" else "0") == "1"
+    fun setFlag(k: String, v: Boolean) = set(k, if (v) "1" else "0")
+    val avoid get() = list("avoid").toSet()
+    fun num(k: String) = get(k).replace(',', '.').toDoubleOrNull() ?: 0.0
+    /** Zuhause, Büro und Parkplatz: je ein Ort. */
+    fun spot(k: String) = places("spot.$k").firstOrNull()
+    fun setSpot(k: String, p: Place?) = setPlaces("spot.$k", listOfNotNull(p))
+    fun fav(p: Place) = places("fav").any { Geo.dist(it.at, p.at) < 25 }
+    fun flip(p: Place) = setPlaces("fav", if (fav(p)) places("fav").filter { Geo.dist(it.at, p.at) >= 25 } else places("fav") + p)
     fun dark(night: Boolean) = when (design) { "hell" -> false; "dunkel", "oled" -> true; else -> night }
 
     fun list(k: String): List<String> = try { JSONArray(get(k, "[]")).strs() } catch (_: Exception) { emptyList() }

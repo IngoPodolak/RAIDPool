@@ -36,7 +36,7 @@ object Cards {
         Kind.DEPART -> CarMove.TYPE_DEPART; Kind.STRAIGHT -> CarMove.TYPE_STRAIGHT; Kind.SLIGHT_R -> CarMove.TYPE_TURN_SLIGHT_RIGHT; Kind.RIGHT -> CarMove.TYPE_TURN_NORMAL_RIGHT; Kind.SHARP_R -> CarMove.TYPE_TURN_SHARP_RIGHT
         Kind.UTURN -> CarMove.TYPE_U_TURN_LEFT; Kind.SHARP_L -> CarMove.TYPE_TURN_SHARP_LEFT; Kind.LEFT -> CarMove.TYPE_TURN_NORMAL_LEFT; Kind.SLIGHT_L -> CarMove.TYPE_TURN_SLIGHT_LEFT; Kind.KEEP_R -> CarMove.TYPE_KEEP_RIGHT; Kind.KEEP_L -> CarMove.TYPE_KEEP_LEFT
         Kind.EXIT_R -> CarMove.TYPE_OFF_RAMP_NORMAL_RIGHT; Kind.EXIT_L -> CarMove.TYPE_OFF_RAMP_NORMAL_LEFT; Kind.MERGE -> CarMove.TYPE_MERGE_SIDE_UNSPECIFIED; Kind.ROUNDABOUT -> if (x.ring > 0) CarMove.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW else CarMove.TYPE_ROUNDABOUT_ENTER_CCW
-        Kind.FERRY -> CarMove.TYPE_FERRY_BOAT; Kind.ARRIVE -> CarMove.TYPE_DESTINATION; Kind.ARRIVE_R -> CarMove.TYPE_DESTINATION_RIGHT; Kind.ARRIVE_L -> CarMove.TYPE_DESTINATION_LEFT }
+        Kind.FERRY -> CarMove.TYPE_FERRY_BOAT; Kind.ARRIVE -> CarMove.TYPE_DESTINATION; Kind.ARRIVE_R -> CarMove.TYPE_DESTINATION_RIGHT; Kind.ARRIVE_L -> CarMove.TYPE_DESTINATION_LEFT; Kind.STOP -> CarMove.TYPE_DESTINATION }
 
     fun step(x: Maneuver, lanes: List<Lane> = emptyList()): Step {
         val m = CarMove.Builder(type(x)).setIcon(icon(Art.move(x))); if (type(x) == CarMove.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW) m.setRoundaboutExitNumber(x.ring)

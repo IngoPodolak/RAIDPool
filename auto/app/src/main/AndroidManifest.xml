@@ -9,7 +9,11 @@
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES"/>
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE"/>
 
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+
     <queries>
+        <package android:name="com.google.android.apps.youtube.music"/>
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
     </queries>
 
@@ -33,10 +37,19 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
-        <activity android:name=".SetupActivity" android:exported="false" android:label="Einstellungen"/>
+        <activity android:name=".SetupActivity" android:exported="false" android:label="Einstellungen" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboardHidden"/>
         <activity android:name=".LoginActivity" android:exported="false" android:label="Anmelden"/>
 
         <service android:name=".DriveService" android:exported="false" android:foregroundServiceType="location"/>
+        <service android:name=".PodService" android:exported="true" android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService"/>
+                <action android:name="android.media.browse.MediaBrowserService"/>
+            </intent-filter>
+        </service>
+        <service android:name=".Remote" android:exported="true" android:label="Musik in Rondo Drive" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+        </service>
         <service android:name=".car.CarService" android:exported="true" android:foregroundServiceType="location">
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService"/>

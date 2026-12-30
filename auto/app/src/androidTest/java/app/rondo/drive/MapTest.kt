@@ -41,12 +41,23 @@ class MapTest {
         ins.runOnMainSync { host.destroy(); p.dismiss(); Drive.stop() }
     }
     @Test fun handyBild() {
-        val a = ins.startActivitySync(android.content.Intent(ctx, DriveActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("still", true)); Thread.sleep(3000)
-        val r = Routing.find(P(5.0890, 52.0700), P(5.2200, 52.1600), null, "", 2).first()
-        ins.runOnMainSync { Store.voice = false; Drive.demo(r, Place("Ziel", "", r.pts.last()), Fix(r.at(900.0), r.bearing(900.0), 47.0, System.currentTimeMillis()), "NL") }; Thread.sleep(15000)
-        File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }.let { File(it, "handy.png").outputStream().use { o -> ins.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, o) } }
-        ins.runOnMainSync { Drive.stop(); a.finish() }
-        val s = ins.startActivitySync(android.content.Intent(ctx, SetupActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(2500)
-        File(File(ctx.getExternalFilesDir(null), "shots"), "einstellungen.png").outputStream().use { o -> ins.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, o) }; ins.runOnMainSync { s.finish() }
+        val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }; fun snap(n: String, wait: Long) { Thread.sleep(wait); File(dir, "$n.png").outputStream().use { o -> ins.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, o) } }
+        val from = P(5.0890, 52.0700); val to = P(5.2200, 52.1600); val goal = Place("Ziel", "Beispielstadt", to); val l = Routing.find(from, to, null, "", 2); val r = l.first(); fun main(f: () -> Unit) = ins.runOnMainSync { f() }; fun back() { ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) }
+        main { Store.voice = false; Store.design = "hell"; Drive.place(Fix(from, 40.0, 0.0, System.currentTimeMillis()), Place("Zuhause", "", to) to r); Store.setPlaces("fav", listOf(goal)); Store.setPlaces("last", listOf(Place("Bahnhof", "Beispielstadt", to))) }
+        val a = ins.startActivitySync(android.content.Intent(ctx, DriveActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("still", true)) as DriveActivity
+        snap("h01-start", 14000); main { a.demo("search") }; snap("h02-suche", 2500); main { a.demo("start"); a.demo("place", goal) }; snap("h03-ort", 9000)
+        main { a.demo("start"); Drive.offer(l, goal, Fix(from, 40.0, 0.0, System.currentTimeMillis())) }; snap("h04-route", 6000)
+        main { Drive.demo(r, goal, Fix(r.at(900.0), r.bearing(900.0), 47.0, System.currentTimeMillis()), "NL") }; snap("h05-navigation", 9000)
+        main { a.demo("stops") }; snap("h06-stopps", 2500); back(); Thread.sleep(800); main { a.demo("food") }; snap("h07-essen", 2500); back(); Thread.sleep(800)
+        main { fun h(n: String, k: Double, x: Double) = Halt(Place(n, "", r.at(k)), k, k / 25, x * 14, x, true, null); a.demo("halts", null, listOf(h("Rastplatz Birkenhain", 3000.0, 20.0), h("Autohof Nord", 6000.0, 130.0), h("Rastplatz Seeblick", 9000.0, 60.0))) }; snap("h08-halte", 5000); back(); Thread.sleep(1500)
+        main { a.demo("trip") }; snap("h09-fahrt", 2500); back(); Thread.sleep(800); main { Store.design = "dunkel"; a.demo("layers") }; snap("h10-karte", 2500); back(); Thread.sleep(800)
+        main { Drive.stop(); a.demo("1") }; snap("h11-haus", 2500); main { a.demo("2") }; snap("h12-musik", 2500); main { a.demo("3") }; snap("h13-gemerkt", 2500); main { a.finish(); Store.design = "hell" }
+        for (p in listOf("", "aussehen", "blitzer", "konten")) { val s = ins.startActivitySync(android.content.Intent(ctx, SetupActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("page", p)); snap("h2-${p.ifEmpty { "einstellungen" }}", 2000); main { s.finish() } }
+    }
+    /** Zwischenstopps mit echten Kartendaten auf einer Autobahnstrecke; zeigt nur, was gefunden wird. */
+    @Test fun stoppsEcht() {
+        val r = Routing.find(P(9.9690, 51.5200), P(9.6700, 50.5500), null, "", 0).first(); println("Route Stopps ${r.length.toInt()} m"); var n = 0
+        for (s in Stops.WC + Stops.ANY + Stops.FOOD.take(2) + Stops.MARKET + Stops.MORE) { val l = try { Stops.find(s, r, 0.0) } catch (e: Exception) { println("Route Stopps ${s.name}: ${e.message}"); continue }; n += l.size; println("Route Stopps ${s.name}: " + l.joinToString(" | ") { "${it.place.name}, ${Stops.ahead(it)}, ${Stops.extra(it)}, genau=${it.exact}, ${it.open?.second ?: ""}" }); assertTrue(l.size <= 3); assertEquals(l.map { it.seconds }.sorted(), l.map { it.seconds }) }
+        println("Route Stopps gesamt $n")
     }
 }

@@ -32,6 +32,10 @@ class MapHost(private val c: Context, phone: Boolean, private var night: Boolean
     /** Wird gerufen, wenn sich Drehung oder Verfolgung ändern (für Kompass und „Zentrieren“). */
     var moved: (() -> Unit)? = null
     var held: ((P) -> Unit)? = null
+    /** Angetippt: ein Ort auf der Karte (Name und Stelle), ein eigener Punkt oder null für die leere Karte. */
+    var tapped: ((Place?) -> Unit)? = null
+    var spots: List<Pair<Place, Int>> = emptyList(); set(v) { field = v; pins = ""; if (style != null) drawPins() }
+    var chosen: Place? = null; set(v) { field = v; pins = ""; if (style != null) drawPins(); v?.let { show(listOf(it.at)) } }
     val bearing get() = map?.cameraPosition?.bearing ?: 0.0
     val view = FrameLayout(c)
     val hud = Hud(c, phone)
@@ -50,6 +54,7 @@ class MapHost(private val c: Context, phone: Boolean, private var night: Boolean
         mapView.getMapAsync { m -> map = m; m.uiSettings.isAttributionEnabled = phone; m.setMaxPitchPreference(60.0)
             m.addOnMoveListener(object : MapLibreMap.OnMoveListener { override fun onMoveBegin(d: org.maplibre.android.gestures.MoveGestureDetector) { follow = false }; override fun onMove(d: org.maplibre.android.gestures.MoveGestureDetector) {}; override fun onMoveEnd(d: org.maplibre.android.gestures.MoveGestureDetector) {} })
             m.addOnCameraMoveListener { moved?.invoke() }; m.addOnMapLongClickListener { p -> held?.invoke(P(p.longitude, p.latitude)); held != null }
+            m.addOnMapClickListener { p -> val f = tapped; if (f == null) false else { f(hit(m, p)); true } }
             load() }
         mapView.addOnDidFinishRenderingMapListener { full -> if (full && style != null) ready = true }
         Drive.add(this)
@@ -62,6 +67,14 @@ class MapHost(private val c: Context, phone: Boolean, private var night: Boolean
     fun look(l: Look) { Store.look = l; if (l == Look.ROUTE && Drive.route != null) whole() else center() }
     private fun whole() { val r = Drive.route ?: return; follow = false; glide?.cancel(); frame(r.part((Drive.now?.m ?: 0.0).coerceAtMost(r.length - 1), r.length)) }
     fun north() { val m = map ?: return; if (follow) look(if (Store.look == Look.NORTH) Look.DRIVE else Look.NORTH) else m.easeCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).tilt(0.0).build()), 400) }
+    private fun hit(m: MapLibreMap, p: LatLng): Place? { val s = m.projection.toScreenLocation(p); val e = 22 * c.resources.displayMetrics.density; val box = android.graphics.RectF(s.x - e, s.y - e, s.x + e, s.y + e)
+        m.queryRenderedFeatures(box, "pins").firstNotNullOfOrNull { f -> f.getStringProperty("k") }?.let { k -> own[k]?.let { return it } }
+        val poi = style?.layers?.filter { it is SymbolLayer && it.id.startsWith("poi") }?.map { it.id }?.toTypedArray() ?: return null; if (poi.isEmpty()) return null
+        val f = m.queryRenderedFeatures(box, *poi).firstOrNull { it.hasProperty("name") } ?: return null; val g = f.geometry() as? Point ?: return null
+        return Place(f.getStringProperty("name"), "", P(g.longitude(), g.latitude())) }
+    private val own = HashMap<String, Place>()
+    /** Punkte zeigen, ohne der eigenen Position zu folgen. */
+    fun show(l: List<P>) { follow = false; glide?.cancel(); if (l.size > 1) frame(l) else l.firstOrNull()?.let { p -> val q = pad(false); map?.easeCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(p.lat, p.lon)).zoom(15.5).tilt(0.0).bearing(0.0).padding(q[0], q[1], q[2], q[3]).build()), 600) } }
     fun area(r: Rect) { hud.area = Rect(r); hud.invalidate(); seen = -1; changed() }
 
     private fun sheet() = Store.style.takeIf { it in STYLES.keys && it != "auto" } ?: if (dark) "dark" else "liberty"
@@ -111,13 +124,16 @@ class MapHost(private val c: Context, phone: Boolean, private var night: Boolean
 
     private fun drawPins() {
         val s = style ?: return; val list = ArrayList<Triple<String, P, String>>(); val key = StringBuilder()
-        for (e in Ha.people().take(40)) { val car = e.domain != "person" && Regex("car|auto|bmw|cupra|tesla|vw|audi", RegexOption.IGNORE_CASE).containsMatchIn(e.id); val l = e.name.take(1).uppercase(); val i = if (car) "car" else "p-${e.name}"
-            if (s.getImage(i) == null) s.addImage(i, Art.pin(if (car) "🚗" else l, if (car) 0xFF23272E.toInt() else Art.tint(e.name))); list += Triple(i, e.at!!, e.id) }
+        if (Store.flag("m.people")) for (e in Ha.people().take(40)) { val car = e.domain != "person" && Regex("car|auto|bmw|cupra|tesla|vw|audi", RegexOption.IGNORE_CASE).containsMatchIn(e.id); val l = e.name.take(1).uppercase(); val i = if (car) "car" else "p-${e.name}"
+            if (s.getImage(i) == null) s.addImage(i, Art.pin(if (car) "🚗" else l, if (car) 0xFF23272E.toInt() else Art.tint(e.name))); list += Triple(i, e.at!!, e.id); own[e.id] = Place(e.name, "Teilt den Standort", e.at!!) }
         val f = Drive.fix; val driving = Drive.guide != null || (f?.kmh ?: 0.0) > 5
-        if (f != null && (CamRules.mode(Drive.land, Store.camOwn) == CamRules.Mode.ON || !driving && Drive.land != "CH" && Drive.land != "FR")) for (x in Drive.roads.around(f.at)) { val i = "b${x.kmh}"; if (s.getImage(i) == null) s.addImage(i, Art.pin(if (x.kmh > 0) "${x.kmh}" else "B", 0xFFE5473F.toInt(), 76)); list += Triple(i, x.at, "${x.id}") }
+        if (f != null && Store.flag("m.cam") && (CamRules.mode(Drive.land, Store.camOwn) == CamRules.Mode.ON || !driving && Drive.land != "CH" && Drive.land != "FR")) for (x in Drive.roads.around(f.at)) { val i = "b${x.kmh}"; if (s.getImage(i) == null) s.addImage(i, Art.pin(if (x.kmh > 0) "${x.kmh}" else "B", 0xFFE5473F.toInt(), 76)); list += Triple(i, x.at, "${x.id}") }
+        for ((p, i) in spots.take(40)) { val n = "s$i"; if (s.getImage(n) == null) s.addImage(n, Art.glyph(c, i)); list += Triple(n, p.at, "n/${p.name}/${p.at.lon}"); own["n/${p.name}/${p.at.lon}"] = p }
+        chosen?.let { if (s.getImage("pick") == null) s.addImage("pick", Art.pin("●", 0xFFE5473F.toInt(), 96)); list += Triple("pick", it.at, "pick"); own["pick"] = it }
+        for (p in Drive.stops) { if (s.getImage("halt") == null) s.addImage("halt", Art.pin("+", 0xFF8C6BF0.toInt(), 80)); list += Triple("halt", p.at, "halt${p.name}") }
         Drive.target?.let { if (s.getImage("goal") == null) s.addImage("goal", Art.pin("Z", 0xFF2FAE66.toInt(), 92)); list += Triple("goal", it.at, "goal") }
         list.forEach { key.append(it.third).append(it.second.hashCode()) }; if (key.toString() == pins) return; pins = key.toString()
-        src("pins")?.setGeoJson(FeatureCollection.fromFeatures(list.map { Feature.fromGeometry(Point.fromLngLat(it.second.lon, it.second.lat)).apply { addStringProperty("i", it.first) } }))
+        src("pins")?.setGeoJson(FeatureCollection.fromFeatures(list.map { Feature.fromGeometry(Point.fromLngLat(it.second.lon, it.second.lat)).apply { addStringProperty("i", it.first); addStringProperty("k", it.third) } }))
     }
 
     private fun zoom(f: Fix): Double { val n = Drive.now; val v = f.kmh

@@ -93,6 +93,8 @@ object Places {
         if (near != null) u.addQueryParameter("lon", "%.2f".format(java.util.Locale.US, near.lon)).addQueryParameter("lat", "%.2f".format(java.util.Locale.US, near.lat))
         return parse(Net.text(Request.Builder().url(u.build()).build()))
     }
+    /** Adresse zu einem Punkt auf der Karte. */
+    fun what(p: P): Place? = parse(Net.text(Request.Builder().url("$U/reverse?lang=de&limit=1&lon=${"%.5f".format(java.util.Locale.US, p.lon)}&lat=${"%.5f".format(java.util.Locale.US, p.lat)}").build())).firstOrNull()?.copy(at = p)
     fun land(p: P): String = parse(Net.text(Request.Builder().url("$U/reverse?lang=de&limit=1&lon=${"%.4f".format(java.util.Locale.US, p.lon)}&lat=${"%.4f".format(java.util.Locale.US, p.lat)}").build())).firstOrNull()?.country ?: ""
     fun parse(t: String) = JSONObject(t).optJSONArray("features").objs().map { f ->
         val p = f.optJSONObject("properties") ?: JSONObject(); val c = f.getJSONObject("geometry").getJSONArray("coordinates")

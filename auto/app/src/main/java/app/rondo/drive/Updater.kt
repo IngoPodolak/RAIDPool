@@ -17,11 +17,15 @@ object Updater {
     private const val BASE = "https://raw.githubusercontent.com/IngoPodolak/RAIDPool/auto-ablage/out/"
     fun code(v: String) = v.split(".").map { it.toIntOrNull() ?: 0 }.let { (it.getOrElse(0) { 0 }) * 10000 + it.getOrElse(1) { 0 } * 100 + it.getOrElse(2) { 0 } }
 
+    /** Schon gefundene, noch nicht installierte Version. */
+    val waiting: String get() = Store.get("update.new").takeIf { BuildConfig.SELF_UPDATE && it.isNotEmpty() && code(it) > code(BuildConfig.VERSION_NAME) } ?: ""
+
     fun check(a: Activity, manual: Boolean) {
         if (!BuildConfig.SELF_UPDATE) { if (manual) try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${a.packageName}"))) } catch (_: Exception) { }; return }
         val now = System.currentTimeMillis(); if (!manual && now - (Store.get("update.at", "0").toLongOrNull() ?: 0) < 6 * 3600_000L) return
         Drive.back { try {
             val j = JSONObject(Net.text(Request.Builder().url(BASE + "version.json?t=$now").build())); val v = j.getString("version"); Store.set("update.at", "$now")
+            Store.set("update.new", v)
             a.runOnUiThread { if (a.isFinishing) return@runOnUiThread
                 if (code(v) <= code(BuildConfig.VERSION_NAME)) { if (manual) toast(a, "Du hast die neueste Version"); return@runOnUiThread }
                 if (!manual && Store.get("update.skip") == v) return@runOnUiThread

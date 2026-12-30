@@ -17,6 +17,10 @@ object Net {
         .addInterceptor { c -> c.proceed(c.request().newBuilder().header("User-Agent", "RondoDrive/0.1 (Android)").build()) }.build()
     val JSON = "application/json".toMediaType()
     fun text(r: Request): String = http.newCall(r).execute().use { val t = it.body?.string() ?: ""; if (!it.isSuccessful) throw HttpFail(it.code, "Der Dienst antwortet mit Fehler ${it.code}"); t }
+    /** Freie Kartendaten; fällt der Hauptserver aus, hilft ein zweiter. */
+    fun overpass(q: String): String { val b = okhttp3.FormBody.Builder().add("data", q).build(); var bad: Exception? = null
+        for (u in listOf("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter")) try { return text(Request.Builder().url(u).post(b).build()) } catch (e: Exception) { bad = e }
+        throw bad!! }
 }
 
 internal fun JSONArray?.objs(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
@@ -33,22 +37,24 @@ object Routing {
 
     fun forget() { kind = 0 }
 
-    fun find(from: P, to: P, heading: Int?, key: String, more: Int = 2): List<Route> {
+    fun find(from: P, to: P, heading: Int?, key: String, more0: Int = 2, stops: List<P> = emptyList(), avoid: Set<String> = emptySet()): List<Route> {
+        val more = if (stops.isEmpty()) more0 else 0
         if (key.isNotBlank()) {
             for (k in if (kind == 0) listOf(1, 2) else listOf(kind)) try {
-                val r = if (k == 1) classic(from, to, heading, key, more) else orbis(from, to, heading, key, more)
+                val r = if (k == 1) classic(from, to, heading, key, more, stops, avoid) else orbis(from, to, heading, key, more, stops, avoid)
                 if (r.isNotEmpty()) { kind = k; r.forEach { x -> if (x.lanes.isEmpty()) try { x.lanes = lanesFor(x) } catch (_: Exception) { } }; return r }
             } catch (_: Exception) { }
         }
-        return osrm(listOf(from, to), more > 0)
+        return osrm(listOf(from) + stops + to, more > 0, stops.isNotEmpty())
     }
 
     // ------------------------------------------------------------------ TomTom, bisherige Schnittstelle
-    private fun classic(a: P, b: P, heading: Int?, key: String, more: Int): List<Route> {
-        val u = "$TT/routing/1/calculateRoute/${a.lat},${a.lon}:${b.lat},${b.lon}/json".toHttpUrl().newBuilder()
+    private fun classic(a: P, b: P, heading: Int?, key: String, more: Int, stops: List<P>, avoid: Set<String>): List<Route> {
+        val u = "$TT/routing/1/calculateRoute/${(listOf(a) + stops + b).joinToString(":") { "${it.lat},${it.lon}" }}/json".toHttpUrl().newBuilder()
             .addQueryParameter("key", key).addQueryParameter("traffic", "true").addQueryParameter("travelMode", "car")
             .addQueryParameter("instructionsType", "text").addQueryParameter("language", "de-DE").addQueryParameter("maxAlternatives", "$more")
         for (s in listOf("lanes", "speedLimit", "traffic", "country")) u.addQueryParameter("sectionType", s)
+        avoid.forEach { u.addQueryParameter("avoid", it) }
         if (heading != null) u.addQueryParameter("vehicleHeading", "$heading")
         return parseClassic(Net.text(Request.Builder().url(u.build()).build()))
     }
@@ -75,10 +81,11 @@ object Routing {
     }
 
     // ------------------------------------------------------------------ TomTom, neuere Schnittstelle (Orbis)
-    private fun orbis(a: P, b: P, heading: Int?, key: String, more: Int): List<Route> {
+    private fun orbis(a: P, b: P, heading: Int?, key: String, more: Int, stops: List<P>, avoid: Set<String>): List<Route> {
         fun pt(p: P) = JSONObject().put("type", "Point").put("coordinates", JSONArray(listOf(p.lon, p.lat)))
-        val body = JSONObject().put("routePlanningLocations", JSONObject().put("origin", pt(a)).put("destination", pt(b)))
+        val body = JSONObject().put("routePlanningLocations", JSONObject().put("origin", pt(a)).put("destination", pt(b)).apply { if (stops.isNotEmpty()) put("waypoints", JSONObject().put("type", "MultiPoint").put("coordinates", JSONArray(stops.map { JSONArray(listOf(it.lon, it.lat)) }))) })
             .put("traffic", "live").put("guidance", "instructions").put("instructionPhonetics", "ipa").put("maxPathAlternativeRoutes", more)
+        if (avoid.isNotEmpty()) body.put("avoids", JSONArray(avoid.toList()))
         if (heading != null) body.put("vehicleHeadingInDegrees", heading)
         return parseOrbis(Net.text(Request.Builder().url("$TT/maps/orbis/routing/routes/calculate?apiVersion=3").header("TomTom-Api-Key", key).header("TomTom-Api-Version", "3")
             .header("Accept-Language", "de-DE").header("Attributes", "routes(summary,path,legs,instructions,sections(traffic,speedLimit,country))").post(body.toString().toRequestBody(Net.JSON)).build()))
@@ -107,12 +114,12 @@ object Routing {
     }
 
     // ------------------------------------------------------------------ freier Dienst
-    private fun osrm(via: List<P>, more: Boolean): List<Route> {
+    private fun osrm(via: List<P>, more: Boolean, halts: Boolean = false): List<Route> {
         val u = OSRM + via.joinToString(";") { "%.6f,%.6f".format(java.util.Locale.US, it.lon, it.lat) } + "?overview=full&geometries=geojson&steps=true&alternatives=" + more
-        return parseOsrm(Net.text(Request.Builder().url(u).build()))
+        return parseOsrm(Net.text(Request.Builder().url(u).build()), halts)
     }
 
-    fun parseOsrm(t: String): List<Route> {
+    fun parseOsrm(t: String, halts: Boolean = false): List<Route> {
         val d = JSONObject(t); if (d.optString("code") != "Ok") throw IOException("Zwischen diesen Orten gibt es keine Route")
         return d.optJSONArray("routes").objs().map { r ->
             val c = r.getJSONObject("geometry").getJSONArray("coordinates"); val pts = (0 until c.length()).map { val q = c.getJSONArray(it); P(q.getDouble(0), q.getDouble(1)) }
@@ -133,6 +140,7 @@ object Routing {
                     else -> when (mod) { "uturn" -> Kind.UTURN; "sharp right" -> Kind.SHARP_R; "right" -> Kind.RIGHT; "slight right" -> Kind.SLIGHT_R; "sharp left" -> Kind.SHARP_L; "left" -> Kind.LEFT; "slight left" -> Kind.SLIGHT_L; else -> if (type == "continue") null else Kind.STRAIGHT }
                 }
                 val inner = li > 0 && type == "depart" || li < legs.size - 1 && type == "arrive"    // Zwischenpunkte sind keine Halte
+                if (halts && inner && type == "arrive") moves += Maneuver(at * scale, time, Kind.STOP)
                 if (k != null && !inner) moves += Maneuver(at * scale, time, k, s.optString("name"), s.optString("ref").split(";").map { it.trim() }.filter { it.isNotEmpty() },
                     s.optString("destinations").substringAfter(": ").replace(",", ",").trim(), s.optString("exits"), m.optInt("exit"), Geo.turn(m.optDouble("bearing_before", 0.0), m.optDouble("bearing_after", 0.0)),
                     type.contains("ramp") || s.optString("ref").matches(Regex("(A|E) ?\\d+.*")))
@@ -179,6 +187,7 @@ object Routing {
     fun kind(s0: String): Kind {
         val s = s0.uppercase().replace("_", "")
         return when {
+            s.startsWith("WAYPOINT") -> Kind.STOP
             s.startsWith("ROUNDABOUT") -> Kind.ROUNDABOUT
             s == "ARRIVELEFT" -> Kind.ARRIVE_L; s == "ARRIVERIGHT" -> Kind.ARRIVE_R; s.startsWith("ARRIVE") -> Kind.ARRIVE
             s == "DEPART" -> Kind.DEPART

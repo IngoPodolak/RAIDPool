@@ -1,65 +1,73 @@
 package app.rondo.drive
 
-import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.text.InputType
 import android.view.View
-import android.widget.CheckBox
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import android.widget.Toast
+import android.widget.FrameLayout
 
-/** Einrichtung am Handy; im Auto wird nur noch bedient. */
-class SetupActivity : Activity() {
-    private lateinit var box: LinearLayout; private var url = ""
-    override fun onCreate(b: Bundle?) { super.onCreate(b); box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(20), px(16), px(20), px(40)) }
-        setContentView(ScrollView(this).apply { fitsSystemWindows = true; setBackgroundColor(0xFF0B0D10.toInt()); addView(box) }); draw(); if (Ha.ready) Drive.back { Ha.refresh(); Drive.ui { draw() } } }
+/** Einstellungen: Übersicht mit Unterseiten. */
+class SetupActivity : Ui() {
+    private lateinit var root: FrameLayout; private var url = ""; private var top = 0; private var foot = 0; private var direct = false
+    private var at = ""
+    override fun onCreate(b: Bundle?) { super.onCreate(b); edge(); root = FrameLayout(this); setContentView(root); at = b?.getString("at") ?: intent.getStringExtra("page") ?: ""; direct = at.isNotEmpty()
+        root.setOnApplyWindowInsetsListener { _, i -> val n = insets(i); top = n[0]; foot = n[2]; draw(true); i }; draw(); if (Ha.ready) Drive.back { Ha.refresh(); Drive.ui { draw(true) } } }
+    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putString("at", at) }
+    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); draw(true) }
+    @Deprecated("alt") override fun onBackPressed() { if (at.isEmpty() || direct) finish() else go("") }
+    fun go(p: String) { at = p; draw() }
 
-    private fun text(t: String, s: Float = 15f, c: Int = 0xFFA3ABB5.toInt(), top: Int = 6) = TextView(this).apply { text = t; textSize = s; setTextColor(c); setPadding(0, px(top), 0, px(4)) }
-    private fun head(t: String) = box.addView(text(t, 21f, Color.WHITE, 26))
-    private fun put(v: View) = box.addView(v, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8) })
-    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
-    private fun field(h: String, v: String, secret: Boolean = false) = EditText(this).apply { hint = h; setText(v); setTextColor(Color.WHITE); setHintTextColor(0xFF6D7682.toInt()); background = shape(0xFF1B1F25.toInt(), px(16).toFloat()); setPadding(px(16), px(12), px(16), px(12)); setSingleLine(); inputType = if (secret) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI }
-
-    private fun draw() {
-        box.removeAllViews()
-        head("Aussehen")
-        pick("Design", linkedMapOf("auto" to "Automatisch", "hell" to "Hell", "dunkel" to "Dunkel", "oled" to "Schwarz"), Store.design) { Store.design = it }
-        pick("Kartenstil", MapHost.STYLES, Store.style) { Store.style = it }
-        put(CheckBox(this).apply { text = "Verkehrslage auf der Karte"; setTextColor(Color.WHITE); textSize = 16f; isChecked = Store.traffic; setOnCheckedChangeListener { _, on -> Store.traffic = on } })
-        head("Home Assistant")
-        if (Ha.ready) { box.addView(text("Angemeldet bei ${Store.haUrl.substringAfter("://")}" + if (Ha.error.isNotEmpty()) "\n${Ha.error}" else "")); put(button("Abmelden") { Ha.logout(); draw() })
-            put(button("Kacheln für „Haus“ wählen (${Store.list("tiles").size})") { many("Kacheln für „Haus“", Ha.states.values.filter { it.domain in Ha.USABLE }, "tiles") })
-            put(button("Standorte ausblenden (${Store.list("hide").size})") { many("Diese Standorte ausblenden", Ha.states.values.filter { it.at != null && it.domain in setOf("person", "device_tracker") }, "hide") })
-            head("Ladeplanung"); for ((r, n) in Ha.ROLES) put(button("$n: ${Ha.role(r)?.name ?: "nicht gewählt"}") { one(r, n) })
-        } else { val f = field("https://homeassistant.example.com", Store.haUrl); put(f); put(button("Anmelden", 0xFF2F6FE0.toInt()) { if (f.text.isBlank()) toast("Bitte die Adresse eintragen") else { url = f.text.toString(); @Suppress("DEPRECATION") startActivityForResult(Intent(this, LoginActivity::class.java).putExtra("url", url), 7) } }) }
-
-        head("Verkehr und Routen"); box.addView(text(if (Store.tomtom.isEmpty()) "Ohne TomTom-Schlüssel gibt es Routen ohne Verkehrslage." else "TomTom ist eingetragen."))
-        val k = field("TomTom-Schlüssel", Store.tomtom, true); put(k)
-        put(button("Speichern und prüfen") { val v = k.text.toString().trim(); if (v.isEmpty()) { Store.tomtom = ""; draw() } else Drive.back { Store.tomtom = v; val r = try { Routing.find(P(13.3777, 52.5163), P(13.2846, 52.5075), null, v, 0).first().source } catch (e: Exception) { "" }; Drive.ui { toast(if (r == "TomTom") "TomTom liefert Routen" else "TomTom nimmt den Schlüssel nicht an. Es bleibt bei Routen ohne Verkehrslage."); draw() } } })
-        put(CheckBox(this).apply { text = "Sprachansagen"; setTextColor(Color.WHITE); textSize = 16f; isChecked = Store.voice; setOnCheckedChangeListener { _, on -> Store.voice = on } })
-
-        head("Blitzerwarnung während der Fahrt"); box.addView(text("Wechselt an der Grenze von selbst. Nur fest eingebaute Blitzer aus OpenStreetMap, mobile sind nicht dabei. In allen anderen Ländern ist die Warnung aus."))
-        for ((c, r) in CamRules.ALL) { val m = CamRules.mode(c, Store.camOwn)
-            put(CheckBox(this).apply { text = "${r.name}\n${r.why}"; textSize = 15f; setTextColor(Color.WHITE); isChecked = m != CamRules.Mode.OFF; isEnabled = r.free; alpha = if (r.free) 1f else .55f
-                setOnClickListener { val on = isChecked; if (on && r.mode == CamRules.Mode.OFF) { isChecked = false; AlertDialog.Builder(this@SetupActivity).setTitle("${r.name}: ${r.why}").setMessage("Wenn du die Warnung trotzdem einschaltest, trägst du das Risiko selbst.").setPositiveButton("Einschalten") { _, _ -> Store.setCam(c, true); draw() }.setNegativeButton("Aus lassen", null).show() } else { Store.setCam(c, on.takeIf { it != (r.mode != CamRules.Mode.OFF) }); draw() } } }) }
-        put(button("Nach Updates suchen") { Updater.check(this, true) })
-        box.addView(text("Rondo Drive ${BuildConfig.VERSION_NAME}\nKarte: OpenFreeMap, © OpenMapTiles, Daten © OpenStreetMap-Mitwirkende. Suche: Photon. Verkehr: © TomTom. Prüfe Anzeigen und Schilder immer selbst.", 12f, top = 30))
+    private fun draw(keep: Boolean = false) {
+        if (isFinishing) return; colors(); val was = if (keep) (root.getChildAt(0)?.scrollY ?: 0) else 0; root.removeAllViews(); root.setBackgroundColor(bg)
+        val t = mapOf("" to "Einstellungen", "aussehen" to "Aussehen", "ansagen" to "Ansagen", "routen" to "Routen", "blitzer" to "Blitzer", "haus" to "Haus", "laden" to "Laden", "freunde" to "Freunde", "musik" to "Musik und Podcasts", "konten" to "Konten", "app" to "Über die App")[at] ?: "Einstellungen"
+        val body = when (at) { "aussehen" -> looks(); "ansagen" -> voice(); "routen" -> routes(); "blitzer" -> cams(); "haus" -> house(); "laden" -> charge(); "freunde" -> people(); "musik" -> music(); "konten" -> accounts(); "app" -> about(); else -> menu() }
+        val s = scroll(col(row(icon(R.drawable.ic_back, 25).lp(48, 48).pad(12).apply { contentDescription = "Zurück"; tap(24) { @Suppress("DEPRECATION") onBackPressed() } }, text(t, 28f, true, lines = 1).fill(4)).lp(b = 6), *body.filterNotNull().toTypedArray()).apply { setPadding(px(18), top + px(10), px(18), foot + px(24)) }); root.addView(s, FrameLayout.LayoutParams(-1, -1)); s.post { s.scrollY = was }
     }
-    private fun pick(t: String, m: Map<String, String>, now: String, f: (String) -> Unit) { val k = m.keys.toList(); put(button("$t: ${m[now] ?: m.values.first()}") { AlertDialog.Builder(this).setTitle(t).setSingleChoiceItems(m.values.toTypedArray(), k.indexOf(now)) { d, i -> d.dismiss(); f(k[i]); draw() }.show() }) }
-    private fun many(t: String, all: List<Entity>, key: String) {
-        val l = all.sortedWith(compareBy({ it.id !in Store.list(key) }, { it.name.lowercase() })); val on = Store.list(key).toMutableList()
-        if (l.isEmpty()) { toast(Ha.error.ifEmpty { "Es ist noch nichts geladen" }); return }
-        AlertDialog.Builder(this).setTitle(t).setMultiChoiceItems(l.map { "${it.name}\n${it.id}" }.toTypedArray(), BooleanArray(l.size) { l[it].id in on }) { _, i, v -> if (v) on += l[i].id else on -= l[i].id }.setPositiveButton("Fertig") { _, _ -> Store.setList(key, on.distinct()); draw() }.show()
-    }
-    private fun one(r: String, n: String) {
-        val d = if (r in setOf("now", "cheap", "stop")) setOf("script", "button", "input_button", "scene") else setOf("sensor", "input_datetime", "number", "input_number"); val l = Ha.states.values.filter { it.domain in d }.sortedBy { it.name.lowercase() }
-        AlertDialog.Builder(this).setTitle(n).setItems((listOf("Nichts") + l.map { "${it.name}\n${it.id}" }).toTypedArray()) { _, i -> Store.set("charge.$r", if (i == 0) "" else l[i - 1].id); draw() }.show()
-    }
-    @Deprecated("alt") override fun onActivityResult(q: Int, r: Int, i: Intent?) { @Suppress("DEPRECATION") super.onActivityResult(q, r, i); val c = i?.getStringExtra("code"); if (q == 7 && r == RESULT_OK && c != null) Drive.back { try { Ha.login(url, c); Drive.ui { toast("Angemeldet"); draw() } } catch (e: Exception) { Drive.ui { toast(e.message ?: "Anmeldung fehlgeschlagen") } } } }
+    private fun note(s: String) = text(s, 14f, false, dim).lp(l = 6, t = 10, r = 6)
+    private fun sum(s: String, id: Int, t: String, c: Int, p: String) = line(id, t, s, c, go()) { go(p) }
+
+    private fun menu(): List<View?> { val on = CamRules.ALL.keys.count { CamRules.mode(it, Store.camOwn) != CamRules.Mode.OFF }; val v = Updater.waiting; val no = mapOf("tollRoads" to "Maut", "motorways" to "Autobahn", "ferries" to "Fähre")
+        return listOf(if (v.isEmpty()) null else row(icon(R.drawable.ic_update, 30, Color.WHITE), col(text("Version $v ist da", 17f, true, Color.WHITE), text("Direkt hier laden", 14f, false, 0xD9FFFFFF.toInt())).fill(14, 8), btn("Laden", 0, Color.WHITE, 0xFF1749C9.toInt(), 44) { Updater.check(this, true) }).apply { background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF1F6BFF.toInt(), 0xFF1749C9.toInt())).apply { cornerRadius = px(24).toFloat() }; pad(16) }.lp(t = 8),
+            group(card, sum("${DESIGNS[Store.design]}, Karte ${MapHost.STYLES[Store.style]?.lowercase()}", R.drawable.ic_palette, "Aussehen", PURPLE, "aussehen"), sum(if (Store.voice) "An, Musik wird leiser" else "Aus", R.drawable.ic_sound, "Ansagen", BLUE, "ansagen"), sum(Store.avoid.mapNotNull { no[it] }.joinToString(", ").ifEmpty { "Schnellste Route" }.let { if (Store.avoid.isEmpty()) it else "$it meiden" }, R.drawable.ic_highway, "Routen", 0xFFE08A2C.toInt(), "routen"), sum("In $on Ländern an", R.drawable.ic_camera, "Blitzer", RED, "blitzer")),
+            group(card, sum("${Store.list("tiles").size} Kacheln", R.drawable.ic_home, "Haus", TEAL, "haus"), sum(Ha.ROLES.keys.count { Ha.role(it) != null }.let { if (it == 0) "Noch nicht eingerichtet" else "$it Werte zugeordnet" }, R.drawable.ic_charge, "Laden", GREEN, "laden"), sum("${Ha.people().size} sichtbar", R.drawable.ic_people, "Freunde und Familie", PINK, "freunde"), sum(if (Remote.allowed(this)) "YouTube Music verbunden" else "Noch nicht freigegeben", R.drawable.ic_music, "Musik und Podcasts", 0xFFD23B3B.toInt(), "musik")),
+            group(card, sum(listOfNotNull("Home Assistant".takeIf { Ha.ready }, "TomTom".takeIf { Store.tomtom.isNotEmpty() }).joinToString(" und ").ifEmpty { "Nichts" } + " verbunden", R.drawable.ic_shield, "Konten", SLATE, "konten"), sum("Version ${BuildConfig.VERSION_NAME}", R.drawable.ic_info, "Über die App", SLATE, "app"))) }
+
+    private fun looks(): List<View?> { val k = DESIGNS.keys.toList()
+        return listOf(h2("Design"), segment(DESIGNS.map { (i, n) -> Triple(if (i == "auto") "Auto" else n, 0, i == Store.design) }) { Store.design = k[it]; draw(true) }.apply { on(card, 22) }, h2("Karte"),
+            grid(3, 12, MapHost.STYLES.map { (i, n) -> val on = i == Store.style; col(FrameLayout(this).apply { clipToOutline = true; on(card2, 20); addView(Swatch(context, if (i == "auto") (if (dark) "dark" else "liberty") else i)); foreground = GradientDrawable().apply { cornerRadius = px(20).toFloat(); setStroke(px(if (on) 3 else 1), if (on) acc else hair) } }.lp(-1, 82, b = 6), text(n, 13f, true, if (on) acc else ink, 1).apply { gravity = android.view.Gravity.CENTER }).tap(20) { Store.style = i; draw(true) } }),
+            group(card, toggle(R.drawable.ic_jam, "Verkehr", "Farbige Straßen", RED, Store.traffic) { Store.traffic = it; draw(true) }, flag(R.drawable.ic_people, "Freunde und Familie", "", PINK, "m.people", true), flag(R.drawable.ic_charge, "Ladesäulen", "", GREEN, "m.ev", false), flag(R.drawable.ic_camera, "Feste Blitzer", "Während der Fahrt nach Landesregel", ORANGE, "m.cam", true)).lp(t = 20)) }
+    private fun flag(id: Int, t: String, s: String, c: Int, k: String, d: Boolean) = toggle(id, t, s, c, Store.flag(k, d)) { Store.setFlag(k, it); draw(true) }
+
+    private fun voice() = listOf(group(card, toggle(R.drawable.ic_sound, "Sprachansagen", "Musik wird dabei leiser", BLUE, Store.voice) { Store.voice = it; draw(true) }, line(R.drawable.ic_play, "Probe hören", "", null) { Voice.say(this, "In 300 Metern rechts abbiegen") }))
+    private fun routes(): List<View?> { fun no(k: String, n: String, i: Int) = toggle(i, "$n meiden", "", 0xFFE08A2C.toInt(), k in Store.avoid) { on -> Store.setList("avoid", (if (on) Store.avoid + k else Store.avoid - k).toList()); draw(true) }
+        return listOf(group(card, no("tollRoads", "Mautstraßen", R.drawable.ic_euro), no("motorways", "Autobahnen", R.drawable.ic_highway), no("ferries", "Fähren", R.drawable.ic_map)), note("Gilt, wo es eine andere Strecke gibt." + if (Store.tomtom.isEmpty()) " Dafür ist der TomTom-Zugang nötig, siehe Konten." else "")) }
+    private fun cams() = listOf(note("Wechselt an der Grenze von selbst. Enthalten sind fest eingebaute Blitzer aus OpenStreetMap, keine mobilen. In allen anderen Ländern ist die Warnung aus.").lp(l = 6, t = 4, r = 6),
+        group(card, *CamRules.ALL.map { (c, r) -> val on = CamRules.mode(c, Store.camOwn) != CamRules.Mode.OFF
+            if (!r.free) line(R.drawable.ic_camera, r.name, r.why, if (on) GREEN else null, text(if (on) "an" else "aus", 15f, true, dim)) else toggle(R.drawable.ic_camera, r.name, r.why, if (on) GREEN else SLATE, on) { v -> if (v && r.mode == CamRules.Mode.OFF) ask("${r.name}: Warnung einschalten?", "${r.why}. Wenn du sie trotzdem einschaltest, trägst du das Risiko selbst.", "Einschalten", RED) { Store.setCam(c, true); draw(true) } else { Store.setCam(c, v.takeIf { it != (r.mode != CamRules.Mode.OFF) }); draw(true) } } }.toTypedArray()))
+
+    private fun need(f: () -> List<View?>): List<View?> = if (Ha.ready) (if (Ha.error.isEmpty()) emptyList() else listOf(text(Ha.error, 15f, false, RED).lp(l = 6, t = 8))) + f() else listOf(col(text("Erst Home Assistant verbinden", 17f, true), btn("Zu den Konten", 0, acc) { go("konten") }.lp(-1, 54, t = 14)).apply { on(card, 24); pad(18) }.lp(t = 12))
+    private fun many(t: String, l: List<Entity>, k: String) { if (l.isEmpty()) toast(Ha.error.ifEmpty { "Es ist noch nichts geladen" }) else choose(t, l.sortedBy { it.name.lowercase() }.map { Pick(it.id, it.name, KINDS[it.domain] ?: "") }, Store.list(k), true, { draw(true) }) { Store.setList(k, it) } }
+    private fun house() = need { val l = Store.list("tiles").mapNotNull { Ha.states[it] }
+        listOf(group(card, line(R.drawable.ic_plus, "Kacheln wählen", "Erscheinen unter Haus und im Auto", TEAL, go()) { many("Kacheln für Haus", Ha.states.values.filter { it.domain in Ha.USABLE }, "tiles") }, Store.get("garage").let { g -> toggle(R.drawable.ic_garage, "Garage bei Ankunft öffnen", Ha.states[g]?.let { "${it.name}, fragt vorher nach" } ?: "Fragt vorher nach", ORANGE, Store.flag("garage.on", false) && Ha.states[g] != null) { on -> if (!on) { Store.setFlag("garage.on", false); Store.set("garage", ""); draw(true) } else choose("Welches Tor?", Ha.states.values.filter { it.domain == "cover" }.sortedBy { !it.risky }.map { Pick(it.id, it.name) }, emptyList()) { Store.set("garage", it.first()); Store.setFlag("garage.on", true); draw(true) } } }),
+            if (l.isEmpty()) null else h2("Reihenfolge"), if (l.isEmpty()) null else group(card, *l.mapIndexed { i, e -> line(House.pic(e), e.name, if (i == 0) "" else "Antippen: eins nach oben", null, if (i == 0) null else icon(R.drawable.ic_chevron, 22, dim).apply { rotation = -90f }) { if (i > 0) { val o = Store.list("tiles").toMutableList(); val a = o.indexOf(e.id); val b = o.indexOf(l[i - 1].id); o[a] = l[i - 1].id; o[b] = e.id; Store.setList("tiles", o); draw(true) } } }.toTypedArray()).lp(t = 0)) }
+    private fun charge() = need { val ic = mapOf("soc" to R.drawable.ic_car, "start" to R.drawable.ic_clock, "end" to R.drawable.ic_flash, "price" to R.drawable.ic_euro)
+        listOf(group(card, *Ha.ROLES.map { (r, n) -> val e = Ha.role(r); line(ic[r] ?: R.drawable.ic_charge, n, e?.name ?: "Nicht zugeordnet", if (e != null) GREEN else null, go()) { val d = if (r in setOf("now", "cheap", "stop")) setOf("script", "button", "input_button", "scene") else setOf("sensor", "input_datetime", "number", "input_number")
+            choose(n, listOf(Pick("", "Nichts")) + Ha.states.values.filter { it.domain in d }.sortedBy { it.name.lowercase() }.map { Pick(it.id, it.name, listOf(it.state.take(24), it.attr.optString("unit_of_measurement")).filter { x -> x.isNotEmpty() }.joinToString(" ")) }, listOf(Store.get("charge.$r"))) { Store.set("charge.$r", it.first()); draw(true) } } }.toTypedArray()),
+            h2("Akku bei Ankunft"), num("Akkugröße in kWh", "car.kwh"), num("Verbrauch in kWh auf 100 km", "car.use"), note("Daraus schätzt Rondo Drive den Akkustand am Ziel. Kälte und Tempo sind nicht eingerechnet.")) }
+    private fun num(t: String, k: String) = field(t, Store.get(k), num = true).apply { on(card, 18); typed { Store.set(k, it) } }.lp(t = 8)
+    private fun people() = need { val own = Store.list("hide"); val l = Ha.states.values.filter { it.at != null && it.domain in setOf("person", "device_tracker") }.sortedWith(compareBy({ it.domain != "person" }, { it.name.lowercase() }))
+        listOf(if (l.isEmpty()) note("Niemand teilt gerade einen Standort mit Home Assistant.") else group(card, *l.map { e -> toggle(if (e.domain == "person") R.drawable.ic_person else R.drawable.ic_pin, e.name, if (e.domain == "person") "Person" else "Gerät", PINK, e.id !in own) { on -> Store.setList("hide", if (on) own - e.id else own + e.id); draw(true) } }.toTypedArray()), note("Google-Standortfreigaben erscheinen hier, sobald sie in Home Assistant eingebunden sind. Ein Standort aus WhatsApp lässt sich mit Rondo Drive öffnen.")) }
+    private fun music(): List<View?> = listOf(group(card, line(R.drawable.ic_music, "Musik steuern", if (Remote.allowed(this)) "Freigegeben" else "Android verlangt dafür den Benachrichtigungszugriff", 0xFFD23B3B.toInt(), if (Remote.allowed(this)) icon(R.drawable.ic_check, 22, GREEN) else go()) { Remote.ask(this) }), note("Der Ton kommt weiter aus der App YouTube Music. Podcasts spielt Rondo Drive selbst."))
+    private fun accounts(): List<View?> { val f = field("https://homeassistant.example.com", Store.haUrl); val k = field("TomTom-Schlüssel", Store.tomtom, true)
+        return listOf(col(row(dot(R.drawable.ic_home, TEAL), col(text("Home Assistant", 17f, true), text(if (Ha.ready) "Angemeldet bei ${Store.haUrl.substringAfter("://")}" else "Mit deinem Konto anmelden", 14f, false, dim)).fill(14)), if (Ha.ready && Ha.error.isNotEmpty()) text(Ha.error, 14f, false, RED).lp(t = 10) else null, if (Ha.ready) null else f.lp(t = 14),
+                if (Ha.ready) btn("Abmelden") { ask("Abmelden?", "Haus, Laden und Standorte sind dann leer.", "Abmelden", RED) { Ha.logout(); draw(true) } }.lp(-1, 54, t = 14) else btn("Anmelden", 0, acc) { if (f.text.isBlank()) toast("Bitte die Adresse eintragen") else { url = f.text.toString(); @Suppress("DEPRECATION") startActivityForResult(Intent(this, LoginActivity::class.java).putExtra("url", url), 7) } }.lp(-1, 54, t = 10)).apply { on(card, 24); pad(18) }.lp(t = 12),
+            col(row(dot(R.drawable.ic_highway, RED), col(text("TomTom", 17f, true), text("Für Verkehr, Staus und Umleitungen", 14f, false, dim)).fill(14), if (Store.tomtom.isEmpty()) null else icon(R.drawable.ic_check, 22, GREEN)), k.lp(t = 14), btn("Speichern und prüfen", 0, if (Store.tomtom.isEmpty()) acc else card2) { val v = k.text.toString().trim(); if (v.isEmpty()) { Store.tomtom = ""; draw(true) } else Drive.back { Store.tomtom = v; val r = try { Routing.find(P(13.3777, 52.5163), P(13.2846, 52.5075), null, v, 0).first().source } catch (_: Exception) { "" }; Drive.ui { toast(if (r == "TomTom") "TomTom liefert Routen" else "TomTom nimmt den Schlüssel nicht an. Es bleibt bei Routen ohne Verkehr."); draw(true) } } }.lp(-1, 54, t = 10)).apply { on(card, 24); pad(18) }.lp(t = 12)) }
+    private fun about(): List<View?> = listOf(group(card, line(R.drawable.ic_update, "Nach Updates suchen", "Du hast Version ${BuildConfig.VERSION_NAME}", BLUE, go()) { Updater.check(this, true) }), note("Karte: OpenFreeMap, © OpenMapTiles, Daten © OpenStreetMap-Mitwirkende. Suche: Photon. Routen und Umwege ohne TomTom: FOSSGIS. Verkehr: © TomTom. Podcast-Verzeichnis: Apple.\n\nPrüfe Anzeigen und Schilder immer selbst."))
+
+    @Deprecated("alt") override fun onActivityResult(q: Int, r: Int, i: Intent?) { @Suppress("DEPRECATION") super.onActivityResult(q, r, i); val c = i?.getStringExtra("code"); if (q == 7 && r == RESULT_OK && c != null) Drive.back { try { Ha.login(url, c); Drive.ui { toast("Angemeldet"); draw(true) } } catch (e: Exception) { Drive.ui { toast(e.message ?: "Anmeldung fehlgeschlagen") } } } }
+    override fun onResume() { super.onResume(); if (at == "musik") draw(true) }
+    companion object { val DESIGNS = linkedMapOf("auto" to "Automatisch", "hell" to "Hell", "dunkel" to "Dunkel", "oled" to "Schwarz")
+        val KINDS = mapOf("light" to "Licht", "switch" to "Schalter", "cover" to "Rollladen oder Tor", "lock" to "Schloss", "script" to "Skript", "scene" to "Szene", "button" to "Taste", "input_button" to "Taste", "input_boolean" to "Schalter", "climate" to "Heizung", "fan" to "Ventilator", "automation" to "Automation", "media_player" to "Medien") }
 }
