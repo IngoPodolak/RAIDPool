@@ -35,7 +35,7 @@ class MainScreen(c: CarContext, private val stage: Stage?) : Live(c) {
         super.changed()
     }
     override fun onGetTemplate(): Template {
-        val n = Drive.now; val on = Drive.guide != null; val b = NavigationTemplate.Builder().setBackgroundColor(CarColor.BLUE)
+        val n = Drive.now; val on = Drive.guide != null; if (!on && Drive.target == null) Drive.suggest(); val b = NavigationTemplate.Builder().setBackgroundColor(CarColor.BLUE)
         val s = ActionStrip.Builder()
         val fast = Drive.faster
         if (on && fast != null) s.addAction(Cards.act("${Units.time(fast.second)} schneller") { Drive.takeFaster() }).addAction(Cards.act(carContext, R.drawable.ic_close) { Drive.leaveFaster() })

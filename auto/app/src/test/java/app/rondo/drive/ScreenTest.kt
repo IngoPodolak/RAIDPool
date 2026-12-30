@@ -54,6 +54,13 @@ class ScreenTest {
         }
     }
     private data class Four(val n: String, val w: Int, val h: Int, val phone: Boolean)
+    @Test fun startKachel() {
+        Store.voice = false; val a = P(5.10, 52.08); val to = Geo.move(a, 70.0, 9000.0)
+        val r = Route(listOf(a, Geo.move(a, 70.0, 4000.0), to), 760.0, 180, listOf(Maneuver(0.0, 0.0, Kind.DEPART), Maneuver(9000.0, 760.0, Kind.ARRIVE)), source = "Google").also { it.rival = "TomTom" to 820.0 }
+        Drive.place(Fix(a, 70.0, 0.0, System.currentTimeMillis()), Place("Zuhause", "", to) to r)
+        val v = Hud(car, false); v.area = Rect(0, 0, 1200, 640); v.measure(View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.EXACTLY)); v.layout(0, 0, 1200, 640)
+        val b = Bitmap.createBitmap(1200, 640, Bitmap.Config.ARGB_8888); b.eraseColor(0xFF2A3444.toInt()); v.draw(Canvas(b)); save("hud-auto-start", b); Drive.stop()
+    }
     @Test fun bilder() {
         val s = 128; val all = Bitmap.createBitmap(s * 7, s * 4, Bitmap.Config.ARGB_8888); all.eraseColor(0xFF1D5FD0.toInt()); val g = Canvas(all)
         (Kind.values().map { Maneuver(0.0, 0.0, it, ring = 0) } + (1..4).map { Maneuver(0.0, 0.0, Kind.ROUNDABOUT, ring = it) } + listOf(Maneuver(0.0, 0.0, Kind.ROUNDABOUT, ring = 2, angle = 5.0), Maneuver(0.0, 0.0, Kind.ROUNDABOUT, ring = 3, angle = -85.0))).forEachIndexed { i, m -> g.drawBitmap(Art.move(m, s), (i % 7 * s).toFloat(), (i / 7 * s).toFloat(), null) }
