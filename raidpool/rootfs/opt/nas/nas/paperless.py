@@ -4,6 +4,7 @@ Volltextsuche; dazu Warteschlange und Scanverlauf (Paperless-ngx und, falls verb
 Alles läuft über die Schnittstellen der beiden Apps. Die Dateien gehören Paperless: Zum Öffnen, Kopieren und
 Herunterladen holt RAIDPool eine Kopie in einen kleinen Zwischenspeicher; ändern oder löschen kann man sie hier nicht."""
 import calendar
+import hashlib
 import json
 import logging
 import mimetypes
@@ -24,6 +25,7 @@ from .medialib import MediaLib, _clean
 log = logging.getLogger("nas")
 
 CACHE = os.path.join(config.DATA_DIR, "paperless-cache")
+INBOX_DIR = os.path.join(config.DATA_DIR, "paperless-in")   # angefangene Übertragungen aus dem Browser
 CACHE_MAX = 1 << 30
 UPLOAD_MAX = 300 << 20
 DOC_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".gif", ".webp", ".bmp", ".heic", ".txt", ".md", ".csv",
@@ -541,7 +543,7 @@ class Paperless(MediaLib):
 
         def row(app, what, t, state, doc=None, name="", text="", src="", dur=None):
             d = self.docs.get(doc)
-            rows.append({"app": app, "what": what, "t": t, "state": state, "doc": doc if d else None,
+            rows.append({"app": app, "what": what, "t": t, "state": state, "id": doc, "doc": doc if d else None,
                          "name": d["title"] if d else name or (f"Dokument {doc}" if doc else "Unbekannt"),
                          "path": self._doc_path(doc, dups) if d else None, "file": name if d and name != d["title"] else "",
                          "text": text, "src": src, "dur": dur})
@@ -568,6 +570,15 @@ class Paperless(MediaLib):
                 row("Paperless", kinds[ty] if st == "ok" else {"consume_file": "Einlesen", "reprocess_document": "Text neu erkennen"}[ty], _ts(t.get("date_started") if st == "run" else t.get("date_done")) or _ts(t.get("date_created")),
                     st, doc, inp.get("filename") or t.get("task_file_name") or "", text[:400],
                     SOURCES.get(t.get("trigger_source") or t.get("type"), ""), t.get("duration_seconds"))
+        fresh = [r for r in rows if r["state"] == "ok" and r["id"] and not r["doc"] and (r["t"] or 0) > time.time() - 600]
+        if fresh and time.time() - self.synced > 3:   # gerade fertig geworden: gleich mit Titel zeigen
+            self.synced = 0
+            self.ensure_sync()
+            dups = self._dups()
+            for r in fresh:
+                d = self.docs.get(r["id"])
+                if d:
+                    r.update(doc=d["id"], file=r["name"] if r["name"] != d["title"] else "", name=d["title"], path=self._doc_path(d["id"], dups))
         out = {"ai": None}
         if self.ai_on():
             try:
@@ -620,7 +631,8 @@ class Paperless(MediaLib):
         return {"ok": True, "msg": f"{what} in der Warteschlange von Paperless – der Text wird neu erkannt"}
 
     # ------------------------------------------------------------ Ablegen: an Paperless übergeben (Kopie)
-    def drop(self, path, sources, password=None):
+    def _extra(self, path):
+        """Was ein Dokument durch den Ablageort gleich mitbekommt: Tag, Korrespondent oder Dokumenttyp."""
         self.ensure_sync()
         parts = [p for p in (path or "").strip("/").split("/") if p]
         extra = []
@@ -633,6 +645,71 @@ class Paperless(MediaLib):
             if i is None:
                 raise ValueError("Bitte auf „Alle Dokumente“, einen Tag, einen Korrespondenten oder einen Dokumenttyp ziehen")
             extra.append((field, str(i)))
+        return extra
+
+    def _hand_over(self, f, extra):
+        b = "rp" + secrets.token_hex(16)
+        name = os.path.basename(f).replace('"', "'").replace("\r", " ").replace("\n", " ")
+        with open(f, "rb") as fh:
+            raw = fh.read()
+        data = b"".join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in extra)
+        data += (f'--{b}\r\nContent-Disposition: form-data; name="document"; filename="{name}"\r\nContent-Type: '
+                 f'{mimetypes.guess_type(f)[0] or "application/octet-stream"}\r\n\r\n').encode() + raw + f"\r\n--{b}--\r\n".encode()
+        self._req("documents/post_document/", timeout=300, form=(data, f"multipart/form-data; boundary={b}"))
+
+    def receive(self, path, name, offset, total, rfile, length, fresh=False):
+        """Datei aus dem Browser in Stücken annehmen und als Ganzes an Paperless übergeben. Hier bleibt danach nichts liegen."""
+        def skip():   # Inhalt abnehmen, sonst hängt er in der Verbindung
+            left = length
+            while left > 0:
+                buf = rfile.read(min(left, 1 << 20))
+                if not buf:
+                    break
+                left -= len(buf)
+        try:
+            if os.path.splitext(name)[1].lower() not in DOC_EXT:
+                raise ValueError("Das kann Paperless nicht lesen (möglich sind PDF, Bilder, Office, Text und E-Mail)")
+            if not 0 < total <= UPLOAD_MAX:
+                raise ValueError("Die Datei ist leer" if not total else f"Die Datei ist zu groß (höchstens {UPLOAD_MAX >> 20} MB)")
+            if length < 0 or offset < 0 or offset + length > total:
+                raise ValueError("Ungültige Übertragung")
+            extra = self._extra(path)
+        except ValueError:
+            skip()
+            raise
+        os.makedirs(INBOX_DIR, mode=0o700, exist_ok=True)
+        for e in os.scandir(INBOX_DIR):   # abgebrochene Reste
+            if time.time() - e.stat().st_mtime > 86400:
+                shutil.rmtree(e.path, ignore_errors=True)
+        folder = os.path.join(INBOX_DIR, hashlib.sha256(f"{path}\0{name}\0{total}".encode()).hexdigest()[:24])
+        full = os.path.join(folder, name)
+        if fresh and offset == 0:
+            shutil.rmtree(folder, ignore_errors=True)
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        have = os.path.getsize(full) if os.path.exists(full) else 0
+        if offset != have:
+            skip()
+            return {"offset": have}
+        with open(full, "ab") as fh:
+            left = length
+            while left > 0:
+                buf = rfile.read(min(left, 1 << 20))
+                if not buf:
+                    break
+                fh.write(buf)
+                left -= len(buf)
+        have = os.path.getsize(full)
+        if have < total:
+            return {"offset": have}
+        try:
+            self._hand_over(full, extra)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+        self.synced = 0
+        return {"done": True, "name": name}
+
+    def drop(self, path, sources, password=None):
+        extra = self._extra(path)
         files, skipped = [], 0
         for it in sources:
             _, full, _ = self.app.fm.resolve(it.get("root"), it.get("path"))
@@ -647,18 +724,11 @@ class Paperless(MediaLib):
             raise ValueError(f"Das sind {len(files)} Dokumente – bitte höchstens 200 auf einmal")
         n, notes = 0, []
         for f in files:
-            b = "rp" + secrets.token_hex(16)
-            name = os.path.basename(f).replace('"', "'").replace("\r", " ").replace("\n", " ")
-            with open(f, "rb") as fh:
-                raw = fh.read()
-            data = b"".join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in extra)
-            data += (f'--{b}\r\nContent-Disposition: form-data; name="document"; filename="{name}"\r\nContent-Type: '
-                     f'{mimetypes.guess_type(f)[0] or "application/octet-stream"}\r\n\r\n').encode() + raw + f"\r\n--{b}--\r\n".encode()
             try:
-                self._req("documents/post_document/", timeout=300, form=(data, f"multipart/form-data; boundary={b}"))
+                self._hand_over(f, extra)
                 n += 1
             except ValueError as err:
-                notes.append(f"{name}: {err}")
+                notes.append(f"{os.path.basename(f)}: {err}")
         if not n:
             raise ValueError("Nichts übergeben – " + "; ".join(notes[:3]))
         self.synced = 0

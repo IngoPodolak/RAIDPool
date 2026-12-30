@@ -2168,6 +2168,11 @@ class FileManager:
 
     # ------------------------------------------------------------ Hochladen (in Stücken)
     def upload_chunk(self, root, path, name, offset, total, rfile, length, conflict="rename", fresh=False):
+        if root == "paperless":   # nicht ablegen, sondern an Paperless übergeben
+            lib = self.lib(root)
+            if not lib or not lib.enabled():
+                raise ValueError("Paperless ist nicht verbunden")
+            return lib.receive(path, self._clean_name((name or "").split("/")[-1]), offset, total, rfile, length, fresh)
         self._need_write(root)
         parts = (name or "").split("/")
         sub = "/".join(self._clean_name(x) for x in parts[:-1])

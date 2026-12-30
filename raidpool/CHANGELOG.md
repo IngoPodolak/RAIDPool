@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.130
+- Paperless nimmt Dateien direkt vom Computer oder Handy an, auch in einen Tag, Korrespondenten oder Dokumenttyp hinein (genutzt von „RAIDPool Start“)
+- Gerade eingelesene Dokumente erscheinen im Scanverlauf sofort mit Titel
+
 ## 0.56.129
 - Darsteller-Seiten erkennen, welche Titel in der Mediathek liegen
 
