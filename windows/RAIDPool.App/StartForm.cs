@@ -361,6 +361,35 @@ namespace RAIDPoolApp
                 await Js("window.__s=0;fetch('/pc/api/fm/mkdir',{method:'POST',body:'{}'}).then(r=>{__s=r.status})"); Is("Schreiben ohne JSON abgelehnt", await Until("window.__s===403", 6), await Js("window.__s"));
                 await Js("document.querySelector('#q').focus();document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}));document.querySelector('#q').value='testrechnung';document.querySelector('#q').dispatchEvent(new Event('input',{bubbles:true}))");
                 Is("Suche auf dem PC", await Until("document.querySelector('#res [data-a=dvhit]')")); await Task.Delay(700); await Shot("suche");
+
+                // Zweiter Teil: Seite von einem (nachgestellten) Server, dann fällt er aus
+                using var srv = new System.Net.HttpListener(); srv.Prefixes.Add("http://localhost:18790/"); srv.Start();
+                _ = Task.Run(async () =>
+                {
+                    while (srv.IsListening)
+                    {
+                        System.Net.HttpListenerContext c; try { c = await srv.GetContextAsync(); } catch { return; }
+                        string path = c.Request.Url.AbsolutePath, file = Path.Combine(StartDir, "web", path == "/" ? "index.html" : path.TrimStart('/').Replace('/', '\\'));
+                        try
+                        {
+                            byte[] b; if (path == "/x/me") { b = Encoding.UTF8.GetBytes("{\"in\":false,\"ready\":false,\"ha\":\"\",\"version\":\"\"}"); c.Response.ContentType = "application/json"; }
+                            else if (File.Exists(file)) { b = File.ReadAllBytes(file); c.Response.ContentType = Path.GetExtension(file) switch { ".js" => "text/javascript", ".css" => "text/css", ".html" => "text/html", ".svg" => "image/svg+xml", _ => "application/octet-stream" }; }
+                            else { c.Response.StatusCode = 404; b = new byte[0]; }
+                            c.Response.OutputStream.Write(b, 0, b.Length); c.Response.Close();
+                        }
+                        catch { }
+                    }
+                });
+                await Use("http://localhost:18790"); Is("Server gefunden", await Find()); Go(true);
+                string roots = "(()=>{if(!window.rpDevice?.online)return 0;if(!window.__r){window.__r=1;fetch('/pc/api/fm/roots').then(r=>r.json()).then(j=>{__r=j.roots.length>3?2:3},()=>{__r=4})}return __r===2})()";
+                Is("Seite vom Server mit Dateien dieses PCs", await Until(roots, 40), await Js("window.__r"));
+                Is("Hält die Seite bereit", await Until("navigator.serviceWorker.controller||(navigator.serviceWorker.ready.then(()=>{window.__sw=1}),window.__sw)", 20));
+                cw.Reload(); await Task.Delay(1500); Is("Dasselbe nach dem Neuladen", await Until(roots, 40), await Js("[window.__r,!!navigator.serviceWorker.controller].join()"));
+                await Js("window.__p=0;fetch('/x/local/prefs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({set:{design:'frosted_light',paper:'0123456789abcdef0123456789abcdef.jpg'},name:'Max </script> Test'})}).then(r=>{__p+=r.ok});const c=document.createElement('canvas');c.width=1280;c.height=720;const x=c.getContext('2d');x.fillStyle='#c4654c';x.fillRect(0,0,1280,720);x.fillStyle='#2b62c9';x.fillRect(0,360,1280,360);c.toBlob(async b=>{const r=await fetch('/x/local/bg/0123456789abcdef0123456789abcdef.jpg',{method:'PUT',body:b});window.__p+=r.ok},'image/jpeg')");
+                Is("Einstellungen und Hintergrund übernommen", await Until("window.__p===2", 10), await Js("window.__p"));
+                srv.Stop(); await Js("window.chrome.webview.postMessage({cmd:'start',do:'lost'})");
+                Is("Wechselt ohne Server", await Until("window.rpDevice&&!rpDevice.online&&document.querySelector('#chips .chip')", 40));
+                Is("Gleiche Einstellungen", await Until("JSON.parse(localStorage.getItem('set')).design==='frosted_light'&&JSON.parse(localStorage.getItem('name')).includes('</script>')", 5)); await Task.Delay(2500); await Shot("nach-ausfall");
             }
             catch (Exception e) { Is("Ablauf", false, e.ToString()); }
             File.WriteAllText(Path.Combine(dir, "ergebnis.txt"), log.ToString());
