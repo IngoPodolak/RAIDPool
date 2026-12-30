@@ -70,7 +70,9 @@ class Hud(c: Context, private val phone: Boolean) : View(c) {
     }
     /** Reststrecke als Leiste: gefahren grau, Staus farbig, das Auto als Pfeil. */
     private fun rail(c: Canvas, x: Float, y: Float, w: Float, h: Float, n: Now, u: Float) {
-        val r = Drive.route ?: return; if (h < 120 * u) return; val l = r.length; fun py(m: Double) = y + h - (h * m / l).toFloat(); val box = RectF(x, y, x + w, y + h)
+        val r = Drive.route ?: return; if (h < 120 * u) return; val l = r.length
+        fun py(m: Double) = y + h - (h * m / l).toFloat()
+        val box = RectF(x, y, x + w, y + h)
         c.drawRoundRect(RectF(x - 3 * u, y - 3 * u, x + w + 3 * u, y + h + 3 * u), w, w, Art.paint(bg)); c.save(); c.clipPath(android.graphics.Path().apply { addRoundRect(box, w / 2, w / 2, android.graphics.Path.Direction.CW) })
         c.drawRect(box, Art.paint(0xFF4B8DFF.toInt())); for (j in r.jams) if (j.level > 0) c.drawRect(x, min(py(j.to), py(j.from) - 3 * u), x + w, py(j.from), Art.paint(if (j.level >= 3) 0xFFE5473F.toInt() else 0xFFF2A33A.toInt())); c.drawRect(x, py(n.m), x + w, y + h, Art.paint(0xFF8F9BAB.toInt())); c.restore()
         val my = py(n.m).coerceIn(y + 10 * u, y + h - 10 * u); c.drawCircle(x + w / 2, my, 12 * u, Art.paint(Color.WHITE)); icon(c, R.drawable.ic_nav, x + w / 2 - 7.5f * u, my - 8 * u, 15 * u, 0xFF1F6BFF.toInt())
