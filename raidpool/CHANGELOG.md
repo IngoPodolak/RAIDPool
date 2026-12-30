@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.56.123
+- In RAIDPool Start eingebettet öffnen Immich, Plex und Siteloader in der Seitenleiste die passende Ansicht der Startseite. Mit gedrückter Strg-Taste bleibt es beim Dateimanager
+
 ## 0.56.122
 - In RAIDPool Start eingebettet öffnen sich Word-, Excel- und PowerPoint-Dateien direkt zum Bearbeiten
 

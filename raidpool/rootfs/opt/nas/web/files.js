@@ -3756,7 +3756,10 @@
           fm._trLast = id; renderPane(i); break; }
         case "tr-restore": trashAct("restore", [...(fm.trashSel || [])]); break;
         case "tr-purge": trashAct("purge", [...(fm.trashSel || [])]); break;
-        case "tree-go": e.preventDefault(); if (e.target.closest("[data-a=unfav]")) break; go(el.dataset.root, el.dataset.path, fm.active, { leaveMedia: false }); break;
+        case "tree-go": e.preventDefault(); if (e.target.closest("[data-a=unfav]")) break;
+          // In der Startseite eingebettet: Mediatheken zeigt sie im selben Fenster in ihrer eigenen Ansicht
+          try { if (window.parent !== window && !e.ctrlKey && !e.metaKey && el.closest(".fm-side,.fm-pc") && window.parent.rpsLib && window.parent.rpsLib(el.dataset.root, el.dataset.path)) break; } catch (x) { /* fremde Seite */ }
+          go(el.dataset.root, el.dataset.path, fm.active, { leaveMedia: false }); break;
         case "pin": { const k = t.root + "|" + t.path; if (fm.favs.some((f) => f.root + "|" + f.path === k)) fm.favs = fm.favs.filter((f) => f.root + "|" + f.path !== k);
           else fm.favs.push({ root: t.root, path: t.path, name: t.path ? base(t.path) : rootOf(t.root).name }); LS.set("favs", fm.favs); renderSide(); renderPane(i); break; }
         case "unfav": e.preventDefault(); e.stopPropagation(); fm.favs = fm.favs.filter((f) => f.root + "|" + f.path !== el.dataset.k); LS.set("favs", fm.favs); renderSide(); break;
