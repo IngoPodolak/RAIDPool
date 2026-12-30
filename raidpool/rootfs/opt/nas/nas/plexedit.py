@@ -144,7 +144,7 @@ class PlexEdit:
         return {k: h.get(v) in (True, 1, "1") for k, v in SHOW.items()}
 
     def matches(self, g):
-        p = {"manual": 1, "title": " ".join((g("q") or "").split())[:120]}
+        p = {"manual": 1, "language": "de-DE", "title": " ".join((g("q") or "").split())[:120]}
         if re.fullmatch(r"\d{4}", g("year") or ""):
             p["year"] = g("year")
         l = self._get(f"/library/metadata/{_rk(g('rk'))}/matches", **p).get("SearchResult") or []

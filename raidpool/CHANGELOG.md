@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.56.126
+- Plex bearbeiten: Die Suche nach dem richtigen Film liefert Titel und Kurztexte auf Deutsch
+
 ## 0.56.125
 - Plex bearbeiten: Vorschläge für Plakat, Hintergrund, Logo und bei der Filmsuche zeigen ihre Bilder
 
