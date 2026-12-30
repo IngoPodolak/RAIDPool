@@ -4,5 +4,5 @@ chmod +x gradlew; ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest |
 adb install -r app/build/outputs/apk/debug/app-debug.apk && adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
 adb logcat -c
 adb shell am instrument -w app.rondo.drive.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
-mkdir -p shots; adb pull /sdcard/Android/data/app.rondo.drive/files/shots/. shots/; adb logcat -d | grep -E "Route [0-9]|AndroidRuntime|FATAL|Mbgl|MapLibre" | tail -150 > shots/log.txt; cp result.txt shots/
+mkdir -p shots; adb pull /sdcard/Android/data/app.rondo.drive/files/shots/. shots/; adb logcat -d | grep -E "Route |AndroidRuntime|FATAL|Mbgl|MapLibre" | tail -150 > shots/log.txt; cp result.txt shots/
 grep -q "^OK" result.txt

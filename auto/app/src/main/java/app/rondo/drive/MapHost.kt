@@ -58,8 +58,9 @@ class MapHost(private val c: Context, phone: Boolean, private var dark: Boolean)
         m.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/" + if (dark) "dark" else "liberty")) { s ->
             if (dark) for ((id, col) in TINT) when (val l = s.getLayer(id)) { is BackgroundLayer -> l.setProperties(backgroundColor(col)); is FillLayer -> l.setProperties(fillColor(col)); is LineLayer -> l.setProperties(lineColor(col)); else -> { } }
             s.getLayer("building-3d")?.setProperties(visibility(Property.NONE))
-            val under = s.layers.firstOrNull { it is SymbolLayer }?.id
-            fun put(l: LineLayer) { if (under != null) s.addLayerBelow(l, under) else s.addLayer(l) }
+            // Route über alle Straßen und Brücken, aber unter die Beschriftung
+            var over = s.layers.lastOrNull { it is LineLayer && Regex("highway|road|bridge|tunnel|rail").containsMatchIn(it.id) }?.id
+            fun put(l: LineLayer) { val o = over; if (o != null) s.addLayerAbove(l, o) else s.addLayer(l); over = l.id }
             for (id in listOf("alt", "way", "jam", "pins", "me")) s.addSource(GeoJsonSource(id))
             put(LineLayer("alt", "alt").withProperties(lineColor(if (dark) "#5a7397" else "#8aa9cf"), lineWidth(7f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
             val w = { a: Float, b: Float -> lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(8, a), Expression.stop(17, b))) }
@@ -122,6 +123,9 @@ class MapHost(private val c: Context, phone: Boolean, private var dark: Boolean)
     fun zoomStep(d: Double) { if (follow) { zoomBy = (zoomBy + d).coerceIn(-5.0, 3.0); from = null; changed() } else map?.easeCamera(CameraUpdateFactory.zoomBy(d), 250) }
     fun scroll(dx: Float, dy: Float) { follow = false; glide?.cancel(); map?.scrollBy(-dx, -dy, 0) }
     fun scale(k: Float) { if (k > 0) { follow = false; map?.moveCamera(CameraUpdateFactory.zoomBy(Math.log(k.toDouble()) / Math.log(2.0))) } }
+
+    /** Für Tests: Ist der Fahrzeugpfeil im Bild, und wie viele Beschriftungen zeichnet die Karte? */
+    fun check(): Pair<Int, Int> { val m = map ?: return 0 to 0; val r = android.graphics.RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()); return m.queryRenderedFeatures(r, "me").size to m.queryRenderedFeatures(r, *(style?.layers?.filter { it is SymbolLayer && it.id != "me" }?.map { it.id } ?: emptyList()).toTypedArray()).size }
 
     companion object { val TINT = mapOf("background" to "#141a24", "water" to "#0b2338", "waterway" to "#0b2338", "landcover_wood" to "#17241f", "landuse_park" to "#182a22", "landuse_residential" to "#18202c", "building" to "#202a38", "highway_minor" to "#2a3444", "highway_major_inner" to "#36435a", "highway_major_subtle" to "#2f3a4d", "highway_motorway_subtle" to "#3a4a66", "highway_motorway_inner" to "#465a7d", "highway_path" to "#222c3a") }
 }

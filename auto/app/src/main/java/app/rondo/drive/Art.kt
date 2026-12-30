@@ -26,6 +26,10 @@ object Art {
         val u = s / 24f; val w = 3.2f * u; p.style = Paint.Style.STROKE; p.strokeWidth = w; p.strokeJoin = Paint.Join.ROUND; p.strokeCap = Paint.Cap.ROUND
         val path = Path(); val tipX: Float; val tipY: Float; val dir: Float
         val side = if (a < 0) -1 else 1; val aa = kotlin.math.abs(a)
+        if (aa in 120f..170f) {   // scharf: hoch, dann schräg zurück
+            val x0 = x + (12 - side * 4) * u; path.moveTo(x0, y + 21 * u); path.lineTo(x0, y + 7 * u); path.lineTo(x0 + side * 7 * u, y + 14 * u); c.drawPath(path, p)
+            head(c, x0 + side * 8.6f * u, y + 15.6f * u, a, u, p); return
+        }
         val bx = x + 12 * u - (if (aa in 60f..170f) side * 3.5f * u else 0f)
         if (aa > 170) {   // wenden
             val x0 = x + 12 * u + side * 4 * u; val x1 = x + 12 * u - side * 4 * u
@@ -39,8 +43,10 @@ object Art {
             path.lineTo(bx, mid + (if (aa < 5) 0f else 2f * u)); path.quadTo(bx, mid, bx + (sin(r) * 2.5 * u).toFloat(), mid - (cos(r) * 2.5 * u).toFloat()); path.lineTo(tipX, tipY)
         }
         c.drawPath(path, p)
-        val r = Math.toRadians(dir.toDouble()); val hx = tipX + (sin(r) * 2.2 * u).toFloat(); val hy = tipY - (cos(r) * 2.2 * u).toFloat()
-        val head = Path()
+        val r = Math.toRadians(dir.toDouble()); head(c, tipX + (sin(r) * 2.2 * u).toFloat(), tipY - (cos(r) * 2.2 * u).toFloat(), dir, u, p)
+    }
+    private fun head(c: Canvas, hx: Float, hy: Float, dir: Float, u: Float, p: Paint) {
+        val r = Math.toRadians(dir.toDouble()); val head = Path()
         fun q(f: Float, g: Float) = floatArrayOf(hx - (sin(r) * f * u).toFloat() + (cos(r) * g * u).toFloat(), hy + (cos(r) * f * u).toFloat() + (sin(r) * g * u).toFloat())
         val l = q(5.2f, -4.6f); val m = q(5.2f, 4.6f); head.moveTo(hx, hy); head.lineTo(l[0], l[1]); head.lineTo(m[0], m[1]); head.close()
         p.style = Paint.Style.FILL_AND_STROKE; p.strokeWidth = u * .9f; c.drawPath(head, p)
