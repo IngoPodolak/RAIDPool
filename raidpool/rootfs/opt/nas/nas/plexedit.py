@@ -63,14 +63,30 @@ class PlexEdit:
     def __init__(self, view):
         self.view, self.lib = view, view.lib
 
-    def _get(self, e, *a, **p):
-        return self.view._get(e, *a, **p)  # noqa: SLF001
+    def _as(self, endpoint, fn):
+        """Bearbeiten darf in Plex nur das Konto des Servers. Wiedergabelisten gehören dagegen dem Benutzer selbst."""
+        mine = self.view.users.token()
+        if mine and endpoint.startswith("/playlists"):
+            return fn(mine)
+        try:
+            return fn(None)
+        except ValueError as err:
+            if mine and re.search(r"Fehler 40[34]", str(err)):
+                return fn(mine)
+            raise
+
+    def _get(self, e, start=None, size=None, **p):
+        if start is not None:
+            p.update({"X-Plex-Container-Start": start, "X-Plex-Container-Size": size})
+        return self._as(e, lambda t: (self.lib._get(e, timeout=25, token=t, **p) or {}).get("MediaContainer") or {})  # noqa: SLF001
 
     def _send(self, method, endpoint, data=None, **p):
-        return (self.lib.send(method, endpoint, data, **p) or {}).get("MediaContainer") or {}
+        return self._as(endpoint, lambda t: (self.lib.send(method, endpoint, data, token=t, **p) or {}).get("MediaContainer") or {})
 
-    def _one(self, rk, **p):
-        m = next(iter(self._get(f"/library/metadata/{_rk(rk)}", **p).get("Metadata") or []), None)
+    def _one(self, rk, mine=False, **p):
+        """„mine“: so, wie der Benutzer es in Plex sieht, statt mit dem Konto des Servers."""
+        get = self.view._get if mine else self._get  # noqa: SLF001
+        m = next(iter(get(f"/library/metadata/{_rk(rk)}", **p).get("Metadata") or []), None)
         if not m:
             raise ValueError("Nicht gefunden")
         return m
@@ -154,14 +170,14 @@ class PlexEdit:
         """Alles Abspielbare darunter, für Zufallswiedergabe und Warteschlange."""
         rk, out, todo = _rk(g("rk")), [], []
         if g("kind") == "playlist":
-            todo = self._get(f"/playlists/{rk}/items", 0, 2000).get("Metadata") or []
+            todo = self.view._get(f"/playlists/{rk}/items", 0, 2000).get("Metadata") or []
         elif g("kind") == "collection":
-            todo = self._get(f"/library/metadata/{rk}/children", 0, 600).get("Metadata") or []
+            todo = self.view._get(f"/library/metadata/{rk}/children", 0, 600).get("Metadata") or []
         else:
-            todo = [self._one(rk)]
+            todo = [self._one(rk, mine=True)]
         for m in todo:
             if m.get("type") in ("show", "season", "artist", "album"):
-                out += self._get(f"/library/metadata/{_rk(m['ratingKey'])}/allLeaves", 0, 3000).get("Metadata") or []
+                out += self.view._get(f"/library/metadata/{_rk(m['ratingKey'])}/allLeaves", 0, 3000).get("Metadata") or []
             elif m.get("type") in ("movie", "episode", "track"):
                 out.append(m)
         return {"items": self.view._items({"Metadata": out[:3000]})}  # noqa: SLF001
@@ -173,7 +189,7 @@ class PlexEdit:
             return None
         out = fn(body) or {}
         with self.view.lock:
-            self.view.memo = {k: v for k, v in self.view.memo.items() if k in ("machine", "sections")}
+            self.view.memo = {k: v for k, v in self.view.memo.items() if k.split("@")[0] in ("machine", "sections")}
         return {"ok": True, **out}
 
     def _edit(self, m, **p):

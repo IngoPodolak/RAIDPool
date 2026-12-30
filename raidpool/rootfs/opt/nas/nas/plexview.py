@@ -3,12 +3,14 @@
 Der Dateimanager zeigt Plex als Ordner (medialib.py). Hier kommen die Daten so, wie Plex sie selbst gliedert – direkt
 abgefragt statt aus dem Abgleich, damit Filter, Sammlungen und Fortschritt immer stimmen. Der Zugangsschlüssel bleibt auf
 dem Server, die Oberfläche bekommt nur geprüfte Ausschnitte."""
+import itertools
 import re
 import threading
 import time
 import urllib.parse
 
 from .plexedit import PlexEdit
+from .plexuser import PlexUsers
 
 KINDS = {"movie": 1, "show": 2, "artist": 8}
 FILTERS = {"genre": "Genre", "decade": "Jahrzehnt", "year": "Jahr", "contentRating": "Altersfreigabe", "resolution": "Auflösung",
@@ -76,13 +78,26 @@ class PlexView:
     def __init__(self, lib):
         self.lib, self.memo, self.lock = lib, {}, threading.Lock()
         self.edit = PlexEdit(self)
+        self.users = PlexUsers(lib)
 
     def _get(self, endpoint, start=None, size=None, **p):
         if start is not None:
             p.update({"X-Plex-Container-Start": start, "X-Plex-Container-Size": size})
-        return (self.lib._get(endpoint, timeout=25, **p) or {}).get("MediaContainer") or {}  # noqa: SLF001
+        tok = self.users.token()
+        try:
+            return (self.lib._get(endpoint, timeout=25, token=tok, **p) or {}).get("MediaContainer") or {}  # noqa: SLF001
+        except ValueError as err:
+            if tok and "Fehler 401" in str(err):
+                raise ValueError("Deine Verbindung zu Plex gilt nicht mehr. Verbinde dein Konto neu.") from None
+            raise
+
+    def forget(self):
+        with self.lock:
+            self.memo.clear()
 
     def _once(self, key, ttl, make):
+        if self.users.token():   # jeder Benutzer hat seinen eigenen Zwischenspeicher
+            key = f"{key}@{self.users.me()}"
         with self.lock:
             hit = self.memo.get(key)
         if hit and time.time() - hit[0] < ttl:
@@ -116,17 +131,27 @@ class PlexView:
               "item": self.detail, "children": self.children, "search": self.search}.get(what)
         if not self.lib.enabled():
             raise ValueError("Plex ist nicht verbunden")
+        if what == "me":
+            return self.users.state()
+        if what == "people":
+            if not admin:
+                raise ValueError("Nur für Administratoren")
+            return self.users.people()
+        me = self.users.state()
+        if what == "home" and me["known"] and not me["linked"]:   # beim ersten Öffnen: erst das Konto wählen
+            return {"link": me}
         if not fn:
             out = self.edit.query(what, g) if admin or what == "leaves" else None
             if out is None:
                 raise ValueError("Unbekannte Abfrage")
             return out
         out = fn(g)
-        return {**out, "edit": bool(admin)} if what == "home" else out
+        return {**out, "edit": bool(admin), "me": me} if what == "home" else out
 
     def home(self, g):
-        secs = self.sections()
-        rows = [{"t": "Weiterschauen", "deck": True, "items": self._items(self._get("/library/onDeck", 0, 24))}]
+        every, hide = self.sections(), set((g("hide") or "").split(","))
+        secs = [s for s in every if s["k"] not in hide]
+        rows = [{"t": "Weiterschauen", "deck": True, "items": [x for x in self._items(self._get("/library/onDeck", 0, 24)) if x["sec"] not in hide]}]
         for s in secs:
             c = self._get(f"/library/sections/{s['k']}/all", 0, 24, type=KINDS[s["kind"]], sort="addedAt:desc")
             rows.append({"t": f"Neu in {s['t']}", "sec": s["k"], "kind": s["kind"], "items": self._items(c)})
@@ -134,7 +159,7 @@ class PlexView:
             if s["kind"] == "movie":
                 c = self._get(f"/library/sections/{s['k']}/all", 0, 24, type=1, unwatched=1, sort="random")
                 rows.append({"t": f"Noch nicht gesehen: {s['t']}", "items": self._items(c)})
-        return {"sections": secs, "rows": [r for r in rows if r["items"]]}
+        return {"sections": every, "rows": [r for r in rows if r["items"]]}
 
     def browse(self, g):
         s = self._sec(g("sec"))
@@ -207,14 +232,33 @@ class PlexView:
         return {"groups": [{"k": k, "t": names[k], "items": got[k]} for k in names if got.get(k)]}
 
     # ------------------------------------------------------------ Detailseite
-    def _part(self, p):
+    def file(self, path):
+        """Datei eines Titels für die Wiedergabe: „Titel/Nummer“ → (Pool, Pfad). Plex prüft dabei, ob der Benutzer ihn sehen darf."""
+        rk, _, n = (path or "").partition("/")
+        if not re.fullmatch(r"\d{1,2}", n):
+            raise ValueError("Nicht gefunden")
+
+        def make():
+            m = next(iter(self._get(f"/library/metadata/{_rk(rk)}").get("Metadata") or []), None) or {}
+            return [p.get("file") for x in m.get("Media") or [] for p in x.get("Part") or []]
+        files = self._once("file:" + rk, 300, make)
+        loc = self.lib.to_pool(files[int(n)]) if int(n) < len(files) else None
+        if not loc:
+            raise ValueError("Nicht gefunden")
+        return loc
+
+    def _part(self, p, play=""):
         try:
             loc = self.lib.to_pool(p.get("file"))
         except Exception:  # noqa: BLE001 – Abspielen geht dann nicht, der Rest der Seite schon
             loc = None
         st = p.get("Stream") or []
         text = lambda n: [x.get("extendedDisplayTitle") or x.get("displayTitle") or "" for x in st if x.get("streamType") == n]  # noqa: E731
-        return {"root": "pool:" + loc[0] if loc else "", "path": loc[1] if loc else "", "size": p.get("size") or 0, "video": text(1)[:1], "audio": text(2), "subs": text(3)}
+        if loc and self.lib.app.fm.limited():   # ohne Zugriff auf den Pool: Wiedergabe über den Titel statt über den Pfad
+            where = {"root": "plexitem", "path": play}
+        else:
+            where = {"root": "pool:" + loc[0] if loc else "", "path": loc[1] if loc else ""}
+        return {**where, "size": p.get("size") or 0, "video": text(1)[:1], "audio": text(2), "subs": text(3)}
 
     def detail(self, g):
         rk = _rk(g("rk"))
@@ -238,8 +282,9 @@ class PlexView:
                 if isinstance(m.get(k), (int, float)):
                     marks[name] = f"{m[k]:.1f}"
         out["marks"] = list(marks.items())
+        nr = itertools.count()
         out["media"] = [{"res": str(x.get("videoResolution") or ""), "codec": x.get("videoCodec") or "", "edition": m.get("editionTitle") or "",
-                         "parts": [self._part(p) for p in x.get("Part") or []]} for x in m.get("Media") or []]
+                         "parts": [self._part(p, f"{rk}/{next(nr)}") for p in x.get("Part") or []]} for x in m.get("Media") or []]
         if kind in ("show", "season", "collection", "artist", "album"):
             out["items"] = self.children(lambda k, d=None: {"rk": rk}.get(k, d))["items"]
         deck = (m.get("OnDeck") or {}).get("Metadata")
@@ -269,19 +314,21 @@ class PlexView:
     # ------------------------------------------------------------ Status ändern
     def act(self, body, admin=False):
         do = body.get("do")
+        if do == "link":
+            return self.users.act(body.get("link") or {})
         if do not in ("seen", "unseen", "progress"):
             out = self.edit.act(body) if admin else None
             if out is None:
                 raise ValueError("Unbekannte Aktion" if admin else "Nur für Administratoren")
             return out
-        rk = _rk(body.get("rk"))
+        rk, tok = _rk(body.get("rk")), self.users.token()
         if do in ("seen", "unseen"):
-            self.lib._get("/:/scrobble" if do == "seen" else "/:/unscrobble", raw=True, identifier=IDENT, key=rk)  # noqa: SLF001
+            self.lib._get("/:/scrobble" if do == "seen" else "/:/unscrobble", raw=True, token=tok, identifier=IDENT, key=rk)  # noqa: SLF001
             with self.lib.lock:
-                for d in (self.lib.movies, self.lib.episodes):
+                for d in () if tok else (self.lib.movies, self.lib.episodes):
                     if rk in d:
                         d[rk]["seen"] = do == "seen"
         elif do == "progress":
             t = max(0, min(int(float(body.get("at") or 0) * 1000), 10 ** 9))
-            self.lib._get("/:/progress", raw=True, identifier=IDENT, key=rk, time=t, state="stopped" if body.get("end") else "playing")  # noqa: SLF001
+            self.lib._get("/:/progress", raw=True, token=tok, identifier=IDENT, key=rk, time=t, state="stopped" if body.get("end") else "playing")  # noqa: SLF001
         return {"ok": True}

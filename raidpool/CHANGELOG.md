@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.127
+- Plex in „RAIDPool Start“ je Benutzer: Jeder Benutzer von Home Assistant verbindet einmal sein Plex-Konto und sieht dann nur die Mediatheken, die für ihn freigegeben sind, mit eigenem Verlauf
+- Administratoren können Benutzern Profile aus Plex Home zuordnen, dann entfällt die Anmeldung
+- Benutzer ohne Administratorrechte können Plex jetzt nutzen. Abspielen lässt sich nur, was ihr Plex-Konto sehen darf
+
 ## 0.56.126
 - Plex bearbeiten: Die Suche nach dem richtigen Film liefert Titel und Kurztexte auf Deutsch
 

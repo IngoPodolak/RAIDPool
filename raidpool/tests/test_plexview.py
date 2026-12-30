@@ -15,11 +15,18 @@ assert P.image_key("i:/library/metadata/3/thumb/17") == "/library/metadata/3/thu
 for k in ("i:/library/metadata/../../x", "i:http://example.com/a.jpg", "i:/:/prefs", "i:https://example.com/a.jpg", "i:/library/metadata/1/thumb/1?X-Plex-Token=x\n"):
     assert bad(P.image_key, k) or "?" in k, k
 
+import tempfile, types
+from nas import plexuser as U
+from nas.fileman import REQ
+FM = types.SimpleNamespace(is_admin=lambda: None if not getattr(REQ, "user", None) else REQ.user == "u1", limited=lambda: getattr(REQ, "user", None) in ("u2", "u3"))
+tmpf = os.path.join(tempfile.mkdtemp(), "users.json"); P.PlexUsers = lambda lib: U.PlexUsers(lib, tmpf)
+
 class Lib:
+    app = types.SimpleNamespace(fm=FM)
     lock, movies, episodes, calls = threading.Lock(), {"5": {"seen": False}}, {}, []
     def enabled(self): return True
     def to_pool(self, f): return ("p1", "Filme/a.mkv") if f == "/data/a.mkv" else None
-    def _get(self, e, timeout=0, raw=False, **p):
+    def _get(self, e, timeout=0, raw=False, token=None, **p):
         self.calls.append((e, p))
         if e == "/library/sections": return {"MediaContainer": {"Directory": [{"key": "1", "type": "movie", "title": "Filme"}, {"key": "9", "type": "photo", "title": "Bilder"}]}}
         if e.endswith("/all"): return {"MediaContainer": {"totalSize": 1, "Metadata": [{"ratingKey": "5", "type": "movie", "title": "Beispiel", "viewCount": 1, "duration": 60000}]}}
@@ -45,13 +52,13 @@ class Edit(Lib):
     sent, calls = [], []
     m = {"ratingKey": "5", "type": "movie", "title": "Beispiel", "librarySectionID": 1, "Genre": [{"tag": "Krimi, alt"}, {"tag": "Drama"}], "Field": [{"name": "title", "locked": True}],
          "Preferences": {"Setting": [{"id": "useOriginalTitle", "type": "int", "value": "-1", "enumValues": "-1:Standard|1:Ja"}]}}
-    def send(self, method, endpoint, data=None, **p): self.sent.append((method, endpoint, data, p)); return {"MediaContainer": {"Metadata": [{"ratingKey": "77"}]}}
-    def _get(self, e, timeout=0, raw=False, **p):
+    def send(self, method, endpoint, data=None, token=None, **p): self.sent.append((method, endpoint, data, p)); return {"MediaContainer": {"Metadata": [{"ratingKey": "77"}]}}
+    def _get(self, e, timeout=0, raw=False, token=None, **p):
         if e == "/identity": return {"MediaContainer": {"machineIdentifier": "abc123def"}}
         if e == "/library/metadata/5": return {"MediaContainer": {"Metadata": [self.m]}}
         if e == "/library/metadata/9": return {"MediaContainer": {"Metadata": [{"ratingKey": "9", "type": "collection", "title": "Reihe", "librarySectionID": 1}]}}
         if e.endswith("/posters"): return {"MediaContainer": {"Metadata": [{"ratingKey": "metadata://posters/a", "thumb": "/library/metadata/5/thumb/1", "selected": True}]}}
-        return super()._get(e, timeout, raw, **p)
+        return super()._get(e, timeout, raw, token, **p)
 lib = Edit(); v = P.PlexView(lib)
 assert bad(v.act, {"do": "save", "rk": "5", "fields": {"title": "X"}}) and bad(v.query, "edit", g(rk="5")) and not lib.sent   # nur Administratoren
 f = v.query("edit", g(rk="5"), True)
@@ -77,3 +84,57 @@ for u in ("http://192.168.1.10/a.jpg", "https://example.com/a.jpg", "https://ima
     assert bad(P.image_key, q(u)), u
 assert bad(P.image_key, q("https://image.tmdb.org/a.jpg").replace("225", "225x"))
 print("ok bearbeiten")
+
+# ---------- Plex-Konto je Benutzer (plexuser.py)
+import json, stat
+U.PlexUsers.people.__globals__["config"].DEV = True   # Testbenutzer u1 (Administrator), u2, u3
+class Home(Edit):
+    used, tv, waiting = [], [], True
+    def cfg(self): return {"url": "http://192.168.1.10:32400", "token": "server"}
+    def _get(self, e, timeout=0, raw=False, token=None, **p):
+        self.used.append((e, token))
+        if token == "alt": raise ValueError("Plex antwortet mit Fehler 401: ")
+        if token == "anna" and e == "/library/metadata/5": return {"MediaContainer": {}}   # für Anna nicht freigegeben
+        if e == "/library/metadata/6": return {"MediaContainer": {"Metadata": [{"ratingKey": "6", "type": "movie", "title": "Gemeinsam", "Media": [{"Part": [{"file": "/data/a.mkv"}]}]}]}}
+        return super()._get(e, timeout, raw, token, **p)
+    def send(self, method, endpoint, data=None, token=None, **p): self.used.append((endpoint, token)); return super().send(method, endpoint, data, token, **p)
+    def _http(self, url, head, timeout=0, raw=False, method="GET", body=None):
+        path, t = url.replace("https://plex.tv", "").split("?")[0], head.get("X-Plex-Token"); self.tv.append((method, path, t))
+        if path == "/api/v2/pins": r = {"id": 12, "code": "abcd"}
+        elif path == "/api/v2/pins/12": r = {"authToken": None if self.waiting else "konto-anna"}
+        elif path == "/api/v2/resources": r = [{"clientIdentifier": "fremd", "accessToken": "x"}] + ([{"clientIdentifier": "abc123def", "accessToken": {"konto-anna": "anna", "server": "server"}[t], "owned": t == "server"}] if t != "konto-fremd" else [])
+        elif path == "/api/v2/user": r = {"title": "Anna"}
+        elif path == "/api/home/users": return b'<MediaContainer><User id="1" title="Max" admin="1" protected="0"/><User id="2" title="Anna" admin="0" protected="1"/></MediaContainer>', "x"
+        elif path == "/api/home/users/2/switch":
+            if "pin=1234" not in url: raise ValueError("Plex antwortet mit Fehler 401: ")
+            return b'<user authenticationToken="konto-anna"/>', "x"
+        return json.dumps(r).encode(), "x"
+lib = Home(); v = lib.view = P.PlexView(lib); link = lambda **k: v.act({"do": "link", "link": k}, FM.is_admin() is True)
+REQ.user = "u2"
+assert v.query("home", g())["link"]["linked"] is False and bad(v.query, "browse", g(sec="1")) and bad(v.query, "item", g(rk="5")) and bad(v.act, {"do": "seen", "rk": "5"}) and not lib.used   # ohne Konto nichts
+assert bad(lambda: link(do="own")) and bad(lambda: link(do="assign", user="u2", home="1")) and bad(v.query, "people", g()) and bad(lambda: link(do="poll"))
+assert "code=abcd" in link(do="start")["url"] and link(do="poll") == {"wait": True}
+lib.waiting = False; assert link(do="poll")["name"] == "Anna" and v.users.token() == "anna"
+assert stat.S_IMODE(os.stat(tmpf).st_mode) == 0o600 and "konto-anna" not in open(tmpf).read()
+h = v.query("home", g()); assert h["edit"] is False and h["me"]["name"] == "Anna" and "anna" not in json.dumps(h)
+assert all(t == "anna" for e, t in lib.used if e != "/identity")
+assert bad(v.query, "item", g(rk="5")) and bad(v.file, "5/0") and v.file("6/0") == ("p1", "Filme/a.mkv") and bad(v.file, "6/1") and bad(v.file, "6")
+assert v.query("item", g(rk="6"))["media"][0]["parts"][0]["root"] == "plexitem"
+lib.used.clear(); v.query("leaves", g(rk="6", kind="movie")); v.act({"do": "seen", "rk": "6"}); assert {t for _, t in lib.used} == {"anna"}
+assert bad(v.act, {"do": "save", "rk": "6", "fields": {"title": "X"}}) and bad(v.query, "edit", g(rk="6"))
+REQ.user = "u3"; assert bad(v.query, "browse", g(sec="1")) and v.query("me", g())["linked"] is False
+REQ.user = "u1"; assert v.query("home", g())["link"]["admin"] and v.query("browse", g(sec="1"))["total"] == 1 and v.users.token() is None
+assert v.query("people", g(), True)["home"][1] == {"id": "2", "name": "Anna", "pin": True, "own": False}
+assert bad(lambda: link(do="assign", user="u3", home="2")) and bad(lambda: link(do="assign", user="u3", home="2", pin="9999")) and bad(lambda: link(do="assign", user="weg", home="2", pin="1234"))
+assert link(do="assign", user="u3", home="2", pin="1234")["name"] == "Anna"
+link(do="own"); n = v.query("home", g(hide="1")); assert n["me"]["own"] and n["sections"] and not any(r.get("sec") == "1" for r in n["rows"])
+REQ.user = "u3"; assert v.users.token() == "anna"; link(do="leave"); assert bad(v.users.token)
+v.users.data["users"]["u3"] = {"token": "alt", "name": "Alt"}
+try: v.query("browse", g(sec="1")); assert 0
+except ValueError as e: assert "neu" in str(e)
+try: v.users._keep("u3", "konto-fremd"); assert 0
+except ValueError as e: assert "keinen Zugriff" in str(e)
+REQ.user = "u1"; v.users.data["users"]["u1"] = {"token": "anna", "name": "Anna"}; lib.used.clear()   # Administrator mit eigenem Plex-Konto
+v.act({"do": "add", "to": "set", "sec": "1", "t": "Reihe", "rks": ["6"]}, True); assert ("/library/collections", None) in lib.used
+v.act({"do": "add", "to": "list", "sec": "1", "t": "Meine", "rks": ["6"]}, True); assert ("/playlists", "anna") in lib.used
+print("ok konten")

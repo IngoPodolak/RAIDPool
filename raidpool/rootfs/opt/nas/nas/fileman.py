@@ -481,6 +481,18 @@ class FileManager:
         parts = path.split("/") if path else []
         if any(x in ("", ".", "..") or "\x00" in x for x in parts):
             raise ValueError("Ungültiger Pfad")
+        if root == "plexitem":   # Wiedergabe eines Titels, den der Benutzer in Plex sehen darf: nur lesen
+            if not getattr(REQ, "play", False):
+                raise ValueError("Kein Zugriff")
+            pid, rel = self.app.libs["plex"].view.file(path)
+            pool = self.settings.pool(pid)
+            if not pool or not self.app.pools.is_mounted(pool):
+                raise ValueError("Pool ist nicht eingehängt")
+            base = os.path.realpath(self.app.pools.mountpoint(pool))
+            full = os.path.join(base, *rel.strip("/").split("/"))
+            if not os.path.realpath(full).startswith(base + os.sep) or not os.path.isfile(full):
+                raise ValueError("Nicht gefunden")
+            return base, full, path
         if self.limited() and not (root or "").startswith("share:"):
             raise ValueError("Kein Zugriff")
         lib = self.lib(root)
@@ -539,11 +551,16 @@ class FileManager:
 
     def lib_thumb(self, root, key, size=320):
         """Cover, Szenenbilder und Profilbilder aus Plex/Siteloader – zwischengespeichert."""
-        lib = self.lib(root)
+        mine = ""
+        if root == "plex" and (key or "").startswith("i:"):   # Bilder der Oberfläche: mit dem Plex-Konto des Benutzers
+            lib = self.libs().get(root)
+            mine = "|" + str(REQ.user) if lib and lib.view.users.token() else ""
+        else:
+            lib = self.lib(root)
         if not lib or not key:
             raise ValueError("Kein Bild")
         size = 1920 if size > 640 and key.startswith("i:") else 640 if size > 320 else 320
-        h = hashlib.sha1(f"lib|{root}|{key}|{size}".encode()).hexdigest()
+        h = hashlib.sha1(f"lib|{root}|{key}|{size}{mine}".encode()).hexdigest()
         out = os.path.join(THUMB_DIR, h[:2], h + ".img")
         try:
             if os.path.exists(out) and time.time() - os.path.getmtime(out) < 7 * 86400:
@@ -651,7 +668,7 @@ class FileManager:
     def in_archive(self, root, path):
         """Pfad zeigt in ein Archiv hinein (oder auf ein Archiv) → (Archivdatei, innerer Pfad), sonst None."""
         from . import archview  # noqa: PLC0415
-        if root in ("ha", "immich") or root in self.libs():
+        if root in ("ha", "immich", "plexitem") or root in self.libs():
             return None
         base, _, _ = self.resolve(root, "", allow_top=True)   # gleiche Zugriffsprüfung wie überall
         if not base:

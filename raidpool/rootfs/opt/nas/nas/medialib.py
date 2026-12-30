@@ -368,20 +368,21 @@ class Plex(MediaLib):
         self._auto = (time.time(), found)
         return found
 
-    def _get(self, endpoint, timeout=60, raw=False, **params):
+    def _get(self, endpoint, timeout=60, raw=False, token=None, **params):
+        """„token“: Zugang eines Benutzers (plexuser.py), sonst der des Servers."""
         c = self.cfg()
         if not (c.get("url") and c.get("token")):
             raise ValueError("Plex ist nicht verbunden")
         url = c["url"].rstrip("/") + endpoint + ("?" + urllib.parse.urlencode(params) if params else "")
-        return self._http(url, {"Accept": "application/json", "X-Plex-Token": c["token"]}, timeout=timeout, raw=raw)
+        return self._http(url, {"Accept": "application/json", "X-Plex-Token": token or c["token"]}, timeout=timeout, raw=raw)
 
-    def send(self, method, endpoint, data=None, **params):
+    def send(self, method, endpoint, data=None, token=None, **params):
         """Änderung an Plex. Die Antwort ist nicht immer JSON, dann zählt nur, dass es geklappt hat."""
         c = self.cfg()
         if not (c.get("url") and c.get("token")):
             raise ValueError("Plex ist nicht verbunden")
         url = c["url"].rstrip("/") + endpoint + ("?" + urllib.parse.urlencode(params, quote_via=urllib.parse.quote) if params else "")
-        b, _ = self._http(url, {"Accept": "application/json", "X-Plex-Token": c["token"]}, timeout=60, raw=True, method=method, body=data)
+        b, _ = self._http(url, {"Accept": "application/json", "X-Plex-Token": token or c["token"]}, timeout=60, raw=True, method=method, body=data)
         try:
             return json.loads(b) if b else None
         except ValueError:
@@ -585,7 +586,7 @@ class Plex(MediaLib):
     # ------------------------------------------------------------ Bilder, Infos, Suche
     def thumb(self, key, size=320):
         if (key or "").startswith("i:"):   # Poster, Hintergründe und Gesichter für eigene Oberflächen (plexview.py)
-            return self._get("/photo/:/transcode", raw=True, width=size, height=size * 3 // 2, minSize=0, upscale=0, url=image_key(key))
+            return self._get("/photo/:/transcode", raw=True, width=size, height=size * 3 // 2, minSize=0, upscale=0, url=image_key(key), token=self.view.users.token())
         kind, _, rk = (key or "").partition(":")
         x = self.movies.get(rk) or self.shows.get(rk) or self.seasons.get(rk) or self.episodes.get(rk)
         if kind != "p" or not x or not x.get("thumb"):

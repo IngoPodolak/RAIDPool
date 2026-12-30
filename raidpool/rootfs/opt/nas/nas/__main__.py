@@ -30,7 +30,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.126"
+VERSION = "0.56.127"
 
 log = logging.getLogger("nas")
 
@@ -532,9 +532,7 @@ class App:
         if path == "lib/status":
             self._need_admin()
             return {k: lib.status() for k, lib in self.libs.items()}
-        if path.startswith("plex/"):
-            if self.fm.limited():
-                raise ValueError("Kein Zugriff")
+        if path.startswith("plex/"):   # was ein Benutzer sieht, entscheidet sein Plex-Konto (plexuser.py)
             return self.libs["plex"].view.query(path[5:], g, self.fm.is_admin() is True)
         if path == "paperless/history":
             if self.fm.limited():
@@ -956,8 +954,6 @@ class App:
                 raise ValueError("Kein Zugriff")
             return self.immich.favorite(body.get("id"), body.get("on"))
         if path == "plex/act":
-            if self.fm.limited():
-                raise ValueError("Kein Zugriff")
             return self.libs["plex"].view.act(body, self.fm.is_admin() is True)
         if path == "paperless/reread":
             if self.fm.limited():
@@ -1293,6 +1289,9 @@ def _caps(txt):
     return frozenset(c for c in (txt or "").split(",") if c in ("hevc", "hevc10", "vp9", "av1"))
 
 
+PLAY = ("/api/fm/raw", "/api/fm/stream", "/api/fm/subs", "/api/fm/vframe", "/api/fm/probe", "/api/fm/keyat")
+
+
 def make_handler(app):
     class Handler(BaseHTTPRequestHandler):
         server_version = "RAIDPool/" + VERSION
@@ -1303,6 +1302,8 @@ def make_handler(app):
         def _allowed(self):
             from .fileman import REQ  # noqa: PLC0415
             REQ.user = self.headers.get("X-Remote-User-Id")   # vom HA-Ingress gesetzt: wer die Oberfläche benutzt
+            # nur reines Lesen für den Player darf Titel über Plex auflösen (fileman.resolve „plexitem“)
+            REQ.play = self.command == "GET" and urlparse(self.path).path in PLAY
             if config.DEV or self.client_address[0] in (INGRESS_IP, "127.0.0.1"):
                 # Benutzer ohne Admin-Rechte (über den Seitenleisten-Eintrag „Dateien“): nur der Dateimanager
                 self.limited = (config.DEV or self.client_address[0] == INGRESS_IP) and app.fm.is_admin() is False
@@ -1312,10 +1313,10 @@ def make_handler(app):
             return False
 
         def _limited_block(self, p, write=False):
-            """Für Nicht-Admins nur Dateimanager-Schnittstellen. True = abgewiesen."""
+            """Für Nicht-Admins nur Dateimanager und Plex (dort entscheidet ihr Plex-Konto). True = abgewiesen."""
             if not getattr(self, "limited", False) or not p.startswith("/api/"):
                 return False
-            if p.startswith("/api/fm/") or (p == "/api/me" and not write) or p == "/api/mcp/pair_ha":
+            if p.startswith(("/api/fm/", "/api/plex/")) or (p == "/api/me" and not write) or p == "/api/mcp/pair_ha":
                 return False
             self._json(403, {"error": "Nur für Administratoren"})
             return True
