@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.23.3
+- Downloads: Die Umwege aus 0.23.1 und 0.23.2 sind wieder entfernt. Die Ursache lag in einem alten Hintergrunddienst im Browser, den die JDownloader-App ab 26.09.1-40 selbst entfernt
+
 ## 0.23.2
 - Downloads: JDownloader und andere eigene Seiten im Heimnetz erscheinen wieder im Fenster (die Lösung aus 0.23.1 reichte nicht)
 

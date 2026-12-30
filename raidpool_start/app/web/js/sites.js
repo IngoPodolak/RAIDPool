@@ -16,10 +16,7 @@ const alone = (b, u, n, why) => { b.innerHTML = empty("open-in-new", n, why, `<a
 export const page = async (b, u, n, live, extra = "") => { b.innerHTML = busy();
   if (location.protocol === "https:" && !/^https:/i.test(u)) return alone(b, u, n, "Diese Seite hat noch keine sichere Adresse (https). Browser zeigen sie deshalb nur in einem eigenen Tab.");
   const p = await probe(u); if (!live()) return; if (p.ok && p.frame === false) return alone(b, u, n, "Diese Seite erlaubt es nicht, in einem Fenster angezeigt zu werden.");
-  const to = u + (extra ? (u.includes("?") ? "&" : "?") + extra : "");
-  // Umweg über eine leere Seite vom Server: Die Startseite kommt aus dem Speicher des Browsers und gilt in Chrome deshalb nicht als Teil
-  // des Heimnetzes. Rahmen zu anderen Adressen im Heimnetz sperrt Chrome dann. Die leere Seite kommt immer frisch und darf es
-  const f = embed(b, "/x/rahmen", (d) => { if (!d?.body) return; d.documentElement.style.colorScheme = getComputedStyle(f).colorScheme; const i = d.createElement("iframe"); i.allow = f.allow; i.title = n; i.src = to; d.body.append(i); }); f.classList.add(extra ? "clear" : "web"); };
+  const f = embed(b, u + (extra ? (u.includes("?") ? "&" : "?") + extra : "")); f.classList.add(extra ? "clear" : "web"); };
 const address = async (key, n, hint = "") => { const v = await ask({ t: `Webseite von ${n}`, s: "Adresse, unter der du sie im Browser öffnest. Mit https erscheint sie direkt im Fenster.", input: sites()[key] || hint, ok: "Speichern" }); if (v == null) return null; const u = v.trim() && !/^https?:\/\//i.test(v.trim()) ? "https://" + v.trim() : v.trim(); if (u) try { new URL(u); } catch { toast("Das ist keine gültige Adresse", true); return null; } save(key, u); return u; };
 
 // ---------- Bildschirm einer Maschine: ihre Webseite oder die Konsole

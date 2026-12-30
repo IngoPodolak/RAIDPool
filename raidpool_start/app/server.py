@@ -31,7 +31,7 @@ from past import Past
 from sparsam import Sparsam
 from tube import Tube
 
-VERSION = "0.23.2"
+VERSION = "0.23.3"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -553,11 +553,6 @@ class Start:
             return web.json_response({"ok": False})
         return web.json_response({"ok": code < 500 and code != 404, "frame": may_frame(head, me)})
 
-    async def blank(self, request):
-        """Leere Seite, in der die Startseite eigene Seiten aus dem Heimnetz zeigt (warum: page() in sites.js)."""
-        return web.Response(content_type="text/html", headers={"Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-src http: https:; frame-ancestors 'self'"},
-                            text="<!doctype html><title>Fenster</title><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;display:block;background:transparent;overflow:hidden}</style><body></body>")
-
     async def suggest(self, request):
         """Suchvorschläge von Google, dazu passende Webseiten. Der Server fragt, so sieht Google weder Cookies noch die Adresse des Geräts."""
         self.session(request)
@@ -846,7 +841,6 @@ class Start:
         r.add_get("/x/ws", self.socket)
         r.add_get("/x/suggest", self.suggest)
         r.add_get("/x/frame", self.framable)
-        r.add_get("/x/rahmen", self.blank)
         r.add_get("/x/karten", self.sparsam.more)
         t = self.tube
         k = self.karte
