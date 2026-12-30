@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.23.2
+- Downloads: JDownloader und andere eigene Seiten im Heimnetz erscheinen wieder im Fenster (die Lösung aus 0.23.1 reichte nicht)
+
 ## 0.23.1
 - Downloads: JDownloader und andere eigene Seiten im Heimnetz erscheinen wieder im Fenster. Chrome hatte sie gesperrt, weil die Startseite aus dem Zwischenspeicher kam
 
