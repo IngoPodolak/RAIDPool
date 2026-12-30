@@ -1,0 +1,79 @@
+package app.rondo.drive
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.view.View
+import kotlin.math.max
+import kotlin.math.min
+
+/** Eigene Anzeigen über der Karte: Tempo, Schild, Spuren, Stau, Blitzer. Am Handy zusätzlich Abbiegekarte und Ankunft. */
+class Hud(c: Context, private val phone: Boolean) : View(c) {
+    var area = Rect()
+    var dark = true
+    private var sign: Bitmap? = null; private var signKey = ""
+    private val bg get() = if (dark) 0xF216191E.toInt() else 0xF7FFFFFF.toInt()
+    private val ink get() = if (dark) 0xFFF3F5F7.toInt() else 0xFF14181D.toInt()
+    private val dim get() = if (dark) 0xFFA3ABB5.toInt() else 0xFF59636F.toInt()
+
+    private fun box(c: Canvas, r: RectF, rad: Float, col: Int = bg) { c.drawRoundRect(r, rad, rad, Art.paint(col).apply { setShadowLayer(rad * .3f, 0f, rad * .1f, 0x55000000) }) }
+    private fun fit(t: String, p: Paint, w: Float): String { if (p.measureText(t) <= w) return t; return android.text.TextUtils.ellipsize(t, android.text.TextPaint(p), w, android.text.TextUtils.TruncateAt.END).toString() }
+
+    override fun onDraw(c: Canvas) {
+        val a = if (area.width() > 80 && area.height() > 80) RectF(area) else RectF(0f, 0f, width.toFloat(), height.toFloat())
+        val u = min(resources.displayMetrics.density, min(a.width() / 330f, a.height() / 230f)).coerceAtLeast(.6f); val g = 12 * u
+        val n = Drive.now; val d = Drive; val imp = d.imperial
+        var top = a.top + g; var bottom = a.bottom - g
+
+        if (phone && n?.next != null) {
+            val x = n.next; val lanes = n.lanes.isNotEmpty(); val h = (if (lanes) 138 else 92) * u; val r = RectF(a.left + g, top, a.right - g, top + h)
+            box(c, r, 20 * u, if (d.cam != null) 0xFFC92F2F.toInt() else 0xFF1D5FD0.toInt())
+            c.drawBitmap(Art.move(x, (68 * u).toInt()), r.left + 10 * u, r.top + 11 * u, null)
+            val p = Art.text(Color.WHITE, 32 * u); c.drawText(Units.dist(n.dist, imp), r.left + 90 * u, r.top + 42 * u, p)
+            val q = Art.text(0xFFE3ECFB.toInt(), 17 * u, false); c.drawText(fit(Speech.cue(x), q, r.width() - 104 * u), r.left + 90 * u, r.top + 70 * u, q)
+            if (lanes) { val s = min(42 * u, (r.width() - 24 * u) / n.lanes.size); Art.lanes(c, n.lanes, r.centerX() - s * n.lanes.size / 2, r.top + 90 * u, s) }
+            top = r.bottom + 10 * u
+            val e = RectF(a.left + g, bottom - 62 * u, a.right - g, bottom); box(c, e, 20 * u)
+            val t = java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(java.util.Date(System.currentTimeMillis() + (n.seconds * 1000).toLong()))
+            c.drawText(t, e.left + 18 * u, e.top + 40 * u, Art.text(ink, 27 * u)); c.drawText("${Units.time(n.seconds)}, ${Units.dist(n.left, imp)}", e.left + 112 * u, e.top + 38 * u, Art.text(dim, 18 * u, false))
+            bottom = e.top - 10 * u
+        }
+
+        val cam = d.cam
+        if (cam != null) {
+            val t = if (cam.zone) "Gefahrenzone" else "Blitzer"; val s = if (cam.zone) "Tempo prüfen" else Units.dist(cam.dist, imp); val w = 214 * u; val r = RectF(a.centerX() - w / 2, top, a.centerX() + w / 2, top + 62 * u)
+            box(c, r, 31 * u, 0xFFC92F2F.toInt()); icon(c, if (cam.zone) R.drawable.ic_alert else R.drawable.ic_camera, r.left + 16 * u, r.centerY() - 15 * u, 30 * u, Color.WHITE)
+            c.drawText(s, r.left + 60 * u, r.top + 28 * u, Art.text(Color.WHITE, 21 * u)); c.drawText(t, r.left + 60 * u, r.top + 49 * u, Art.text(0xFFFFDCDC.toInt(), 15 * u, false))
+            if (cam.kmh > 0) round(c, r.right - 34 * u, r.centerY(), 23 * u, cam.kmh, imp); top = r.bottom + 10 * u
+        } else n?.sign?.let { x ->
+            val w = min(a.width() * .62f, 300 * u); val h = min(w * .34f, a.height() * .24f); val k = "${x.at}/${w.toInt()}/${d.land}"
+            if (k != signKey) { signKey = k; sign = Art.sign(x, d.land, w.toInt(), h.toInt()) }
+            sign?.let { c.drawBitmap(it, a.right - g - it.width, top, null); top += it.height + 10 * u }
+        }
+
+        val f = d.fix
+        if (f != null) {
+            val v = Units.speed(f.kmh, imp); val lim = d.limit; val over = lim > 0 && f.kmh > lim + 3; val w = (if (lim > 0) 142 else 86) * u; val r = RectF(a.left + g, bottom - 64 * u, a.left + g + w, bottom); box(c, r, 32 * u)
+            if (lim > 0) if (imp) plate(c, r.left + 12 * u, r.top + 6 * u, 42 * u, 52 * u, lim) else round(c, r.left + 32 * u, r.centerY(), 26 * u, lim, false)
+            val cx = if (lim > 0) r.left + 100 * u else r.centerX(); val p = Art.text(if (over) 0xFFFF6B60.toInt() else ink, 28 * u); p.textAlign = Paint.Align.CENTER; c.drawText("$v", cx, r.top + 35 * u, p)
+            val q = Art.text(dim, 12 * u, false); q.textAlign = Paint.Align.CENTER; c.drawText(if (imp) "mph" else "km/h", cx, r.top + 51 * u, q)
+        }
+        val jam = n?.jam
+        if (jam != null && a.width() > 300 * u) {
+            val t = when { jam.cat.contains("work", true) -> "Baustelle"; jam.cat.contains("accident", true) -> "Unfall"; jam.cat.contains("clos", true) -> "Sperrung"; else -> "Stau" }
+            val l1 = if (n.jamIn < 30) t else "$t in ${Units.dist(n.jamIn, imp)}"; val l2 = if (jam.delay >= 60) "plus ${Units.time(jam.delay.toDouble())}" else "stockender Verkehr"
+            val p = Art.text(ink, 17 * u); val w = max(p.measureText(l1), 110 * u) + 70 * u; val r = RectF(a.right - g - w, bottom - 56 * u, a.right - g, bottom); if (r.left > a.left + g + 150 * u) { box(c, r, 20 * u)
+                val dot = if (jam.level >= 3) 0xFFE5473F.toInt() else 0xFFE8902A.toInt(); c.drawCircle(r.left + 30 * u, r.centerY(), 18 * u, Art.paint(dot)); icon(c, if (t == "Stau") R.drawable.ic_jam else R.drawable.ic_alert, r.left + 19 * u, r.centerY() - 11 * u, 22 * u, Color.WHITE)
+                c.drawText(l1, r.left + 58 * u, r.top + 25 * u, p); c.drawText(l2, r.left + 58 * u, r.top + 44 * u, Art.text(dim, 14 * u, false)) }
+        }
+        if (d.test) { val p = Art.text(Color.WHITE, 13 * u); val w = p.measureText("Testfahrt") + 20 * u; val r = RectF(a.left + g, bottom - 94 * u, a.left + g + w, bottom - 70 * u); box(c, r, 12 * u, 0xFF8C6BF0.toInt()); c.drawText("Testfahrt", r.left + 10 * u, r.top + 17 * u, p) }
+    }
+    private fun icon(c: Canvas, id: Int, x: Float, y: Float, s: Float, col: Int) { context.getDrawable(id)?.mutate()?.run { setTint(col); setBounds(x.toInt(), y.toInt(), (x + s).toInt(), (y + s).toInt()); draw(c) } }
+    private fun round(c: Canvas, x: Float, y: Float, r: Float, kmh: Int, imp: Boolean) { c.drawCircle(x, y, r, Art.paint(Color.WHITE)); c.drawCircle(x, y, r * .87f, Art.paint(0xFFD8232A.toInt(), r * .24f)); val t = "${Units.speed(kmh.toDouble(), imp)}"; val p = Art.text(0xFF111111.toInt(), r * if (t.length > 2) .72f else .92f); p.textAlign = Paint.Align.CENTER; c.drawText(t, x, y + p.textSize * .36f, p) }
+    private fun plate(c: Canvas, x: Float, y: Float, w: Float, h: Float, kmh: Int) { val r = RectF(x, y, x + w, y + h); c.drawRoundRect(r, w * .12f, w * .12f, Art.paint(Color.WHITE)); r.inset(w * .06f, w * .06f); c.drawRoundRect(r, w * .1f, w * .1f, Art.paint(Color.BLACK, w * .05f))
+        val p = Art.text(Color.BLACK, w * .24f); p.textAlign = Paint.Align.CENTER; c.drawText("LIMIT", x + w / 2, y + h * .33f, p); p.textSize = w * .56f; c.drawText("${Units.speed(kmh.toDouble(), true)}", x + w / 2, y + h * .82f, p) }
+}
