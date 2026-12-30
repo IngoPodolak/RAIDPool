@@ -1,0 +1,93 @@
+12-30 12:14:17.759  5300  5300 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 12:14:17.777  5300  5300 I AndroidRuntime: Using default boot image
+12-30 12:14:17.777  5300  5300 I AndroidRuntime: Leaving lock profiling enabled
+12-30 12:14:18.203  5300  5300 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+12-30 12:14:22.054  5327  5364 I System.out: Route Stopps 148506 m
+12-30 12:14:23.357  5327  5364 I System.out: Route Stopps WC kostenlos: Rastplatz Hackelberg, in 24 min, 25 km, Kaum Umweg, genau=true,  | Rastplatz Humboldtblick, in 28 min, 33 km, Kaum Umweg, genau=true,  | Autohof Rastland Lutterberg, in 32 min, 38 km, Umweg 2 min, 1,0 km, genau=true, Immer offen
+12-30 12:14:43.306  5327  5364 I System.out: Route Stopps WC kostenpflichtig: Rasthof A7 Göttingen West, in 15 min, 11 km, Umweg 1 min, 120 m, genau=true,  | Rasthof Hasselberg West, in 57 min, 80 km, Umweg 3 min, 240 m, genau=true,  | Rasthof, in 1 h 0 min, 85 km, Umweg 3 min, 2,0 km, genau=true, 
+12-30 12:14:53.341  5327  5364 I System.out: Route Stopps Alle: L'Osteria, in 5 min, 2,7 km, Umweg 1 min, 190 m, genau=true, Offen bis 23:00 | Subway, in 8 min, 4,3 km, Umweg 2 min, 1,1 km, genau=true,  | Burger King, in 8 min, 4,2 km, Umweg 3 min, 1,1 km, genau=true, 
+12-30 12:15:03.308  5327  5364 I System.out: Route Stopps McDonald's: McDonald's & McCafé, in 12 min, 6,7 km, Umweg 2 min, 450 m, genau=true, Offen bis 02:00 | McDonald's, in 41 min, 52 km, Umweg 5 min, 2,8 km, genau=true, Offen bis 01:00 | McDonald's, in 46 min, 61 km, Umweg 5 min, 2,2 km, genau=true, Offen bis 01:00
+12-30 12:15:13.327  5327  5364 I System.out: Route Stopps Burger King: Burger King, in 8 min, 4,2 km, Umweg 3 min, 1,1 km, genau=true,  | Burger King, in 13 min, 7,4 km, Umweg 2 min, 500 m, genau=true, Offen bis 00:00 | Burger King, in 15 min, 11 km, Umweg 1 min, 150 m, genau=true, Offen bis 22:00
+12-30 12:15:23.352  5327  5364 I System.out: Route Stopps Supermarkt: EDEKA, in 1 min, 600 m, Kaum Umweg, genau=true, Offen bis 22:00 | Aldi, in 2 min, 800 m, Umweg 1 min, 290 m, genau=true, Offen bis 20:00 | REWE, in 4 min, 1,6 km, Kaum Umweg, genau=true, Offen bis 22:00
+12-30 12:15:33.350  5327  5364 I System.out: Route Stopps Alle Tankstellen: Classic, in 5 min, 2,2 km, Umweg 2 min, 950 m, genau=true, Offen bis 22:00 | bft, in 6 min, 2,9 km, Umweg 4 min, 2,3 km, genau=true, Offen bis 22:00 | Aral, in 6 min, 2,9 km, Umweg 3 min, 1,4 km, genau=true, Offen bis 22:00
+12-30 12:15:43.359  5327  5364 I System.out: Route Stopps DKV: Classic, in 5 min, 2,2 km, Umweg 2 min, 950 m, genau=true, Offen bis 22:00 | bft, in 6 min, 2,9 km, Umweg 4 min, 2,3 km, genau=true, Offen bis 22:00 | Aral, in 6 min, 2,9 km, Umweg 3 min, 1,4 km, genau=true, Offen bis 22:00
+12-30 12:16:03.331  5327  5364 I System.out: Route Stopps DKV mit Handy: JET, in 13 min, 7,2 km, Umweg 1 min, 240 m, genau=true, Immer offen | tankpool24, in 13 min, 7,6 km, Umweg 3 min, 1,5 km, genau=true, Immer offen | tankpool24, in 59 min, 85 km, Umweg 2 min, 1,6 km, genau=true, 
+12-30 12:16:03.332  5327  5364 I System.out: Route Stopps gesamt 27
+12-30 12:16:04.784  5327  5327 V Mbgl-ConnectivityReceiver: connected - true
+12-30 12:16:05.370  5327  6103 I Mbgl-EGLConfigChooser: In emulator: false
+12-30 12:16:05.505  5327  6123 I Mbgl    : {TextureViewRend}[General]: GPU Identifier: Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0))
+12-30 12:16:07.284  5327  6125 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:07.295  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/styles/liberty). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:07.460  5327  6125 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:07.574  5327  6149 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:07.860  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:07.869  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/sprites/ofm_f384/ofm@2x.json). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:07.914  5327  6150 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:07.980  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/sprites/ofm_f384/ofm@2x.png). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:08.227  5327  6149 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:08.488  5327  6150 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:08.554  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/14/8423/5406.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:08.558  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/12/2105/1351.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:09.775  5327  6149 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:09.778  5327  6150 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:09.809  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/0-255.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:09.831  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/fonts/Noto%20Sans%20Italic/0-255.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:26.147  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/14/8427/5402.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:26.206  5327  6150 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:26.211  5327  6149 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
+12-30 12:16:26.216  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/11/1053/675.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:26.668  5327  6150 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:26.673  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/11/1053/674.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:26.762  5327  6125 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:26.770  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/14/8429/5399.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:26.771  5327  6149 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:26.775  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/14/8429/5400.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:34.629  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/7/65/42.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:34.629  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/11/1053/676.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:34.632  5327  6125 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
+12-30 12:16:34.633  5327  6149 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
+12-30 12:16:34.898  5327  6149 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:34.916  5327  6125 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:34.937  5327  6150 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:34.945  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/6/32/21.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:34.951  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/10/526/338.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:34.966  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/10/526/337.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:35.419  5327  6125 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:35.422  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/fonts/Noto%20Sans%20Bold/0-255.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:40.444  5327  6125 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:40.688  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/12/2106/1351.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:40.722  5327  6150 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:40.736  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/14/8424/5406.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:40.839  5327  6149 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:40.968  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/14/8424/5407.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:57.487  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/11/1052/675.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:16:57.490  5327  6149 W Mbgl-HttpRequest: Request failed due to a permanent error: Canceled 
+12-30 12:16:57.799  5327  6149 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:16:57.806  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/8/131/84.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:17:42.556  5327  5364 I System.out: Route 19676.102422483855 m, 15 Manöver, 13 Spurabschnitte, OpenStreetMap
+12-30 12:17:43.253  5327  5327 V Mbgl-ConnectivityReceiver: connected - true
+12-30 12:17:43.372  5327  6327 I Mbgl-EGLConfigChooser: In emulator: false
+12-30 12:17:45.712  5327  6339 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:17:45.812  5327  6149 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:17:45.923  5327  6340 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:17:45.926  5327  6341 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:17:46.000  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/14/8425/5407.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:17:46.006  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/14/8424/5405.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:17:46.012  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/14/8425/5406.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:17:46.079  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/14/8425/5405.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:17:47.103  5327  6341 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:17:47.107  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/fonts/Noto%20Sans%20Italic/8192-8447.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:17:47.128  5327  6149 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:17:47.135  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/fonts/Noto%20Sans%20Italic/256-511.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:17:54.488  5327  5327 I System.out: Route im Bild: Pfeil 1, Beschriftungen 218
+12-30 12:18:11.312  5327  6149 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:18:11.319  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/11/1052/675.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:18:11.553  5327  6149 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:18:11.564  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/7/65/42.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:18:11.810  5327  6149 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:18:11.813  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/11/1052/674.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:18:11.828  5327  6340 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:18:11.830  5327  6341 V Mbgl-HttpRequest: [HTTP] Request was successful (code = 200).
+12-30 12:18:11.835  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/11/1054/674.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:18:11.835  5327  5374 D Mbgl-HttpRequest: [HTTP] This request was cancelled (https://tiles.openfreemap.org/planet/20261227_080001_pt/11/1054/675.pbf). This is expected for tiles that were being prefetched but are no longer needed for the map to render.
+12-30 12:18:18.669  5300  5300 I AndroidRuntime: VM exiting with result code 0.

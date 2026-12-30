@@ -1,0 +1,8 @@
+12-30 12:14:19.765  5327  5364 I TestRunner: run started: 3 tests
+12-30 12:14:19.766  5327  5364 I TestRunner: started: stoppsEcht(app.rondo.drive.MapTest)
+12-30 12:16:03.332  5327  5364 I TestRunner: finished: stoppsEcht(app.rondo.drive.MapTest)
+12-30 12:16:03.335  5327  5364 I TestRunner: started: handyBild(app.rondo.drive.MapTest)
+12-30 12:17:39.184  5327  5364 I TestRunner: finished: handyBild(app.rondo.drive.MapTest)
+12-30 12:17:41.260  5327  5364 I TestRunner: started: autoBild(app.rondo.drive.MapTest)
+12-30 12:18:18.451  5327  5364 I TestRunner: finished: autoBild(app.rondo.drive.MapTest)
+12-30 12:18:18.453  5327  5364 I TestRunner: run finished: 3 tests, 0 failed, 0 ignored
