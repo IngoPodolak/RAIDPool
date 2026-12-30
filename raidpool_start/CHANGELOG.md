@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.19.2
+- Eingebettete Dashboards laden auch direkt nach einem Update nur ihre eigenen Karten
+
 ## 0.19.1
 - Fehlt in einem eingebetteten Dashboard eine Karte, wird nur noch diese eine nachgeladen statt aller. Das konnte die Seite lange anhalten
 - Welche Karten ein Dashboard braucht, bleibt auch nach einem Neustart der App bekannt

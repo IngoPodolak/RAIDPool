@@ -81,10 +81,15 @@ class Sparsam:
             s["weg"] = []
         if not need or not isinstance(resources, list):
             return resources
-        if any(r.get("url") not in self.words for r in resources):   # erst kennenlernen, beim nächsten Mal sparen
+        if any(r.get("url") not in self.words for r in resources):   # neue Karten kurz kennenlernen
             if not self.job or self.job.done():
                 self.job = asyncio.ensure_future(self.learn(resources))
-            return resources
+            try:
+                await asyncio.wait_for(asyncio.shield(self.job), 8)
+            except Exception:   # dauert zu lange: diesmal alles
+                return resources
+            if any(r.get("url") not in self.words for r in resources):
+                return resources
         try:
             types = await asyncio.wait_for(asyncio.shield(need), 3)
         except Exception:   # Dashboard unbekannt oder zu langsam: alles laden

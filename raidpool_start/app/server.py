@@ -31,7 +31,7 @@ from past import Past
 from sparsam import Sparsam
 from tube import Tube
 
-VERSION = "0.19.1"
+VERSION = "0.19.2"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -279,6 +279,8 @@ class Start:
             r.headers.setdefault("X-Content-Type-Options", "nosniff")
             r.headers.setdefault("Referrer-Policy", "same-origin")
             r.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+            if request.cookies.get("rps_profil"):   # Fehlersuche: erlaubt dem Browser, die eigene Rechenzeit zu messen
+                r.headers["Document-Policy"] = "js-profiling"
         return r
 
     async def login(self, request):
@@ -464,6 +466,8 @@ class Start:
             for k, v in up.headers.items():
                 if k.lower() not in HOP:
                     out.headers.add(k, v)
+            if request.cookies.get("rps_profil"):
+                out.headers["Document-Policy"] = "js-profiling"
             if up.content_length is not None and "Content-Encoding" not in up.headers:
                 out.content_length = up.content_length
             await out.prepare(request)
