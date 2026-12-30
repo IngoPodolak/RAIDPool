@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.22.0
+- Medien: Jede Kachel hat Auswahlkreis, Abspielen, Stift und Drei-Punkte-Menü. Das Menü gibt es auch per Rechtsklick
+- Bearbeiten-Fenster mit Angaben, Schlagwörtern, Plakat, Hintergrund, Logo, Quadrat-Bild, Datei-Info und Erweitert. Eigene Bilder per Auswahl, Hineinziehen oder Adresse
+- Falsch erkannt: „Erkannten Film ändern“ sucht gleich mit dem Namen der Datei, danach holt Plex Plakat und Angaben neu
+- Hinzufügen zu Sammlungen und Wiedergabelisten, auch für mehrere Titel auf einmal. Neue Sammlungen lassen sich dabei anlegen
+- Sammlungen: Titel auswählen und festlegen, wo sie sichtbar sind. Dazu eine Warteschlange
+- Bearbeiten können nur Administratoren
+
 ## 0.21.0
 - Ohne Server: In der Windows-App und in RAIDPool OS bleibt die Startseite benutzbar. Dateien, Fotos, Videos, Musik und die Suche kommen dann von diesem Gerät. Was den Server braucht, sagt es und tritt in der Leiste zurück
 - Mit Server zeigt „Dateien“ dort die Ordner des Geräts und des Servers zusammen, die Suche findet auch Dateien auf dem Gerät
