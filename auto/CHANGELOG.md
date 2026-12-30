@@ -1,3 +1,6 @@
+## 0.3.2
+- Android-Auto-Ansicht nach den Entwürfen: Startkachel mit nächstem Ziel, Fortschrittsleiste mit Staus, Tempo, Schild, Stau- und Blitzerhinweis auf der Karte
+
 ## 0.3.1
 - Google-Routen mit Verkehr, verglichen mit TomTom (eigener Google-Schlüssel nötig)
 - Tanken: nur DKV oder nur DKV mit Handyzahlung anzeigen
