@@ -1,7 +1,7 @@
 // Medien: Plex mit Startseite, Mediatheken, Filtern, Sammlungen, Detailseiten, Suche und eigenem Player
 import { $, $$, esc, ic, rb, chip, empty, busy, rp, q, size, num, C, toast, LS, app } from "./core.js";
 import { view, act, sub, tools, win, trail, open, VIEWS } from "./shell.js";
-import { oldMedia, viewClose } from "./files.js";
+import { oldMedia, viewClose, asFiles } from "./files.js";
 
 const G = "#ffcf5a", box = () => $("#px", win("media"));
 const get = (p, o = {}) => rp("plex/" + p + "?" + q(o));
@@ -104,6 +104,6 @@ act({ pxn: (e) => go({ p: e.dataset.p, sec: e.dataset.sec }), pxre: () => go(at,
   kna: (e) => pop(e, K.d.audios.map((y, i) => [String(i), lang(y, i)]), String(K.a ?? K.d.audio_index ?? 0), (v) => { const t = now(); K.a = +v; load(t); }),
   kns: (e) => { const k = K; pop(e, [["", "Aus"], ...k.d.subs.map((y, i) => [String(i), lang(y, i), y.text]).filter((y) => y[2])], k.s ?? "", async (v) => { k.s = v; k.cues = v === "" ? [] : cues(await (await fetch(fm("subs", { ...k.o, i: v }))).text()); paint(); }); } });
 
-view("media", { group: "lib2", under: true, n: "Medien", i: "play-circle", c: C.ye, open: async (b, arg, live) => { b.innerHTML = busy(); tools("", "media"); try { secs = (await get("home")).sections; } catch (e) { if (!live()) return; if (e.missing || /unbekannt|nicht verbunden|not found|404/i.test(e.message)) return oldMedia(b, arg, live); b.innerHTML = empty("alert-circle-outline", "Plex antwortet nicht", e.message); return; } if (!live()) return;
-  b.innerHTML = '<nav id="fs" class="nav" data-t="Medien"></nav><section id="px"></section>'; tools(`<label class="chip g sf">${ic("magnify", 18)}<input id="pxq" placeholder="Filme, Serien, Personen" aria-label="In Plex suchen" autocomplete="off"></label>${rb("plex", { a: { a: "pxapp" }, t: "Plex öffnen" })}`, "media"); const f = $("#pxq"); let t; f.oninput = () => { clearTimeout(t); t = setTimeout(() => { const v = f.value.trim(); if (v.length < 2) { if (at?.p === "search") go({ p: "home" }, true); return; } if (at?.p === "search") go({ p: "search", q: v }, true); else go({ p: "search", q: v }); }, 320); };
+view("media", { group: "lib2", under: true, n: "Medien", i: "play-circle", c: C.ye, open: async (b, arg, live) => { b.innerHTML = busy(); tools("", "media"); try { secs = (await get("home")).sections; } catch (e) { if (!live()) return; if (e.missing || /unbekannt|nicht verbunden|not found|404/i.test(e.message)) return oldMedia(b, arg, live); b.innerHTML = empty("alert-circle-outline", "Plex antwortet nicht", /erreichbar/.test(e.message) ? "Läuft die Plex-App? Unter Apps kannst du sie starten." : e.message, chip("Apps öffnen", { i: "apps", a: { go: "apps" } })); return; } if (!live()) return;
+  b.innerHTML = '<nav id="fs" class="nav" data-t="Medien"></nav><section id="px"></section>'; tools(`<label class="chip g sf">${ic("magnify", 18)}<input id="pxq" placeholder="Filme, Serien, Personen" aria-label="In Plex suchen" autocomplete="off"></label>${rb("plex", { a: { a: "pxapp" }, t: "Plex öffnen" })}${asFiles("media", "plex")}`, "media"); const f = $("#pxq"); let t; f.oninput = () => { clearTimeout(t); t = setTimeout(() => { const v = f.value.trim(); if (v.length < 2) { if (at?.p === "search") go({ p: "home" }, true); return; } if (at?.p === "search") go({ p: "search", q: v }, true); else go({ p: "search", q: v }); }, 320); };
   at = null; go(arg?.rk ? { p: "item", rk: arg.rk } : { p: "home" }); } });

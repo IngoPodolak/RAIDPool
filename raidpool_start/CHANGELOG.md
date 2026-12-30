@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.0
+- Dateien: Ein Klick auf Immich, Plex oder Siteloader öffnet die passende Ansicht direkt im selben Fenster, gleicher Platz, gleiches Design. Zurück führt wieder zu den Dateien
+- Fotos und Medien haben dafür den Knopf „Als Dateien zeigen“. Damit stehen alle Werkzeuge des Dateimanagers auch für Alben und Mediatheken bereit
+- Antwortet Plex nicht, steht der Hinweis mittig und nennt den nächsten Schritt
+
 ## 0.19.3
 - Dokumente: Verbindung zu Collabora klappt auch, wenn die Startseite über https läuft
 

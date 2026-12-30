@@ -1,7 +1,7 @@
 // Bausteine für Fensterinhalte: Aktionen, Regler, Auffrischen, eingebettete Apps
 import { $, $$, toast } from "./core.js";
-import { open, close, home, now, view, VIEWS, run, sub, tools, win, still, wacts, minimize, isOpen, back, restore, beside, extras, lift, pin, pinned, trail, knob, quiet, docked, isFixed, setFix, dockTo, shot, arrange } from "./wm.js";
-export { open, close, home, now, view, VIEWS, run, sub, tools, win, minimize, isOpen, back, restore, beside, extras, lift, pin, pinned, trail, knob, quiet, docked, isFixed, setFix, dockTo, shot, arrange };
+import { open, close, home, now, view, VIEWS, run, sub, tools, win, still, wacts, minimize, isOpen, back, restore, beside, extras, lift, pin, pinned, trail, knob, quiet, docked, isFixed, setFix, dockTo, shot, arrange, swap } from "./wm.js";
+export { open, close, home, now, view, VIEWS, run, sub, tools, win, minimize, isOpen, back, restore, beside, extras, lift, pin, pinned, trail, knob, quiet, docked, isFixed, setFix, dockTo, shot, arrange, swap };
 /** Eine App von Home Assistant im Fenster zeigen. after(doc, win) stellt den gewünschten Bereich ein. */
 export const embed = (b, url, after) => { b._h = null; b.innerHTML = '<iframe class="em" allow="clipboard-read; clipboard-write; fullscreen; autoplay"></iframe><div class="busy"><i></i><i></i><i></i></div>'; const f = $("iframe", b); f.onload = () => { $(".busy", b)?.remove(); f.classList.add("in"); try { after?.(f.contentDocument, f.contentWindow); } catch (e) { console.warn(e); } }; f.src = url; return f; };
 
