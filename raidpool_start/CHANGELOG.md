@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.23.1
+- Downloads: JDownloader und andere eigene Seiten im Heimnetz erscheinen wieder im Fenster. Chrome hatte sie gesperrt, weil die Startseite aus dem Zwischenspeicher kam
+
 ## 0.23.0
 - Medien: Beim ersten Öffnen verbindet jeder Benutzer einmal sein Plex-Konto. Danach ist er immer angemeldet und sieht seine und die gemeinsamen Mediatheken
 - Administratoren ordnen anderen Benutzern auf Wunsch ein Profil aus Plex Home zu
