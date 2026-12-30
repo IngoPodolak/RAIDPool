@@ -1,17 +1,19 @@
 """Plex-Konten der Benutzer: Jeder HA-Benutzer wird einmal mit einem Plex-Konto verbunden und sieht dann nur, was dieses Konto sieht.
 
-Drei Wege: Anmeldung bei plex.tv in einem eigenen Fenster (das Passwort sieht nur Plex), das Konto des Servers (nur
-Administratoren) oder ein Profil aus Plex Home, das ein Administrator zuordnet. Gespeichert wird nur der Zugang zu diesem
-einen Server, in einer eigenen Datei und nie an die Oberfläche gegeben."""
+Vier Wege: E-Mail und Passwort (gehen einmal an plex.tv und werden nirgends gespeichert), Bestätigen auf dem Handy mit einem
+Code, das Konto des Servers (nur Administratoren) oder ein Profil aus Plex Home, das ein Administrator zuordnet. Gespeichert
+wird nur der Zugang zu diesem einen Server, in einer eigenen Datei und nie an die Oberfläche gegeben."""
 import json
 import os
 import re
 import threading
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 import xml.etree.ElementTree as ET
 
-from . import config
+from . import config, qr
 
 TV = os.environ.get("RAIDPOOL_PLEX_TV", "https://plex.tv") if config.DEV else "https://plex.tv"
 FILE = config.DATA_DIR + "/plex_users.json"
@@ -24,7 +26,7 @@ class NotLinked(ValueError):
 
 class PlexUsers:
     def __init__(self, lib, file=None):
-        self.lib, self.file, self.lock, self.pins = lib, file or FILE, threading.RLock(), {}
+        self.lib, self.file, self.lock, self.pins, self.tries = lib, file or FILE, threading.RLock(), {}, {}
         try:
             with open(self.file, encoding="utf-8") as fh:
                 self.data = json.load(fh)
@@ -104,6 +106,45 @@ class PlexUsers:
             self._save()
         self.lib.view.forget()
 
+    def _sign_in(self, uid, b):
+        """Anmeldung mit E-Mail und Passwort. Beides geht nur an plex.tv und bleibt nicht im Speicher."""
+        now = time.time()
+        with self.lock:
+            self.tries[uid] = [t for t in self.tries.get(uid, []) if now - t < 600]
+            if len(self.tries[uid]) >= 6:
+                raise ValueError("Zu viele Versuche. Warte zehn Minuten oder nimm den Weg über das Handy.")
+            self.tries[uid].append(now)
+        who, word, code = str(b.get("name") or "").strip()[:200], str(b.get("word") or "")[:500], re.sub(r"\D", "", str(b.get("code") or ""))[:8]
+        if not who or not word:
+            raise ValueError("Bitte E-Mail und Passwort eingeben")
+        form = {"login": who, "password": word, "rememberMe": "true", **({"verificationCode": code} if code else {})}
+        req = urllib.request.Request(TV + "/api/v2/users/signin", data=urllib.parse.urlencode(form).encode(), method="POST", headers={
+            "Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded", "X-Plex-Client-Identifier": self.data["client"],
+            "X-Plex-Product": "RAIDPool", "X-Plex-Device-Name": "RAIDPool"})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:  # noqa: S310
+                t = json.loads(r.read()).get("authToken")
+        except urllib.error.HTTPError as err:
+            try:
+                why = {e.get("code") for e in json.loads(err.read()[:5000]).get("errors") or []}
+            except (ValueError, AttributeError):
+                why = set()
+            if 1029 in why:   # Zwei-Faktor
+                if code:
+                    raise ValueError("Der Code stimmt nicht oder ist abgelaufen") from None
+                with self.lock:
+                    self.tries[uid].pop()
+                return {"need": "code"}
+            if err.code == 429:
+                raise ValueError("Plex nimmt gerade keine weiteren Versuche an. Warte ein paar Minuten.") from None
+            raise ValueError("E-Mail oder Passwort stimmt nicht" if err.code in (400, 401, 403, 422) else f"plex.tv lehnt die Anfrage ab (Fehler {err.code})") from None
+        except (urllib.error.URLError, OSError, ValueError):
+            raise ValueError("plex.tv ist gerade nicht erreichbar") from None
+        if not t:
+            raise ValueError("plex.tv hat unerwartet geantwortet")
+        self.tries.pop(uid, None)
+        return self._keep(uid, t)
+
     def _uid(self):
         uid = self.me()
         if not uid:
@@ -134,11 +175,18 @@ class PlexUsers:
         do = b.get("do")
         if do == "start":
             uid = self._uid()
-            r = self._tv("/api/v2/pins", "POST", body=b"", strong="true")
+            old = self.pins.get(uid)
+            if old and time.time() - old[1] < PIN_TTL - 180:   # Karte noch einmal geöffnet: derselbe Code gilt weiter
+                return old[2]
+            r = self._tv("/api/v2/pins", "POST", body=b"")
             if not str(r.get("id") or "").isdigit() or not r.get("code"):
                 raise ValueError("plex.tv hat unerwartet geantwortet")
-            self.pins[uid] = (int(r["id"]), time.time())
-            return {"url": "https://app.plex.tv/auth#?" + urllib.parse.urlencode({"clientID": self.data["client"], "code": r["code"], "context[device][product]": "RAIDPool"})}
+            url = "https://plex.tv/link/?" + urllib.parse.urlencode({"pin": r["code"]})
+            show = {"url": url, "code": str(r["code"])[:12], "qr": qr.svg(url)}
+            self.pins[uid] = (int(r["id"]), time.time(), show)
+            return show
+        if do == "password":
+            return self._sign_in(self._uid(), b)
         if do == "poll":
             uid = self._uid()
             pin = self.pins.get(uid)

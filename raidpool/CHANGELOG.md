@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.56.128
+- Plex in „RAIDPool Start“: Anmelden mit E-Mail und Passwort oder mit dem Handy (QR-Code) direkt in der Oberfläche. Das Passwort geht nur an Plex und wird nicht gespeichert
+- Seiten für Darsteller mit Lebenslauf und allen Filmen und Serien, auch denen außerhalb der Mediathek
+- Bewertungen von IMDb, wenn ein Administrator sie einschaltet (Datenpaket von IMDb, nur für private Nutzung)
+
 ## 0.56.127
 - Plex in „RAIDPool Start“ je Benutzer: Jeder Benutzer von Home Assistant verbindet einmal sein Plex-Konto und sieht dann nur die Mediatheken, die für ihn freigegeben sind, mit eigenem Verlauf
 - Administratoren können Benutzern Profile aus Plex Home zuordnen, dann entfällt die Anmeldung

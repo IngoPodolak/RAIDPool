@@ -20,9 +20,11 @@ from nas import plexuser as U
 from nas.fileman import REQ
 FM = types.SimpleNamespace(is_admin=lambda: None if not getattr(REQ, "user", None) else REQ.user == "u1", limited=lambda: getattr(REQ, "user", None) in ("u2", "u3"))
 tmpf = os.path.join(tempfile.mkdtemp(), "users.json"); P.PlexUsers = lambda lib: U.PlexUsers(lib, tmpf)
+from nas import plexpeople as W
+P.PlexPeople = lambda view: W.PlexPeople(view, os.path.dirname(tmpf))
 
 class Lib:
-    app = types.SimpleNamespace(fm=FM)
+    app = types.SimpleNamespace(fm=FM, settings=types.SimpleNamespace(data={}, lock=threading.RLock(), save=lambda: None))
     lock, movies, episodes, calls = threading.Lock(), {"5": {"seen": False}}, {}, []
     def enabled(self): return True
     def to_pool(self, f): return ("p1", "Filme/a.mkv") if f == "/data/a.mkv" else None
@@ -113,7 +115,7 @@ lib = Home(); v = lib.view = P.PlexView(lib); link = lambda **k: v.act({"do": "l
 REQ.user = "u2"
 assert v.query("home", g())["link"]["linked"] is False and bad(v.query, "browse", g(sec="1")) and bad(v.query, "item", g(rk="5")) and bad(v.act, {"do": "seen", "rk": "5"}) and not lib.used   # ohne Konto nichts
 assert bad(lambda: link(do="own")) and bad(lambda: link(do="assign", user="u2", home="1")) and bad(v.query, "people", g()) and bad(lambda: link(do="poll"))
-assert "code=abcd" in link(do="start")["url"] and link(do="poll") == {"wait": True}
+c = link(do="start"); assert c["url"].endswith("pin=abcd") and c["code"] == "abcd" and c["qr"].startswith("<svg") and link(do="start") == c and link(do="poll") == {"wait": True}
 lib.waiting = False; assert link(do="poll")["name"] == "Anna" and v.users.token() == "anna"
 assert stat.S_IMODE(os.stat(tmpf).st_mode) == 0o600 and "konto-anna" not in open(tmpf).read()
 h = v.query("home", g()); assert h["edit"] is False and h["me"]["name"] == "Anna" and "anna" not in json.dumps(h)
@@ -138,3 +140,52 @@ REQ.user = "u1"; v.users.data["users"]["u1"] = {"token": "anna", "name": "Anna"}
 v.act({"do": "add", "to": "set", "sec": "1", "t": "Reihe", "rks": ["6"]}, True); assert ("/library/collections", None) in lib.used
 v.act({"do": "add", "to": "list", "sec": "1", "t": "Meine", "rks": ["6"]}, True); assert ("/playlists", "anna") in lib.used
 print("ok konten")
+
+# ---------- Personen, fehlende Titel, IMDb (plexpeople.py)
+import gzip, io, time
+K, C1, C2 = "a" * 24, "b" * 24, "c" * 24
+class Cloud(Home):
+    def _http(self, url, head, timeout=0, raw=False, method="GET", body=None):
+        if "provider.plex.tv" not in url: return super()._http(url, head, timeout, raw, method, body)
+        assert head["X-Plex-Token"] == "server"
+        path = urllib.parse.urlsplit(url).path
+        film = lambda c, t, y: {"guid": "plex://movie/" + c, "type": "movie", "title": t, "year": y, "thumb": "https://metadata-static.plex.tv/a.jpg"}
+        if path == f"/library/people/{K}": return {"MediaContainer": {"Metadata": [{"title": "Anna Beispiel", "summary": "Lebenslauf", "birthDate": "1970-05-01"}]}}
+        if path.endswith("/credits"): return {"MediaContainer": {"CreditGroup": [{"type": "actor", "title": "Actor", "Credit": [{"role": "Kapitän", "Metadata": film(C1, "Vorhanden", 2001)}, {"role": "Lotse", "Metadata": film(C2, "Fehlt", 2020)}, {"role": "doppelt", "Metadata": film(C2, "Fehlt", 2020)}, {"kaputt": 1}]}]}}
+        if path == f"/library/metadata/{C2}": return {"MediaContainer": {"Metadata": [{**film(C2, "Fehlt", 2020), "summary": "Inhalt", "Guid": [{"id": "imdb://tt0012345"}], "Role": [{"tag": "Max", "tagKey": K}]}]}}
+        raise ValueError("Plex antwortet mit Fehler 404: ")
+    def _get(self, e, timeout=0, raw=False, token=None, **p):
+        if e == "/library/sections/1/all" and token is None: return {"MediaContainer": {"Metadata": [{"ratingKey": "5", "type": "movie", "title": "Vorhanden", "guid": "plex://movie/" + C1, "viewCount": 1}]}}
+        if e == "/library/sections/1/all": return {"MediaContainer": {}}
+        return super()._get(e, timeout, raw, token, **p)
+lib = Cloud(); v = lib.view = P.PlexView(lib); REQ.user = "u1"; v.users.data["users"] = {"u1": {"own": True, "name": "Max"}, "u2": {"token": "anna", "name": "Anna"}}
+x = v.query("person", g(key=K)); i = x["groups"][0]["items"]
+assert x["t"] == "Anna Beispiel" and x["born"] == "1970-05-01" and x["groups"][0]["t"] == "Schauspiel" and [(a["t"], a.get("rk"), a.get("cid")) for a in i] == [("Fehlt", None, C2), ("Vorhanden", "5", None)]
+REQ.user = "u2"; assert all("rk" not in a for a in v.query("person", g(key=K))["groups"][0]["items"])   # was da ist, entscheidet das eigene Konto
+REQ.user = "u3"; assert bad(v.query, "person", g(key=K)) and bad(v.act, {"do": "imdb", "on": True})
+REQ.user = "u1"; assert bad(v.query, "person", g(key="../x")) and bad(v.query, "title", g(cid="1")) and v.query("title", g(cid=C2))["imdb"] == {"id": "tt0012345"}
+data = gzip.compress("tconst\taverageRating\tnumVotes\n".encode() + b"".join(b"tt%07d\t7.4\t%d\n" % (n, n) for n in range(1, 13000)))
+W.urllib.request.urlopen = lambda r, timeout=0: io.BytesIO(data)
+v.act({"do": "imdb", "on": True}, True)
+for _ in range(100):
+    if v.people.imdb_state()["since"]: break
+    time.sleep(.05)
+assert v.query("title", g(cid=C2))["imdb"] == {"id": "tt0012345", "note": 7.4, "votes": 12345}
+v.act({"do": "imdb", "on": False}, True); assert v.people.imdb("tt0012345") == {"id": "tt0012345"}
+# Anmeldung mit Passwort
+import email.message
+class Err(U.urllib.error.HTTPError):
+    def __init__(self, code, why): super().__init__("x", code, "x", email.message.Message(), io.BytesIO(json.dumps({"errors": [{"code": why}]}).encode()))
+def tv(req, timeout=0):
+    f = dict(urllib.parse.parse_qsl(req.data.decode()))
+    if f["password"] != "richtig": raise Err(401, 1001)
+    if f.get("verificationCode") != "123456": raise Err(401, 1029)
+    return io.BytesIO(b'{"authToken": "konto-anna"}')
+U.urllib.request.urlopen = tv; REQ.user = "u3"
+assert bad(lambda: link(do="password", name="", word="x")) and bad(lambda: link(do="password", name="anna", word="falsch"))
+assert link(do="password", name="anna", word="richtig") == {"need": "code"} and bad(lambda: link(do="password", name="anna", word="richtig", code="1"))
+assert link(do="password", name="anna", word="richtig", code="123 456")["name"] == "Anna" and v.users.token() == "anna" and "richtig" not in open(tmpf).read()
+for _ in range(7): bad(lambda: link(do="password", name="anna", word="falsch"))
+try: link(do="password", name="anna", word="richtig", code="123456"); assert 0
+except ValueError as e: assert "Zu viele" in str(e)
+print("ok personen und anmeldung")

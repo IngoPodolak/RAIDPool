@@ -10,6 +10,7 @@ import time
 import urllib.parse
 
 from .plexedit import PlexEdit
+from .plexpeople import PlexPeople, imdb_id
 from .plexuser import PlexUsers
 
 KINDS = {"movie": 1, "show": 2, "artist": 8}
@@ -79,6 +80,7 @@ class PlexView:
         self.lib, self.memo, self.lock = lib, {}, threading.Lock()
         self.edit = PlexEdit(self)
         self.users = PlexUsers(lib)
+        self.people = PlexPeople(self)
 
     def _get(self, endpoint, start=None, size=None, **p):
         if start is not None:
@@ -98,6 +100,10 @@ class PlexView:
     def _once(self, key, ttl, make):
         if self.users.token():   # jeder Benutzer hat seinen eigenen Zwischenspeicher
             key = f"{key}@{self.users.me()}"
+        return self.shared(key, ttl, make)
+
+    def shared(self, key, ttl, make):
+        """Zwischenspeicher für Angaben, die für alle Benutzer gleich sind."""
         with self.lock:
             hit = self.memo.get(key)
         if hit and time.time() - hit[0] < ttl:
@@ -128,11 +134,13 @@ class PlexView:
     # ------------------------------------------------------------ Abfragen
     def query(self, what, g, admin=False):
         fn = {"home": self.home, "browse": self.browse, "filters": self.filters, "collections": self.collections, "playlists": self.playlists,
-              "item": self.detail, "children": self.children, "search": self.search}.get(what)
+              "item": self.detail, "person": self.people.person, "title": self.people.title, "children": self.children, "search": self.search}.get(what)
         if not self.lib.enabled():
             raise ValueError("Plex ist nicht verbunden")
         if what == "me":
             return self.users.state()
+        if what == "imdb":
+            return self.people.imdb_state()
         if what == "people":
             if not admin:
                 raise ValueError("Nur für Administratoren")
@@ -262,7 +270,7 @@ class PlexView:
 
     def detail(self, g):
         rk = _rk(g("rk"))
-        m = next(iter(self._get(f"/library/metadata/{rk}", includeOnDeck=1).get("Metadata") or []), None)
+        m = next(iter(self._get(f"/library/metadata/{rk}", includeOnDeck=1, includeGuids=1).get("Metadata") or []), None)
         if not m:
             raise ValueError("Nicht gefunden")
         kind = m.get("type")
@@ -270,7 +278,7 @@ class PlexView:
                          "studio": m.get("studio") or "", "genres": _tags(m, "Genre"), "directors": _tags(m, "Director"), "writers": _tags(m, "Writer"),
                          "countries": _tags(m, "Country"), "my": m.get("userRating"), "date": m.get("originallyAvailableAt") or "", "poster": m.get("thumb"),
                          "secname": m.get("librarySectionTitle") or "",
-                         "cast": [{"id": str(r.get("id") or ""), "t": r["tag"], "role": r.get("role") or "", "th": r.get("thumb")} for r in (m.get("Role") or [])[:40] if r.get("tag")]}
+                         "imdb": self.people.imdb(imdb_id(m)), "cast": [{"id": str(r.get("id") or ""), "key": str(r.get("tagKey") or ""), "t": r["tag"], "role": r.get("role") or "", "th": r.get("thumb")} for r in (m.get("Role") or [])[:40] if r.get("tag")]}
         marks = {}
         for r in m.get("Rating") or []:
             src, _, img = str(r.get("image") or "").partition("://")
@@ -316,6 +324,10 @@ class PlexView:
         do = body.get("do")
         if do == "link":
             return self.users.act(body.get("link") or {})
+        if do == "imdb":
+            if not admin:
+                raise ValueError("Nur für Administratoren")
+            return self.people.imdb_set(body.get("on"))
         if do not in ("seen", "unseen", "progress"):
             out = self.edit.act(body) if admin else None
             if out is None:
