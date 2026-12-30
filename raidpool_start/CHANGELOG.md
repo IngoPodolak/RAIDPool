@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.2
+- Startet ein YouTube-Video, halten andere an, auch in anderen Fenstern und Browser-Tabs. Wer mehrere gleichzeitig will, schaltet das im Zahnrad ein.
+
 ## 0.29.1
 - Tempo 3- und 4-fach steht mit YouTube Premium im Zahnrad.
 
