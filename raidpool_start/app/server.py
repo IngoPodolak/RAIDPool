@@ -31,7 +31,7 @@ from past import Past
 from sparsam import Sparsam
 from tube import Tube
 
-VERSION = "0.19.0"
+VERSION = "0.19.1"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -177,7 +177,7 @@ class Start:
         self.photo_locks = {}
         self.packed = {}
         self.trusted = True   # nimmt Home Assistant den weitergereichten Absender an?
-        self.sparsam = Sparsam(self)
+        self.sparsam = Sparsam(self, DATA / "karten.json")
         self.tube = Tube(self, DATA / "tube")
         self.karte = Karte(self, DATA / "karte")
         self.mail = Mail(self)
@@ -498,7 +498,7 @@ class Start:
                 await down.receive_json(timeout=15)
                 await down.send_json({"type": "auth_ok", "ha_version": up.ha_version})
                 need = s.pop("karten", None)   # nur für die eben eingebettete Seite
-                await (self.sparsam.pump(down, up, need) if need else self.pump(down, up))
+                await (self.sparsam.pump(down, up, need, s) if need else self.pump(down, up))
             except TypeError:   # Seite wurde vor der Anmeldung geschlossen
                 await up.close()
             finally:
@@ -837,6 +837,7 @@ class Start:
         r.add_get("/x/ws", self.socket)
         r.add_get("/x/suggest", self.suggest)
         r.add_get("/x/frame", self.framable)
+        r.add_get("/x/karten", self.sparsam.more)
         t = self.tube
         k = self.karte
         r.add_get("/x/karte/t/{src}/{path:.+}", k.tile)
