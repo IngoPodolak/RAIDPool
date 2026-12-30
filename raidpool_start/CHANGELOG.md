@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.28.1
+- Shorts stehen wieder in der Mitte des Fensters.
+
 ## 0.28.0
 - YouTube blendet beim Darüberfahren nichts mehr ein. Pause, Fortschritt, Spulen, Lautstärke, Untertitel und Vollbild stehen in einer eigenen Leiste unter dem Video.
 - Tasten: Leertaste oder K (Pause), Pfeile links und rechts (5 Sekunden), J und L (10 Sekunden), M (Ton), Pfeile hoch und runter (Lautstärke).

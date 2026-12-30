@@ -311,3 +311,4 @@ body .win.fix.tile2,body:not(.open) .win.fix{background:none;box-shadow:none}.fi
 .yq-c em{font-style:normal;font-size:12px;font-weight:700;background:#ff4e45;color:#fff;border-radius:10px;padding:1px 8px}:is(.cine,.pin,.st) .yq-c{display:none}
 .yt-i>.yq-c{flex:none}
 .st.own .yt-m{justify-content:center}.tiny .yt-bar>div,.tiny .yt-bar :is(.yb-n,.yb-x,.yb-m){gap:1px}
+.st .yt-v{width:100%}
