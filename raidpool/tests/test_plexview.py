@@ -149,7 +149,7 @@ class Cloud(Home):
         if "provider.plex.tv" not in url: return super()._http(url, head, timeout, raw, method, body)
         assert head["X-Plex-Token"] == "server"
         path = urllib.parse.urlsplit(url).path
-        film = lambda c, t, y: {"guid": "plex://movie/" + c, "type": "movie", "title": t, "year": y, "thumb": "https://metadata-static.plex.tv/a.jpg"}
+        film = lambda c, t, y: {"ratingKey": c, "key": "/library/metadata/" + c, "type": "movie", "title": t, "year": y, "thumb": "https://metadata-static.plex.tv/a.jpg"}
         if path == f"/library/people/{K}": return {"MediaContainer": {"Metadata": [{"title": "Anna Beispiel", "summary": "Lebenslauf", "birthDate": "1970-05-01"}]}}
         if path.endswith("/credits"): return {"MediaContainer": {"CreditGroup": [{"type": "actor", "title": "Actor", "Credit": [{"role": "Kapitän", "Metadata": film(C1, "Vorhanden", 2001)}, {"role": "Lotse", "Metadata": film(C2, "Fehlt", 2020)}, {"role": "doppelt", "Metadata": film(C2, "Fehlt", 2020)}, {"kaputt": 1}]}]}}
         if path == f"/library/metadata/{C2}": return {"MediaContainer": {"Metadata": [{**film(C2, "Fehlt", 2020), "summary": "Inhalt", "Guid": [{"id": "imdb://tt0012345"}], "Role": [{"tag": "Max", "tagKey": K}]}]}}

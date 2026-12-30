@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.56.129
+- Darsteller-Seiten erkennen, welche Titel in der Mediathek liegen
+
 ## 0.56.128
 - Plex in „RAIDPool Start“: Anmelden mit E-Mail und Passwort oder mit dem Handy (QR-Code) direkt in der Oberfläche. Das Passwort geht nur an Plex und wird nicht gespeichert
 - Seiten für Darsteller mit Lebenslauf und allen Filmen und Serien, auch denen außerhalb der Mediathek

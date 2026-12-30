@@ -68,14 +68,14 @@ class PlexPeople:
         return self.view._once("guids", 600, make)  # noqa: SLF001
 
     def _title(self, m, mine):
-        guid = str(m.get("guid") or "")
-        have = mine.get(guid)
-        cid = guid.rsplit("/", 1)[-1]
+        # In der Filmografie fehlt „guid“, die Kennung steht dann nur in „ratingKey“ oder „key“
+        cid = next((x[0] for k in ("guid", "ratingKey", "key", "metadataId") for x in [re.search(r"(?<![0-9a-f])[0-9a-f]{24}(?![0-9a-f])", str(m.get(k) or ""))] if x), "")
+        have = mine.get(f"plex://{m.get('type') or 'movie'}/{cid}")
         out = {"kind": m.get("type") or "movie", "t": m.get("title") or "", "y": m.get("year") or (str(m.get("originallyAvailableAt") or "")[:4] or None), "th": m.get("thumb") or "",
-               "date": m.get("originallyAvailableAt") or ""}
+               "date": str(m.get("originallyAvailableAt") or "")[:10]}
         if have:
             return {**out, "rk": have[0], "seen": have[1]}
-        return {**out, "cid": cid if KEY.fullmatch(cid) else ""}
+        return {**out, "cid": cid}
 
     def person(self, g):
         key = g("key") or ""
@@ -84,7 +84,6 @@ class PlexPeople:
         c = self._cloud(f"/library/people/{key}")
         m = next(iter(c.get("Metadata") or c.get("Directory") or c.get("Person") or []), None) or {}
         cg = self._cloud(f"/library/people/{key}/credits").get("CreditGroup") or []
-        log.info("Plex-Katalog: Person %s, Gruppen %s, Eintrag %s", sorted(m), [(x.get("type"), x.get("title")) for x in cg], next((sorted(e) for x in cg for e in x.get("Credit") or x.get("Role") or []), []))
         mine, groups = self._mine(), {}
         for grp in cg:
             for x in grp.get("Credit") or grp.get("Role") or []:
@@ -97,7 +96,7 @@ class PlexPeople:
                 groups.setdefault(name, {}).setdefault((it.get("rk") or it.get("cid") or it["t"], it["kind"]), it)
         out = [{"t": n, "items": sorted(v.values(), key=lambda i: str(i["date"] or i["y"] or "0"), reverse=True)[:400]} for n, v in groups.items()]
         return {"t": m.get("title") or m.get("tag") or "", "text": m.get("summary") or m.get("bio") or "", "th": m.get("thumb") or "", "art": m.get("art") or "",
-                "born": m.get("birthDate") or m.get("bornAt") or m.get("originallyAvailableAt") or "", "died": m.get("deathDate") or m.get("diedAt") or "",
+                "born": str(m.get("birthDate") or m.get("bornAt") or "")[:10], "died": str(m.get("deathDate") or m.get("diedAt") or "")[:10],
                 "place": m.get("birthPlace") or m.get("placeOfBirth") or "", "groups": out}
 
     def title(self, g):
