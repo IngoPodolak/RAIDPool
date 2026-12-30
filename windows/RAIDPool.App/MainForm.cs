@@ -59,12 +59,15 @@ namespace RAIDPoolApp
         }
         bool offlineUi;
 
+        /// <summary>Alle Fenster teilen sich eine Umgebung (Anmeldungen, Zwischenspeicher).</summary>
+        public static async Task<CoreWebView2Environment> Env() => env ??= await CoreWebView2Environment.CreateAsync(null,
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RAIDPool", "WebView"));
+
         async Task Init()
         {
             try
             {
-                env ??= await CoreWebView2Environment.CreateAsync(null,
-                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RAIDPool", "WebView"));
+                await Env();
                 await web.EnsureCoreWebView2Async(env);
             }
             catch (Exception e)

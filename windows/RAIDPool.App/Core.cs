@@ -28,6 +28,7 @@ namespace RAIDPoolApp
         public string HaRefresh { get; set; } = "";     // verschlüsselt (DPAPI)
         public string HaSlug { get; set; } = "";
         public string HaIngress { get; set; } = "";
+        public string StartUrl { get; set; } = "";      // RAIDPool-Startseite, z. B. https://start.example.com
         public string DeviceName { get; set; } = Environment.MachineName;
         public string Look { get; set; } = "windows";  // "windows" oder "raidpool"
         public bool Autostart { get; set; } = true;

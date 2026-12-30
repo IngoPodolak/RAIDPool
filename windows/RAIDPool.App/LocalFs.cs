@@ -218,10 +218,14 @@ namespace RAIDPoolApp
 
         public const string OfflineHost = "raidpool.offline";
 
-        public async void OnRequest(object sender, CoreWebView2WebResourceRequestedEventArgs e)
+        public void OnRequest(object sender, CoreWebView2WebResourceRequestedEventArgs e)
         {
-            Uri u;
-            try { u = new Uri(e.Request.Uri); } catch { return; }
+            if (Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var u)) Answer(e, u);
+        }
+
+        /// <summary>u ist die Adresse aus Sicht des Dateimanagers. In der Startseite liegt er unter /pc/, dort ist es nicht die der Anfrage.</summary>
+        public async void Answer(CoreWebView2WebResourceRequestedEventArgs e, Uri u)
+        {
             string p = u.AbsolutePath;
             if (p == "/api/fm/shellicon")
             {   // Windows-Optik: Datei- und Ordnersymbole direkt aus Windows (wie im Explorer)

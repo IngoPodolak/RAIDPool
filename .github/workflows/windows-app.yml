@@ -48,6 +48,34 @@ jobs:
         shell: pwsh
         run: Copy-Item raidpool/rootfs/opt/nas/web publish/web -Recurse -Force
 
+      - name: Startseite für den Betrieb ohne Server beilegen
+        shell: pwsh
+        run: |
+          git clone -q --depth 1 -b startseite https://github.com/${{ github.repository }}.git startseite
+          New-Item -ItemType Directory -Force publish/start | Out-Null
+          Copy-Item startseite/raidpool_start/app/web publish/start/web -Recurse -Force
+          Copy-Item startseite/raidpool_start/app/mdi.json.gz publish/start/
+
+      - name: Startseite ohne Server ausprobieren
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $pic = [Environment]::GetFolderPath("MyPictures"); $doc = [Environment]::GetFolderPath("MyDocuments"); $mus = [Environment]::GetFolderPath("MyMusic"); $vid = [Environment]::GetFolderPath("MyVideos")
+          foreach ($d in "$pic\Urlaub 2026", "$pic\Garten", $doc, $mus, $vid) { New-Item -ItemType Directory -Force $d | Out-Null }
+          1..12 | ForEach-Object { $b = New-Object Drawing.Bitmap 640, 420; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::FromArgb(40 + $_ * 15, 90 + $_ * 8, 200 - $_ * 9)); $g.Dispose(); $b.Save("$pic\$(if ($_ % 3) {'Urlaub 2026'} else {'Garten'})\DJI_{0:0000}.jpg" -f $_, [Drawing.Imaging.ImageFormat]::Jpeg); $b.Dispose() }
+          "Test" | Set-Content "$doc\Testrechnung.txt"; [IO.File]::WriteAllBytes("$mus\Lied.mp3", (New-Object byte[] 5000)); [IO.File]::WriteAllBytes("$vid\Garten.mp4", (New-Object byte[] 5000))
+          $p = Start-Process publish/RAIDPool.exe -ArgumentList "--test-start", "$pwd\testbilder" -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); "Zeitüberschreitung" }
+          Get-Content testbilder/*.txt
+          if ($p.ExitCode -ne 0) { throw "Startseite ohne Server läuft nicht" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Testbilder-Startseite
+          path: testbilder
+
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64

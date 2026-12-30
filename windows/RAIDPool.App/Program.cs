@@ -23,6 +23,7 @@ namespace RAIDPoolApp
                 ThumbServer.Apply(false);
                 return;
             }
+            if (args.Length == 2 && args[0] == "--test-start") { TestStart(args[1]); return; }
             using var mutex = new Mutex(true, "RAIDPool.App.SingleInstance", out bool first);
             if (!first)
             {   // läuft schon: Befehl an die laufende App weitergeben (neues Fenster, Suche, Link …)
@@ -48,7 +49,7 @@ namespace RAIDPoolApp
                 if (!SetupWizard.Run(0, out mapDrives) && !AppMain.Settings.PairLater) return;
             }
             bool tray = args.Contains("--tray");
-            var ctx = new TrayContext(!tray && !args.Any(a => a == "--search" || a == "--link" || a == "--reveal" || a == "--zip" || a == "--extract" || a == "--extract-here"));
+            var ctx = new TrayContext(!tray && !args.Any(a => a == "--start" || a == "--search" || a == "--link" || a == "--reveal" || a == "--zip" || a == "--extract" || a == "--extract-here"));
             ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
             SynchronizationContext.SetSynchronizationContext(ui);
             AppMain.Ui = ui;
@@ -56,6 +57,18 @@ namespace RAIDPoolApp
             if (mapDrives) _ = Drives.MapAll();
             new Thread(PipeLoop) { IsBackground = true }.Start();
             Application.Run(ctx);
+        }
+
+        /// <summary>Nur beim Bauen: Startseite ohne Server öffnen und prüfen. Verändert keine Einstellungen.</summary>
+        static void TestStart(string dir)
+        {
+            Application.SetHighDpiMode(HighDpiMode.PerMonitorV2); Application.EnableVisualStyles();
+            AppMain.Settings = new AppSettings { PairLater = true, Autostart = false, AutoUpdate = false };
+            AppMain.Api = new Api(AppMain.Settings);
+            var f = new StartForm(true); bool ok = false;
+            f.Shown += async (_, __) => { try { ok = await f.SelfTest(dir); } catch (Exception e) { File.WriteAllText(Path.Combine(dir, "fehler.txt"), e.ToString()); } f.Close(); };
+            Application.Run(f);
+            Environment.ExitCode = ok ? 0 : 1;
         }
 
         static void PipeLoop()
@@ -93,6 +106,7 @@ namespace RAIDPoolApp
                 switch (args[i])
                 {
                     case "--new-window": AppMain.Tray.OpenAdmin(); break;
+                    case "--start": AppMain.Tray.OpenStart(); break;
                     case "--files": AppMain.Tray.OpenFiles(); break;
                     case "--search": AppMain.Tray.ShowSearch(); break;
                     case "--link": _ = Explorer.Link(arg(++i)); break;

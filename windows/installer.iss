@@ -37,10 +37,12 @@ Source: "..\publish\RAIDPoolThumb.dll"; DestDir: "{app}"; DestName: "RAIDPoolThu
 Type: files; Name: "{app}\RAIDPoolThumb-*.dll"
 
 [Icons]
+Name: "{autoprograms}\RAIDPool Startseite"; Filename: "{app}\RAIDPool.exe"; Parameters: "--start"; AppUserModelID: "RAIDPool.App"
 Name: "{autoprograms}\RAIDPool"; Filename: "{app}\RAIDPool.exe"; Parameters: "--new-window"; AppUserModelID: "RAIDPool.App"
 Name: "{autoprograms}\RAIDPool Dateimanager"; Filename: "{app}\RAIDPool.exe"; Parameters: "--files"; IconFilename: "{app}\files.ico"; AppUserModelID: "RAIDPool.Files"
 Name: "{autodesktop}\RAIDPool"; Filename: "{app}\RAIDPool.exe"; Parameters: "--new-window"; AppUserModelID: "RAIDPool.App"; Tasks: desktopicon
 Name: "{autodesktop}\RAIDPool Dateimanager"; Filename: "{app}\RAIDPool.exe"; Parameters: "--files"; IconFilename: "{app}\files.ico"; AppUserModelID: "RAIDPool.Files"; Tasks: desktopicon
+Name: "{autodesktop}\RAIDPool Startseite"; Filename: "{app}\RAIDPool.exe"; Parameters: "--start"; AppUserModelID: "RAIDPool.App"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\RAIDPool.exe"; Parameters: "--files"; Description: "RAIDPool Dateimanager starten"; Flags: nowait postinstall skipifsilent

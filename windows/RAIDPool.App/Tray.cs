@@ -66,6 +66,7 @@ namespace RAIDPoolApp
         {
             AppMain.Tray = this;
             var menu = new ContextMenuStrip { RenderMode = ToolStripRenderMode.System };
+            menu.Items.Add("Startseite", null, (_, __) => OpenStart());
             menu.Items.Add("RAIDPool öffnen", null, (_, __) => OpenAdmin());
             menu.Items.Add("Dateimanager", null, (_, __) => OpenFiles());
             menu.Items.Add("Schnellsuche\tWin+Umschalt+F", null, (_, __) => ShowSearch());
@@ -165,6 +166,15 @@ namespace RAIDPoolApp
             var f = Application.OpenForms.OfType<MainForm>().FirstOrDefault(x => !x.IsFiles);
             if (f != null) { if (f.WindowState == FormWindowState.Minimized) f.WindowState = FormWindowState.Normal; f.Activate(); return; }
             OpenWindow("/?app=admin");
+        }
+
+        /// <summary>Startseite: gibt es einmal, läuft mit und ohne Server.</summary>
+        public void OpenStart()
+        {
+            var f = Application.OpenForms.OfType<StartForm>().FirstOrDefault() ?? new StartForm();
+            f.Show();
+            if (f.WindowState == FormWindowState.Minimized) f.WindowState = FormWindowState.Normal;
+            f.Activate();
         }
 
         /// <summary>Dateimanager (Explorer-Ersatz) – je Aufruf ein neues Fenster, wie beim Explorer.</summary>
@@ -408,6 +418,7 @@ namespace RAIDPoolApp
             try
             {
                 var jl = new System.Windows.Shell.JumpList();
+                jl.JumpItems.Add(new System.Windows.Shell.JumpTask { Title = "Startseite", ApplicationPath = AppMain.Exe, Arguments = "--start", IconResourcePath = AppMain.Exe });
                 jl.JumpItems.Add(new System.Windows.Shell.JumpTask { Title = "Neues Fenster", ApplicationPath = AppMain.Exe, Arguments = "--new-window", IconResourcePath = AppMain.Exe });
                 jl.JumpItems.Add(new System.Windows.Shell.JumpTask { Title = "Schnellsuche", ApplicationPath = AppMain.Exe, Arguments = "--search", IconResourcePath = AppMain.Exe });
                 jl.ShowRecentCategory = false;
