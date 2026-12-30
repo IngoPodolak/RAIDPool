@@ -1,0 +1,16 @@
+ok   Startseite geladen
+ok   Symbole da
+ok   Hinweis ohne Server
+ok   Bilder dieses PCs  12
+ok   Medien
+ok   Dateimanager im Fenster
+ok   Brücke im Rahmen  Rahmen: 1
+ok   Schreiben ohne JSON abgelehnt  403
+ok   Suche auf dem PC
+ok   Server gefunden
+ok   Seite vom Server mit Dateien dieses PCs  2
+ok   Hält die Seite bereit
+ok   Dasselbe nach dem Neuladen  "2,true"
+ok   Einstellungen und Hintergrund übernommen  2
+ok   Wechselt ohne Server
+ok   Gleiche Einstellungen
