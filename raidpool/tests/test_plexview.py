@@ -36,3 +36,37 @@ assert d["media"][0]["parts"][0]["root"] == "pool:p1" and d["media"][0]["parts"]
 assert bad(v.query, "item", g(rk="5/../../:/prefs")) and bad(v.query, "browse", g(sec="9")) and bad(v.query, "quatsch", g()) and bad(v.act, {"rk": "5", "do": "löschen"})
 v.act({"rk": "5", "do": "seen"}); assert lib.movies["5"]["seen"] and lib.calls[-1][0] == "/:/scrobble"
 print("ok")
+
+# ---------- Bearbeiten (plexedit.py)
+import base64
+from nas import plexedit as D
+class Edit(Lib):
+    sent, calls = [], []
+    m = {"ratingKey": "5", "type": "movie", "title": "Beispiel", "librarySectionID": 1, "Genre": [{"tag": "Krimi, alt"}, {"tag": "Drama"}], "Field": [{"name": "title", "locked": True}],
+         "Preferences": {"Setting": [{"id": "useOriginalTitle", "type": "int", "value": "-1", "enumValues": "-1:Standard|1:Ja"}]}}
+    def send(self, method, endpoint, data=None, **p): self.sent.append((method, endpoint, data, p)); return {"MediaContainer": {"Metadata": [{"ratingKey": "77"}]}}
+    def _get(self, e, timeout=0, raw=False, **p):
+        if e == "/identity": return {"MediaContainer": {"machineIdentifier": "abc123def"}}
+        if e == "/library/metadata/5": return {"MediaContainer": {"Metadata": [self.m]}}
+        if e == "/library/metadata/9": return {"MediaContainer": {"Metadata": [{"ratingKey": "9", "type": "collection", "title": "Reihe", "librarySectionID": 1}]}}
+        if e.endswith("/posters"): return {"MediaContainer": {"Metadata": [{"ratingKey": "metadata://posters/a", "thumb": "/library/metadata/5/thumb/1", "selected": True}]}}
+        return super()._get(e, timeout, raw, **p)
+lib = Edit(); v = P.PlexView(lib)
+assert bad(v.act, {"do": "save", "rk": "5", "fields": {"title": "X"}}) and bad(v.query, "edit", g(rk="5")) and not lib.sent   # nur Administratoren
+f = v.query("edit", g(rk="5"), True)
+assert next(x for x in f["fields"] if x["k"] == "title")["lock"] and f["prefs"][0]["vals"] == [["-1", "Standard"], ["1", "Ja"]]
+v.act({"do": "save", "rk": "5", "fields": {"title": " Neu ", "summary": ""}, "tags": {"genre": ["Drama", "Familie"]}, "prefs": {"useOriginalTitle": "1"}, "locks": {"studio": True}}, True)
+(m1, e1, _, p1), (m2, e2, _, p2) = lib.sent
+assert (m1, e1) == ("PUT", "/library/sections/1/all") and p1["type"] == 1 and p1["title.value"] == "Neu" and p1["summary.value"] == "" and p1["studio.locked"] == 1
+assert p1["genre[0].tag.tag"] == "Drama" and p1["genre[1].tag.tag"] == "Familie" and p1["genre[].tag.tag-"] == "Krimi%2C%20alt" and (e2, p2) == ("/library/metadata/5/prefs", {"useOriginalTitle": "1"})
+for b in ({"fields": {"title": " "}}, {"fields": {"guid": "x"}}, {"fields": {"originallyAvailableAt": "gestern"}}, {"tags": {"role": ["x"]}}, {"prefs": {"useOriginalTitle": "7"}}, {"prefs": {"x": "1"}}, {"locks": {"id": 1}}):
+    n = len(lib.sent); assert bad(v.act, {"do": "save", "rk": "5", **b}, True) and len(lib.sent) == n, b
+assert v.act({"do": "add", "to": "set", "sec": "1", "t": "Reihe", "rks": ["5", "6", "5"]}, True)["rk"] == "77" and lib.sent[-1][3]["uri"].endswith("/library/metadata/5,6")
+n = len(lib.sent)
+assert bad(v.act, {"do": "drop", "rk": "5"}, True) and bad(v.act, {"do": "add", "to": "set", "rk": "9", "rks": ["5/../9"]}, True) and bad(v.act, {"do": "art", "rk": "5", "what": "poster", "id": "metadata://fremd"}, True) and len(lib.sent) == n   # Filme löscht das nie
+for u in ("file:///etc/passwd", "http://max:geheim@example.com/a.jpg", "https://example.com/a b.jpg", ""):
+    assert bad(v.act, {"do": "art", "rk": "5", "what": "poster", "url": u}, True), u
+assert bad(D.picture, base64.b64encode(b"<svg>").decode()) and bad(D.picture, "kein base64!") and D.picture(base64.b64encode(b"\x89PNG\r\n\x1a\n12").decode()).startswith(b"\x89PNG")
+v.act({"do": "drop", "rk": "9"}, True); assert lib.sent[-1][:2] == ("DELETE", "/library/collections/9")
+assert bad(v.act, {"do": "query", "rk": "5"}, True) and bad(v.act, {"do": "__init__"}, True)
+print("ok bearbeiten")

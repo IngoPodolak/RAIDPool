@@ -8,6 +8,8 @@ import threading
 import time
 import urllib.parse
 
+from .plexedit import PlexEdit
+
 KINDS = {"movie": 1, "show": 2, "artist": 8}
 FILTERS = {"genre": "Genre", "decade": "Jahrzehnt", "year": "Jahr", "contentRating": "Altersfreigabe", "resolution": "Auflösung",
            "studio": "Studio", "country": "Land", "director": "Regie", "actor": "Darsteller", "audioLanguage": "Tonsprache"}
@@ -16,7 +18,7 @@ SHOWN = {"movie": ("genre", "decade", "resolution", "contentRating", "audioLangu
 SORTS = ("titleSort", "addedAt:desc", "year:desc", "originallyAvailableAt:desc", "audienceRating:desc", "duration", "duration:desc",
          "lastViewedAt:desc", "random")
 IMG = re.compile(r"/(?:library/(?:metadata|collections|sections)|playlists|:/resources)/[\w/.:-]+")
-FACE = re.compile(r"https://(?:metadata-static|image)\.plex\.tv/[\w/.%-]+|https://image\.tmdb\.org/[\w/.%-]+")
+FACE = re.compile(r"https://(?:(?:metadata-static|images?)\.plex\.tv|image\.tmdb\.org|assets\.fanart\.tv|artworks\.thetvdb\.com)/[\w/.%-]+")
 IDENT = "com.plexapp.plugins.library"
 
 
@@ -66,6 +68,7 @@ def item(m):
 class PlexView:
     def __init__(self, lib):
         self.lib, self.memo, self.lock = lib, {}, threading.Lock()
+        self.edit = PlexEdit(self)
 
     def _get(self, endpoint, start=None, size=None, **p):
         if start is not None:
@@ -97,17 +100,22 @@ class PlexView:
 
     @staticmethod
     def _items(c):
-        return [item(m) for m in c.get("Metadata") or []]
+        sec = str(c.get("librarySectionID") or "")   # steht bei Listen nur einmal oben
+        return [dict(x, sec=x["sec"] or sec) for x in map(item, c.get("Metadata") or [])]
 
     # ------------------------------------------------------------ Abfragen
-    def query(self, what, g):
+    def query(self, what, g, admin=False):
         fn = {"home": self.home, "browse": self.browse, "filters": self.filters, "collections": self.collections, "playlists": self.playlists,
               "item": self.detail, "children": self.children, "search": self.search}.get(what)
-        if not fn:
-            raise ValueError("Unbekannte Abfrage")
         if not self.lib.enabled():
             raise ValueError("Plex ist nicht verbunden")
-        return fn(g)
+        if not fn:
+            out = self.edit.query(what, g) if admin or what == "leaves" else None
+            if out is None:
+                raise ValueError("Unbekannte Abfrage")
+            return out
+        out = fn(g)
+        return {**out, "edit": bool(admin)} if what == "home" else out
 
     def home(self, g):
         secs = self.sections()
@@ -252,8 +260,14 @@ class PlexView:
         return eps[i + 1] if i is not None and i + 1 < len(eps) else None
 
     # ------------------------------------------------------------ Status ändern
-    def act(self, body):
-        rk, do = _rk(body.get("rk")), body.get("do")
+    def act(self, body, admin=False):
+        do = body.get("do")
+        if do not in ("seen", "unseen", "progress"):
+            out = self.edit.act(body) if admin else None
+            if out is None:
+                raise ValueError("Unbekannte Aktion" if admin else "Nur für Administratoren")
+            return out
+        rk = _rk(body.get("rk"))
         if do in ("seen", "unseen"):
             self.lib._get("/:/scrobble" if do == "seen" else "/:/unscrobble", raw=True, identifier=IDENT, key=rk)  # noqa: SLF001
             with self.lib.lock:
@@ -263,6 +277,4 @@ class PlexView:
         elif do == "progress":
             t = max(0, min(int(float(body.get("at") or 0) * 1000), 10 ** 9))
             self.lib._get("/:/progress", raw=True, identifier=IDENT, key=rk, time=t, state="stopped" if body.get("end") else "playing")  # noqa: SLF001
-        else:
-            raise ValueError("Unbekannte Aktion")
         return {"ok": True}

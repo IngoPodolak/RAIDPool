@@ -127,9 +127,10 @@ class MediaLib:
         return ""
 
     def _http(self, url, headers, timeout=30, raw=False, method="GET", body=None):
-        data = json.dumps(body).encode() if body is not None else None
+        plain = isinstance(body, bytes)   # Bilder gehen unverändert hinaus
+        data = body if plain else json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(url, data=data, method=method,
-                                     headers={**headers, **({"Content-Type": "application/json"} if data is not None else {})})
+                                     headers={**headers, **({"Content-Type": "application/octet-stream" if plain else "application/json"} if data is not None else {})})
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310
                 b = r.read()
@@ -373,6 +374,18 @@ class Plex(MediaLib):
             raise ValueError("Plex ist nicht verbunden")
         url = c["url"].rstrip("/") + endpoint + ("?" + urllib.parse.urlencode(params) if params else "")
         return self._http(url, {"Accept": "application/json", "X-Plex-Token": c["token"]}, timeout=timeout, raw=raw)
+
+    def send(self, method, endpoint, data=None, **params):
+        """Änderung an Plex. Die Antwort ist nicht immer JSON, dann zählt nur, dass es geklappt hat."""
+        c = self.cfg()
+        if not (c.get("url") and c.get("token")):
+            raise ValueError("Plex ist nicht verbunden")
+        url = c["url"].rstrip("/") + endpoint + ("?" + urllib.parse.urlencode(params, quote_via=urllib.parse.quote) if params else "")
+        b, _ = self._http(url, {"Accept": "application/json", "X-Plex-Token": c["token"]}, timeout=60, raw=True, method=method, body=data)
+        try:
+            return json.loads(b) if b else None
+        except ValueError:
+            return None
 
     def version(self):
         return ((self._get("/identity", timeout=5) or {}).get("MediaContainer") or {}).get("version", "")

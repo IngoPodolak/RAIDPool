@@ -30,7 +30,7 @@ from .smb import SambaManager
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 INGRESS_IP = "172.30.32.2"
-VERSION = "0.56.123"
+VERSION = "0.56.124"
 
 log = logging.getLogger("nas")
 
@@ -535,7 +535,7 @@ class App:
         if path.startswith("plex/"):
             if self.fm.limited():
                 raise ValueError("Kein Zugriff")
-            return self.libs["plex"].view.query(path[5:], g)
+            return self.libs["plex"].view.query(path[5:], g, self.fm.is_admin() is True)
         if path == "paperless/history":
             if self.fm.limited():
                 raise ValueError("Kein Zugriff")
@@ -958,7 +958,7 @@ class App:
         if path == "plex/act":
             if self.fm.limited():
                 raise ValueError("Kein Zugriff")
-            return self.libs["plex"].view.act(body)
+            return self.libs["plex"].view.act(body, self.fm.is_admin() is True)
         if path == "paperless/reread":
             if self.fm.limited():
                 raise ValueError("Kein Zugriff")

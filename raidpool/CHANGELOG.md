@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.56.124
+- Plex in „RAIDPool Start“ bearbeiten (nur Administratoren): Angaben, Schlagwörter, Plakat, Hintergrund, Logo und Quadrat-Bild ändern, zu Sammlungen und Wiedergabelisten hinzufügen, Sichtbarkeit festlegen und einen falsch erkannten Film oder eine Serie neu zuordnen
+
 ## 0.56.123
 - In RAIDPool Start eingebettet öffnen Immich, Plex und Siteloader in der Seitenleiste die passende Ansicht der Startseite. Mit gedrückter Strg-Taste bleibt es beim Dateimanager
 
