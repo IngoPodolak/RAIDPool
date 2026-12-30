@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.0
+- Neu: Dokumente. Word, Excel und PowerPoint im Fenster bearbeiten und neu anlegen, auch zu mehreren. Dafür wird die App „Collabora“ gebraucht, die Dateien bleiben auf dem eigenen Server
+- Der Stand von vor dem Bearbeiten lässt sich mit einem Knopf zurückholen
+
 ## 0.18.0
 - Suche über alles: Fotos nach Inhalt („Hund am Strand“), Dokumente aus Paperless mit Textstelle, Filme und Serien, Termine und Mails in einem Feld
 - Neu: Sicherung. Eine Ampel zeigt, ob Dateien und Home Assistant gesichert sind, mit „Jetzt sichern“. Fehlt etwas, steht ein Hinweis auf der Startseite

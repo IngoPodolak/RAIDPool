@@ -1,7 +1,7 @@
 import { $, ic, bus } from "./core.js";
 import { paint } from "./look.js";
 import { open, VIEWS, restore, isOpen } from "./shell.js";
-import "./files.js"; import "./server.js"; import "./house.js"; import "./settings.js"; import "./drawer.js"; import "./tube.js"; import "./plex.js"; import "./map.js"; import "./mail.js"; import "./cal.js"; import "./mehr.js";
+import "./files.js"; import "./server.js"; import "./house.js"; import "./settings.js"; import "./drawer.js"; import "./tube.js"; import "./plex.js"; import "./map.js"; import "./mail.js"; import "./cal.js"; import "./mehr.js"; import "./office.js";
 import { start } from "./home.js";
 import { first } from "./show.js";
 for (const n of ["cloud-off-outline", "home-assistant", "magnify", "close", "cog", "login", "eye-outline", "eye-off-outline", "web", "keyboard-return", "alert-circle", "star"]) ic(n); // auch ohne Verbindung da

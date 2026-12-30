@@ -26,11 +26,12 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from karte import Karte
 from mail import Mail
+from office import Office
 from past import Past
 from sparsam import Sparsam
 from tube import Tube
 
-VERSION = "0.18.0"
+VERSION = "0.19.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -180,6 +181,7 @@ class Start:
         self.tube = Tube(self, DATA / "tube")
         self.karte = Karte(self, DATA / "karte")
         self.mail = Mail(self)
+        self.office = Office(self)
         self.past = Past(self, DATA / "past")
 
     # ---------------------------------------------------------------- Home Assistant
@@ -261,7 +263,7 @@ class Start:
     async def guard(self, request, handler):
         try:
             if request.method not in ("GET", "HEAD") or request.headers.get("Upgrade", "").lower() == "websocket":
-                if not self.same(request):
+                if not self.same(request) and not request.path.startswith("/x/wopi/"):   # Collabora weist sich mit dem Schlüssel des Dokuments aus
                     raise web.HTTPForbidden(text="Anfrage von einer fremden Seite abgelehnt")
             r = await handler(request)
         except Gone:
@@ -860,6 +862,15 @@ class Start:
         r.add_get("/x/tube", t.page)
         r.add_post("/x/tube", t.save)
         r.add_get("/x/google", t.info)
+        f = self.office
+        r.add_get("/x/office", f.about)
+        r.add_post("/x/office", f.start)
+        r.add_post("/x/office/undo", f.undo)
+        r.add_get("/x/wopi/files/{id:[0-9a-f]{32}}", f.check)
+        r.add_get("/x/wopi/files/{id:[0-9a-f]{32}}/contents", f.load)
+        r.add_post("/x/wopi/files/{id:[0-9a-f]{32}}/contents", f.save)
+        for way in ("/browser/{p:.+}", "/cool/{p:.+}", "/hosting/{p:.+}"):
+            r.add_route("*", way, f.proxy)
         g = self.mail
         r.add_get("/x/mail", g.list)
         r.add_post("/x/mail", g.change)
