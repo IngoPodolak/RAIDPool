@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.28.2
+- Auch bei Pause und am Ende zeigt YouTube keine Titel, Logos und Vorschläge mehr im Bild.
+
 ## 0.28.1
 - Shorts stehen wieder in der Mitte des Fensters.
 

@@ -16,6 +16,7 @@ API = os.environ.get("RPS_YT_API", "https://www.googleapis.com/youtube/v3/")
 TOKEN = os.environ.get("RPS_YT_TOKEN", "https://oauth2.googleapis.com/token")
 LOGIN = os.environ.get("RPS_YT_LOGIN", "https://accounts.google.com/o/oauth2/v2/auth")
 REVOKE = os.environ.get("RPS_YT_REVOKE", "https://oauth2.googleapis.com/revoke")
+OEMBED = os.environ.get("RPS_YT_OEMBED", "https://www.youtube.com/oembed")
 SCOPE = "https://www.googleapis.com/auth/youtube"   # lesen, dazu Videos in eigene Playlists legen
 GMAIL = "https://www.googleapis.com/auth/gmail.modify"
 PEOPLE = "https://www.googleapis.com/auth/contacts.readonly"   # nur lesen, für die Suche nach Personen
@@ -284,6 +285,25 @@ class Tube:
         for k in ("lists:" + u["k"], f"list:{u['k']}:{ident}"):
             self.cache.pop(k, None)
         return web.json_response({"ok": True, "text": "Zur Playlist hinzugefügt"})
+
+    async def form(self, request):
+        """Seitenverhältnis eines Videos. Die Startseite legt damit die Einblendungen des Players außerhalb des Bildes."""
+        await self.user(self.app.session(request))
+        v = request.query.get("v", "")
+        if not VID.fullmatch(v):
+            raise ValueError("Kein Video")
+
+        async def make():
+            async with self.app.http.get(OEMBED, params={"format": "json", "url": "https://www.youtube.com/watch?v=" + v}, timeout=aiohttp.ClientTimeout(total=8)) as r:
+                d = await r.json(content_type=None) if r.status == 200 else {}
+            w, h = d.get("width") or 0, d.get("height") or 0
+            x = w / h if w and h else 0
+            return next((a / b for a, b in ((16, 9), (4, 3), (9, 16), (1, 1), (21, 9), (3, 4), (3, 2), (2, 1)) if x and abs(x * b / a - 1) < 0.02), round(x, 3))
+        try:
+            x = await self.once("form:" + v, 7 * 86400, make)
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+            x = 0
+        return web.json_response({"r": x})
 
     async def queue(self, request):
         """Warteschlange des Benutzers: lesen, oder als Ganzes in neuer Reihenfolge ablegen."""

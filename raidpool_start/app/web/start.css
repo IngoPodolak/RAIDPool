@@ -312,3 +312,4 @@ body .win.fix.tile2,body:not(.open) .win.fix{background:none;box-shadow:none}.fi
 .yt-i>.yq-c{flex:none}
 .st.own .yt-m{justify-content:center}.tiny .yt-bar>div,.tiny .yt-bar :is(.yb-n,.yb-x,.yb-m){gap:1px}
 .st .yt-v{width:100%}
+.yt-cv.end{display:grid;place-items:center;background:#000 center/cover no-repeat}.yt-cv.end .i{opacity:.9;pointer-events:none}
