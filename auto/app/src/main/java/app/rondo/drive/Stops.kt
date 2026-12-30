@@ -25,6 +25,7 @@ object Stops {
     )
     val ANY = Sort("food", "Alle", "Alle Ketten und Rasthöfe", R.drawable.ic_food, ORANGE, What.FOOD, FOOD.filter { it.what == What.BRAND }.joinToString("|") { it.re })
     val MARKET = Sort("market", "Supermarkt", "Zur Ankunftszeit geöffnet", R.drawable.ic_basket, PURPLE, What.MARKET)
+    val FUEL = listOf(Sort("fuel", "Alle Tankstellen", "", R.drawable.ic_fuel, RED, What.FUEL), Sort("dkv", "DKV", "Tankkarte wird angenommen", R.drawable.ic_wc_paid, ORANGE, What.FUEL), Sort("dkvgo", "DKV mit Handy", "Bezahlen in der DKV App an der Säule", R.drawable.ic_phone, GREEN, What.FUEL))
     val MORE = listOf(Sort("fuel", "Tanken", "", R.drawable.ic_fuel, RED, What.FUEL), Sort("ev", "Laden", "", R.drawable.ic_charge, GREEN, What.CHARGE))
 
     /** Suchgebiet entlang der Route in Metern; Rastplätze liegen direkt daran. */
@@ -54,12 +55,12 @@ object Stops {
         val near = when (s.what) { What.FUEL -> Near.ALL[4]; What.CHARGE -> Near.ALL[0]; else -> null }
         return hit.map { e ->
             val more = LinkedHashMap<String, String>(); e.v("opening_hours").takeIf { it.isNotEmpty() }?.let { more["hours"] = it }; (e.v("phone").ifEmpty { e.v("contact:phone") }).takeIf { it.isNotEmpty() }?.let { more["phone"] = it.substringBefore(';') }
-            if (near != null) Near.parse(JSONObject().put("elements", JSONArray(listOf(JSONObject().put("lat", e.at.lat).put("lon", e.at.lon).put("tags", e.g)))).toString(), near).firstOrNull()?.more?.get("info")?.let { more["info"] = it }
+            if (near != null) Near.parse(JSONObject().put("elements", JSONArray(listOf(JSONObject().put("lat", e.at.lat).put("lon", e.at.lon).put("tags", e.g)))).toString(), near).firstOrNull()?.more?.let { m -> for (k in listOf("info", "dkv")) m[k]?.let { more[k] = it } }
             if (e.v("highway") == "services" && hof(e)) more["info"] = "Autohof, WC kann etwas kosten"
             val kind = when { e.v("highway") == "rest_area" -> "Rastplatz"; e.v("highway") == "services" -> if (hof(e)) "Autohof" else "Rasthof"; else -> s.name }
             val n = e.v("name").ifEmpty { e.v("brand").ifEmpty { e.v("operator") } }
             Place(if (n.isEmpty()) kind else if (kind == s.name || n.contains("rast", true) || n.contains("hof", true) || kind == "Autohof") n else "$kind $n", "", e.at, "", more)
-        }.fold(ArrayList<Place>()) { l, p -> if (l.none { Geo.dist(it.at, p.at) < 150 && it.name == p.name }) l += p; l }
+        }.filter { Dkv.ok(it, when (s.id) { "dkv" -> 1; "dkvgo" -> 2; else -> 0 }) }.fold(ArrayList<Place>()) { l, p -> if (l.none { Geo.dist(it.at, p.at) < 150 && it.name == p.name }) l += p; l }
     }
 
     /** Die nächsten [count] Halte ab Meter [m] der Route. Blockiert, nicht im Hauptthread rufen. */

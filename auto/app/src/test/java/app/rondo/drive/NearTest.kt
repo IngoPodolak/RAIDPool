@@ -30,4 +30,16 @@ class NearTest {
         val t = """{"elements":[${e(50.0, "\"highway\":\"rest_area\",\"name\":\"Birkenhain\",\"toilets\":\"yes\"")},${e(50.1, "\"highway\":\"rest_area\",\"name\":\"Ohne\"")},${e(50.2, "\"highway\":\"rest_area\"")},${e(50.201, "\"amenity\":\"toilets\"")},${e(50.3, "\"highway\":\"services\",\"name\":\"Musterwald\"")},${e(50.4, "\"highway\":\"services\",\"name\":\"Autohof Nord\"")}]}"""
         assertEquals(listOf("Rastplatz Birkenhain", "Rastplatz", "Autohof Nord"), Stops.parse(t, Stops.WC[0]).map { it.name }); assertEquals(listOf("Rasthof Musterwald"), Stops.parse(t, Stops.WC[1]).map { it.name })
     }
+    @Test fun dkv() { fun d(s: String, l: String = "DE") = Dkv.of(JSONObject(s), l)
+        assertEquals("app", d("""{"brand":"JET"}""")); assertEquals("app", d("""{"name":"team tankstelle"}""")); assertEquals("card", d("""{"brand":"Frei","payment:dkv":"yes"}""")); assertEquals("maybe", d("""{"brand":"Aral"}""")); assertNull(d("""{"brand":"JET","payment:dkv":"no"}""")); assertNull(d("""{"brand":"JET"}""", "AT")); assertNull(d("""{"name":"Goldbach"}""")) }
+    @Test fun googleRoute() {
+        val line = (0..60).map { P(10.0 + it * .002, 50.0) }; val js = line.joinToString(",") { "[${it.lon},${it.lat}]" }
+        val g = Google.parse("""{"routes":[{"duration":"900s","staticDuration":"600s","distanceMeters":8580,"polyline":{"geoJsonLinestring":{"type":"LineString","coordinates":[$js]}}}]}""").single(); assertEquals(900.0, g.seconds, .1); assertEquals(300, g.delay)
+        val half = Route(line, 600.0, 0, emptyList()).length / 2; val o = Route(line, 450.0, 0, listOf(Maneuver(0.0, 0.0, Kind.DEPART), Maneuver(half, 225.0, Kind.EXIT_R, "Ringweg"), Maneuver(half * 2, 450.0, Kind.ARRIVE)), source = "OpenStreetMap")
+        val r = Google.guide(g, o, listOf(line[15]))!!; assertEquals(listOf(Kind.DEPART, Kind.STOP, Kind.EXIT_R, Kind.ARRIVE), r.moves.map { it.kind }); assertEquals(450.0, r.moves[2].time, 1.0); assertEquals(half, r.moves[2].at, 5.0)
+        assertNull(Google.guide(g, Route(line.map { P(it.lon, it.lat + .002) }, 450.0, 0, emptyList())))
+        val t = Route(line, 960.0, 200, o.moves, jams = listOf(Jam(2000.0, 3000.0, 200, 3, "JAM")), limits = listOf(Limit(0.0, 4000.0, 100)), source = "TomTom"); val far = Route(line.map { P(it.lon, it.lat + .02) }, 990.0, 0, o.moves, source = "TomTom")
+        val m = Best.merge(listOf(r), listOf(t, far), true); assertEquals(listOf("Google", "TomTom"), m.map { it.source }); assertEquals("TomTom" to 960.0, m[0].rival); assertEquals(2000.0, m[0].jams.single().from, 5.0); assertEquals(100, m[0].limits.single().kmh)
+        val b = Google.body(line[0], line[60], 90, true, listOf(line[5]), setOf("tollRoads")); assertFalse(b.getBoolean("computeAlternativeRoutes")); assertTrue(b.getJSONObject("routeModifiers").getBoolean("avoidTolls"))
+    }
 }

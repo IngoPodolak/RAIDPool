@@ -13,6 +13,7 @@
 
     <queries>
         <package android:name="com.google.android.apps.youtube.music"/>
+        <package android:name="com.dkveuroservice.mobileappkit"/>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
     </queries>

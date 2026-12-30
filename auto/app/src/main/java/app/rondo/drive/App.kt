@@ -24,6 +24,7 @@ object Store {
     var haUrl get() = get("ha.url"); set(v) = set("ha.url", v)
     var haToken get() = get("ha.refresh"); set(v) = set("ha.refresh", v)
     var tomtom get() = get("tomtom"); set(v) { set("tomtom", v); Routing.forget() }
+    var google get() = get("google"); set(v) = set("google", v)
     var voice get() = get("voice", "1") == "1"; set(v) = set("voice", if (v) "1" else "0")
 
     /** Ansicht der Karte, Aussehen der App und Kartenstil. */

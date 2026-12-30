@@ -67,9 +67,14 @@ data class Stretch(val from: Double, val to: Double, val code: String)
 
 class Route(
     val pts: List<P>, val seconds: Double, val delay: Int, val moves: List<Maneuver>,
-    var lanes: List<Lanes> = emptyList(), val limits: List<Limit> = emptyList(), val jams: List<Jam> = emptyList(),
-    val countries: List<Stretch> = emptyList(), val source: String = "",
+    var lanes: List<Lanes> = emptyList(), var limits: List<Limit> = emptyList(), var jams: List<Jam> = emptyList(),
+    var countries: List<Stretch> = emptyList(), val source: String = "",
 ) {
+    /** Fahrzeit des anderen Anbieters für dieselbe Strecke. */
+    var rival: Pair<String, Double>? = null
+    /** Kommt die Fahrzeit mit Verkehr, und sind Staus stellengenau bekannt? */
+    val live get() = source == "TomTom" || source == "Google"
+    var mapped = source == "TomTom"
     val cum = DoubleArray(pts.size).also { for (i in 1 until pts.size) it[i] = it[i - 1] + Geo.dist(pts[i - 1], pts[i]) }
     val length get() = cum.last()
 

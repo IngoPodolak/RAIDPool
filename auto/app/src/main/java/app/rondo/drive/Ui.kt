@@ -126,7 +126,7 @@ private object Pics {
 
 /** Verkehr auf der ganzen Strecke als farbiger Balken. */
 class JamBar(c: Context, private val r: Route) : View(c) {
-    override fun onDraw(c: Canvas) { val h = height.toFloat(); val w = width.toFloat(); c.clipPath(android.graphics.Path().apply { addRoundRect(RectF(0f, 0f, w, h), h / 2, h / 2, android.graphics.Path.Direction.CW) }); c.drawColor(if (r.source == "TomTom") 0xFF33B56B.toInt() else 0xFF4B8DFF.toInt()); val l = r.length
+    override fun onDraw(c: Canvas) { val h = height.toFloat(); val w = width.toFloat(); c.clipPath(android.graphics.Path().apply { addRoundRect(RectF(0f, 0f, w, h), h / 2, h / 2, android.graphics.Path.Direction.CW) }); c.drawColor(if (r.mapped) 0xFF33B56B.toInt() else 0xFF4B8DFF.toInt()); val l = r.length
         for (j in r.jams) if (j.level > 0) c.drawRect((w * j.from / l).toFloat(), 0f, maxOf((w * j.to / l).toFloat(), (w * j.from / l).toFloat() + h), h, Art.paint(if (j.level >= 3) RED else ORANGE)) }
 }
 /** Strompreise der nächsten Stunden; der geplante Ladezeitraum ist grün. */

@@ -42,7 +42,8 @@ object Near {
         v("opening_hours")?.let { more["hours"] = it }; v("phone", "contact:phone")?.let { more["phone"] = it.substringBefore(';') }; v("website", "contact:website")?.let { more["web"] = it }
         val kw = g.keys().asSequence().filter { it.endsWith(":output") || it == "charging_station:output" }.mapNotNull { Regex("(\\d+(?:[.,]\\d+)?) ?kW").find(g.optString(it))?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull() }.maxOrNull()
         val info = when (s.name) { "Laden" -> listOfNotNull(kw?.let { "${Math.round(it)} kW" }, v("capacity")?.let { "$it Plätze" }).joinToString(", "); "Parken" -> listOfNotNull(when (v("fee")) { "no" -> "kostenlos"; "yes" -> "kostenpflichtig"; else -> null }, v("capacity")?.let { "$it Plätze" }).joinToString(", "); else -> "" }
-        if (info.isNotEmpty()) more["info"] = info
+        val dkv = if (s.name == "Tanken") Dkv.of(g) else null; if (dkv != null) more["dkv"] = dkv
+        if (info.isNotEmpty()) more["info"] = info else if (dkv != null) more["info"] = Dkv.say(dkv)
         Place(v("name", "brand", "operator") ?: when (s.name) { "Laden" -> "Ladesäule"; "Parken" -> "Parkplatz"; else -> s.name }, street, P(c.getDouble("lon"), c.getDouble("lat")), "", more)
     }
 

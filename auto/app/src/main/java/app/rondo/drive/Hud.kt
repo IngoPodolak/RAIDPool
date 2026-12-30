@@ -66,6 +66,7 @@ class Hud(c: Context, private val phone: Boolean) : View(c) {
                 val dot = if (jam.level >= 3) 0xFFE5473F.toInt() else 0xFFE8902A.toInt(); c.drawCircle(r.left + 30 * u, r.centerY(), 18 * u, Art.paint(dot)); icon(c, if (t == "Stau") R.drawable.ic_jam else R.drawable.ic_alert, r.left + 19 * u, r.centerY() - 11 * u, 22 * u, Color.WHITE)
                 c.drawText(l1, r.left + 58 * u, r.top + 25 * u, p); c.drawText(l2, r.left + 58 * u, r.top + 44 * u, Art.text(dim, 14 * u, false)) }
         }
+        if (d.route?.source == "Google") { val p = Art.text(dim, 11 * u, false); val w = p.measureText("Google Maps") + 14 * u; val x = if (phone) a.centerX() - w / 2 else a.right - g - w; val r = RectF(x, bottom - 14 * u, x + w, bottom + 5 * u); c.drawRoundRect(r, 9 * u, 9 * u, Art.paint(bg)); c.drawText("Google Maps", r.left + 7 * u, r.bottom - 5.5f * u, p) }
         if (d.test) { val p = Art.text(Color.WHITE, 13 * u); val w = p.measureText("Testfahrt") + 20 * u; val r = RectF(a.left + g, bottom - 94 * u, a.left + g + w, bottom - 70 * u); box(c, r, 12 * u, 0xFF8C6BF0.toInt()); c.drawText("Testfahrt", r.left + 10 * u, r.top + 17 * u, p) }
     }
     /** Reststrecke als Leiste: gefahren grau, Staus farbig, das Auto als Pfeil. */

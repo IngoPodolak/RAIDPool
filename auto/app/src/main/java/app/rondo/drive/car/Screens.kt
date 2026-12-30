@@ -89,7 +89,7 @@ class RouteScreen(c: CarContext) : Live(c) {
         val o = Drive.options; if (o.isEmpty()) return b.setLoading(true).build()
         val l = ItemList.Builder()
         for ((i, r) in o.take(3).withIndex()) { val t = SpannableString("  "); t.setSpan(DurationSpan.create(r.seconds.toLong()), 0, 1, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
-            val d = SpannableString("  " + listOfNotNull(if (r.delay >= 60) "${Units.time(r.delay.toDouble())} Stau" else if (r.source == "TomTom") "freie Fahrt" else null, r.moves.filter { it.motorway }.flatMap { it.refs }.distinct().take(2).joinToString(", ").ifEmpty { if (i == 0) "Schnellste" else "Alternative" }).joinToString(", ").let { ", $it" }); d.setSpan(DistanceSpan.create(Cards.dist(r.length, Drive.imperial)), 0, 1, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+            val d = SpannableString("  " + listOfNotNull(if (r.delay >= 60) "${Units.time(r.delay.toDouble())} Stau" else if (r.live) "freie Fahrt" else null, if (r.live) r.source + (r.rival?.let { (n, s) -> " ($n ${Units.time(s)})" } ?: "") else null, r.moves.filter { it.motorway }.flatMap { it.refs }.distinct().take(2).joinToString(", ").ifEmpty { if (i == 0) "Schnellste" else "Alternative" }).joinToString(", ").let { ", $it" }); d.setSpan(DistanceSpan.create(Cards.dist(r.length, Drive.imperial)), 0, 1, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
             l.addItem(Row.Builder().setTitle(t).addText(d).build()) }
         l.setSelectedIndex(Drive.pick.coerceIn(0, minOf(o.size, 3) - 1)).setOnSelectedListener { Drive.choose(it) }
         return b.setItemList(l.build()).setNavigateAction(Cards.act("Starten") { Drive.begin(); screenManager.popToRoot() }).build()
@@ -98,13 +98,13 @@ class RouteScreen(c: CarContext) : Live(c) {
 }
 
 /** Zwischenstopp: erst die Art, dann die nächsten drei an der Strecke. */
-class StopScreen(c: CarContext, private val food: Boolean = false) : Live(c, 60000) {
+class StopScreen(c: CarContext, private val food: Boolean = false, private val fuel: Boolean = false) : Live(c, 60000) {
     override fun onGetTemplate(): Template {
         val l = ItemList.Builder(); fun add(n: String, i: Int, f: () -> Unit) { l.addItem(GridItem.Builder().setTitle(n).setImage(Cards.icon(carContext, i, CarColor.BLUE), GridItem.IMAGE_TYPE_ICON).setOnClickListener { f() }.build()) }
         fun add(s: Stops.Sort) = add(s.name, s.icon) { go(HaltScreen(carContext, s)) }
-        if (food) (listOf(Stops.ANY) + Stops.FOOD).take(limit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID)).forEach { add(it) }
-        else { Stops.WC.forEach { add(it) }; add("Essen", R.drawable.ic_food) { go(StopScreen(carContext, true)) }; add(Stops.MARKET); Stops.MORE.forEach { add(it) } }
-        return GridTemplate.Builder().setTitle(if (food) "Essen an der Strecke" else "Zwischenstopp").setHeaderAction(Action.BACK).setSingleList(l.build()).build()
+        if (fuel) Stops.FUEL.forEach { add(it) } else if (food) (listOf(Stops.ANY) + Stops.FOOD).take(limit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID)).forEach { add(it) }
+        else { Stops.WC.forEach { add(it) }; add("Essen", R.drawable.ic_food) { go(StopScreen(carContext, true)) }; add(Stops.MARKET); add("Tanken", R.drawable.ic_fuel) { go(StopScreen(carContext, fuel = true)) }; add(Stops.MORE[1]) }
+        return GridTemplate.Builder().setTitle(if (fuel) "Tanken an der Strecke" else if (food) "Essen an der Strecke" else "Zwischenstopp").setHeaderAction(Action.BACK).setSingleList(l.build()).build()
     }
 }
 class HaltScreen(c: CarContext, private val s: Stops.Sort) : Live(c, Long.MAX_VALUE) {

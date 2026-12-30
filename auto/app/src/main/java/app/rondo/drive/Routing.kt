@@ -119,6 +119,9 @@ object Routing {
         return parseOsrm(Net.text(Request.Builder().url(u).build()), halts)
     }
 
+    /** Freie Route genau entlang dieser Punkte. */
+    fun along(via: List<P>) = osrm(via, false).first()
+
     fun parseOsrm(t: String, halts: Boolean = false): List<Route> {
         val d = JSONObject(t); if (d.optString("code") != "Ok") throw IOException("Zwischen diesen Orten gibt es keine Route")
         return d.optJSONArray("routes").objs().map { r ->

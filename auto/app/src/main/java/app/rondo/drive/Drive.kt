@@ -135,7 +135,7 @@ object Drive {
         val c = java.util.Calendar.getInstance(); val day = c.get(java.util.Calendar.DAY_OF_WEEK) in 2..6; val home = Ha.home(); val work = Store.spot("work")
         val to = if (work != null && day && c.get(java.util.Calendar.HOUR_OF_DAY) in 5..11 && Geo.dist(f.at, work.at) > 1000) work.copy(name = "Büro") else home?.takeIf { Geo.dist(f.at, it.at) > 1000 }?.copy(name = "Zuhause")
         hintAt = now; hintFrom = f.at; if (to == null) { hint = null; return }
-        net.execute { try { val r = Routing.find(f.at, to.at, null, Store.tomtom, 0, emptyList(), Store.avoid).first(); ui { hint = to to r; tell() } } catch (_: Exception) { } }
+        net.execute { try { val r = Best.find(f.at, to.at, null, 0).first(); ui { hint = to to r; tell() } } catch (_: Exception) { } }
     }
     fun addStop(p: Place) { val f = fix ?: return; if (target == null) { plan(p); return }; stops = (stops + p).let { l -> route?.let { r -> l.sortedBy { r.near(it.at).first } } ?: l }; if (guide != null) { note = "Stopp hinzugefügt"; reroute(f) } else plan(target!!, true) }
     fun dropStop(p: Place) { stops = stops - p; val f = fix ?: return; if (guide != null) reroute(f) else target?.let { plan(it, true) } }
@@ -145,7 +145,7 @@ object Drive {
         val f = fix ?: run { note = "Der Standort fehlt noch"; tell(); return }
         target = to; busy = true; note = ""; options = emptyList(); pick = 0; fresh++; tell()
         net.execute {
-            try { val r = Routing.find(f.at, to.at, f.bearing.toInt().takeIf { f.kmh > 10 }, Store.tomtom, 2, stops.map { it.at }, Store.avoid); ui { if (target == to) { options = r; busy = false; fresh++; tell() } } }
+            try { val r = Best.find(f.at, to.at, f.bearing.toInt().takeIf { f.kmh > 10 }, 2, stops.map { it.at }); ui { if (target == to) { options = r; busy = false; fresh++; tell() } } }
             catch (e: Exception) { ui { busy = false; note = e.message ?: "Keine Route gefunden"; tell() } }
         }
     }
@@ -163,13 +163,13 @@ object Drive {
     }
     private fun reroute(f: Fix) {
         val to = target ?: return; busy = true; routedAt = f.time; tell()
-        net.execute { try { val r = Routing.find(f.at, to.at, f.bearing.toInt(), Store.tomtom, 0, stops.map { it.at }, Store.avoid).first(); ui { if (target == to && guide != null) { guide = Guide(r); fresh++ }; busy = false; tell() } } catch (_: Exception) { ui { busy = false; tell() } } }
+        net.execute { try { val r = Best.find(f.at, to.at, f.bearing.toInt(), 0, stops.map { it.at }).first(); ui { if (target == to && guide != null) { guide = Guide(r); fresh++ }; busy = false; tell() } } catch (_: Exception) { ui { busy = false; tell() } } }
     }
     /** Alle fünf Minuten nachsehen: Verkehr auffrischen und eine deutlich schnellere Route anbieten. */
     private fun better(f: Fix) {
         val to = target ?: return; val old = guide ?: return; freshAt = f.time
         net.execute { try {
-            val r = Routing.find(f.at, to.at, f.bearing.toInt(), Store.tomtom, 0, stops.map { it.at }, Store.avoid).first()
+            val r = Best.find(f.at, to.at, f.bearing.toInt(), 0, stops.map { it.at }).first()
             ui { val left = now ?: return@ui; if (target != to || guide !== old) return@ui
                 val same = listOf(.25, .5, .75).all { old.route.near(r.at(r.length * it)).second < 60 }
                 if (same) { guide = Guide(r); fresh++ } else if (left.seconds - r.seconds > 150) { faster = r to left.seconds - r.seconds }
@@ -177,7 +177,7 @@ object Drive {
         } catch (_: Exception) { } }
     }
     fun seek() { val f = fix ?: return; val to = target ?: return; val old = guide ?: return; note = "Andere Routen werden gesucht"; tell()
-        net.execute { try { val l = Routing.find(f.at, to.at, f.bearing.toInt(), Store.tomtom, 2, stops.map { it.at }, Store.avoid); ui { if (guide === old) { if (l.size > 1) others = l else note = "Es gibt gerade keine andere Route"; tell() } } } catch (_: Exception) { ui { note = "Andere Routen lassen sich gerade nicht laden"; tell() } } } }
+        net.execute { try { val l = Best.find(f.at, to.at, f.bearing.toInt(), 2, stops.map { it.at }); ui { if (guide === old) { if (l.size > 1) others = l else note = "Es gibt gerade keine andere Route"; tell() } } } catch (_: Exception) { ui { note = "Andere Routen lassen sich gerade nicht laden"; tell() } } } }
     fun take(r: Route?) { others = emptyList(); if (r != null && guide != null) { guide = Guide(r); faster = null; fresh++; fix?.let { step(it) } } else tell() }
     fun takeFaster() { faster?.let { guide = Guide(it.first); fresh++ }; faster = null; tell() }
     fun leaveFaster() { faster = null; tell() }

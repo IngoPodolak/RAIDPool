@@ -48,7 +48,7 @@ class MapTest {
         main { Store.voice = false; Store.design = "hell"; Drive.place(Fix(from, 40.0, 0.0, System.currentTimeMillis()), Place("Zuhause", "", to) to r); Store.setPlaces("fav", listOf(goal)); Store.setPlaces("last", listOf(Place("Bahnhof", "Beispielstadt", to))) }
         val a = ins.startActivitySync(android.content.Intent(ctx, DriveActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("still", true)) as DriveActivity
         snap("h01-start", 14000); main { a.demo("search") }; snap("h02-suche", 2500); main { a.demo("start"); a.demo("place", goal) }; snap("h03-ort", 9000)
-        main { a.demo("start"); Drive.offer(l, goal, Fix(from, 40.0, 0.0, System.currentTimeMillis())) }; snap("h04-route", 6000)
+        main { a.demo("start"); l.firstOrNull()?.let { it.rival = "TomTom" to it.seconds + 120 }; Drive.offer(l.mapIndexed { i, x -> if (i > 0) x else Route(x.pts, x.seconds, 180, x.moves, x.lanes, source = "Google").also { it.rival = "TomTom" to x.seconds + 120 } }, goal, Fix(from, 40.0, 0.0, System.currentTimeMillis())) }; snap("h04-route", 6000)
         main { Drive.demo(r, goal, Fix(r.at(900.0), r.bearing(900.0), 47.0, System.currentTimeMillis()), "NL") }; snap("h05-navigation", 9000)
         main { a.demo("stops") }; snap("h06-stopps", 2500); back(); Thread.sleep(800); main { a.demo("food") }; snap("h07-essen", 2500); back(); Thread.sleep(800)
         fun h(n: String, k: Double, x: Double) = Halt(Place(n, "", r.at(k)), k, k / 25, x * 14, x, true, null)
@@ -64,7 +64,7 @@ class MapTest {
     /** Zwischenstopps mit echten Kartendaten auf einer Autobahnstrecke; zeigt nur, was gefunden wird. */
     @Test fun stoppsEcht() {
         val r = Routing.find(P(9.9690, 51.5200), P(9.6700, 50.5500), null, "", 0).first(); println("Route Stopps ${r.length.toInt()} m"); var n = 0
-        for (s in Stops.WC + Stops.ANY + Stops.FOOD.take(2) + Stops.MARKET + Stops.MORE) { val l = try { Stops.find(s, r, 0.0) } catch (e: Exception) { println("Route Stopps ${s.name}: ${e.message}"); continue }; n += l.size; println("Route Stopps ${s.name}: " + l.joinToString(" | ") { "${it.place.name}, ${Stops.ahead(it)}, ${Stops.extra(it)}, genau=${it.exact}, ${it.open?.second ?: ""}" }); assertTrue(l.size <= 3); assertEquals(l.map { it.seconds }.sorted(), l.map { it.seconds }) }
+        for (s in Stops.WC + Stops.ANY + Stops.FOOD.take(2) + Stops.MARKET + Stops.FUEL) { val l = try { Stops.find(s, r, 0.0) } catch (e: Exception) { println("Route Stopps ${s.name}: ${e.message}"); continue }; n += l.size; println("Route Stopps ${s.name}: " + l.joinToString(" | ") { "${it.place.name}, ${Stops.ahead(it)}, ${Stops.extra(it)}, genau=${it.exact}, ${it.open?.second ?: ""}" }); assertTrue(l.size <= 3); assertEquals(l.map { it.seconds }.sorted(), l.map { it.seconds }) }
         println("Route Stopps gesamt $n")
     }
 }
