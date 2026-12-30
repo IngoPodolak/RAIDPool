@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val appVersion = "0.1.0"
+val appVersion = "0.2.0"
 val appCode = appVersion.split(".").let { it[0].toInt() * 10000 + it[1].toInt() * 100 + it[2].toInt() }
 
 android {
@@ -38,6 +38,12 @@ android {
             ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
             signingConfig = if (System.getenv("RP_KEYSTORE") != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
+    }
+    // github: Updates in der App – play: Updates über den Play Store
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") { dimension = "store"; buildConfigField("boolean", "SELF_UPDATE", "true") }
+        create("play") { dimension = "store"; buildConfigField("boolean", "SELF_UPDATE", "false") }
     }
     buildFeatures { buildConfig = true }
     lint { abortOnError = false; checkReleaseBuilds = false }

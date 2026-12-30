@@ -63,6 +63,7 @@ class GuideTest {
         assertEquals(1, Routing.take(r, r).size)
         val other = Route(listOf(P(10.0, 50.0), P(10.04, 50.0)), 100.0, 0, emptyList()); assertTrue(Routing.take(other, r).isEmpty())
     }
+    @Test fun updateReihenfolge() { assertTrue(Updater.code("0.2.0") > Updater.code("0.1.9")); assertTrue(Updater.code("0.10.0") > Updater.code("0.9.9")) }
     @Test fun einheitenUndLinks() {
         assertEquals("1,2 km", Units.dist(1240.0, false)); assertEquals("350 m", Units.dist(362.0, false)); assertEquals("0,8 mi", Units.dist(1240.0, true)); assertEquals(75, Units.speed(120.7, true)); assertEquals(121, Roads.kmh("75 mph")); assertEquals(0, Roads.kmh("none"))
         assertEquals(P(8.5, 50.1), Places.link("geo:0,0?q=50.1,8.5(Treffpunkt)")!!.at); assertEquals("Treffpunkt", Places.link("geo:0,0?q=50.1,8.5(Treffpunkt)")!!.name)

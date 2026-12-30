@@ -27,13 +27,18 @@ import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
 /** Karte samt eigenen Anzeigen – dieselbe im Auto und am Handy. */
-class MapHost(private val c: Context, phone: Boolean, private var dark: Boolean) : Drive.View {
+class MapHost(private val c: Context, phone: Boolean, private var night: Boolean) : Drive.View {
+    private val dark get() = Store.dark(night)
+    /** Wird gerufen, wenn sich Drehung oder Verfolgung ändern (für Kompass und „Zentrieren“). */
+    var moved: (() -> Unit)? = null
+    var held: ((P) -> Unit)? = null
+    val bearing get() = map?.cameraPosition?.bearing ?: 0.0
     val view = FrameLayout(c)
     val hud = Hud(c, phone)
     private val mapView = MapView(c, MapLibreMapOptions.createFromAttributes(c).textureMode(true).compassEnabled(false).logoEnabled(false).attributionEnabled(phone))
     var map: MapLibreMap? = null; private set
     private var style: Style? = null
-    var follow = true; private set
+    var follow = true; private set(v) { field = v; moved?.invoke() }
     private var zoomBy = 0.0
     private var seen = -1; private var pins = ""
     private var glide: ValueAnimator? = null; private var from: Fix? = null
@@ -44,6 +49,7 @@ class MapHost(private val c: Context, phone: Boolean, private var dark: Boolean)
         mapView.onCreate(null); mapView.onStart(); mapView.onResume()
         mapView.getMapAsync { m -> map = m; m.uiSettings.isAttributionEnabled = phone; m.setMaxPitchPreference(60.0)
             m.addOnMoveListener(object : MapLibreMap.OnMoveListener { override fun onMoveBegin(d: org.maplibre.android.gestures.MoveGestureDetector) { follow = false }; override fun onMove(d: org.maplibre.android.gestures.MoveGestureDetector) {}; override fun onMoveEnd(d: org.maplibre.android.gestures.MoveGestureDetector) {} })
+            m.addOnCameraMoveListener { moved?.invoke() }; m.addOnMapLongClickListener { p -> held?.invoke(P(p.longitude, p.latitude)); held != null }
             load() }
         mapView.addOnDidFinishRenderingMapListener { full -> if (full && style != null) ready = true }
         Drive.add(this)
@@ -51,17 +57,24 @@ class MapHost(private val c: Context, phone: Boolean, private var dark: Boolean)
     fun destroy() { Drive.remove(this); glide?.cancel(); mapView.onPause(); mapView.onStop(); mapView.onDestroy() }
     fun pause() { mapView.onPause(); mapView.onStop() }
     fun resume() { mapView.onStart(); mapView.onResume(); changed() }
-    fun theme(d: Boolean) { if (d == dark) return; dark = d; hud.dark = d; load() }
+    fun theme(d: Boolean) { val was = dark; night = d; if (was != dark) reload() }
+    fun reload() { hud.dark = dark; load() }
+    fun look(l: Look) { Store.look = l; if (l == Look.ROUTE && Drive.route != null) whole() else center() }
+    private fun whole() { val r = Drive.route ?: return; follow = false; glide?.cancel(); frame(r.part((Drive.now?.m ?: 0.0).coerceAtMost(r.length - 1), r.length)) }
+    fun north() { val m = map ?: return; if (follow) look(if (Store.look == Look.NORTH) Look.DRIVE else Look.NORTH) else m.easeCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).tilt(0.0).build()), 400) }
     fun area(r: Rect) { hud.area = Rect(r); hud.invalidate(); seen = -1; changed() }
 
+    private fun sheet() = Store.style.takeIf { it in STYLES.keys && it != "auto" } ?: if (dark) "dark" else "liberty"
     private fun load() { val m = map ?: return; style = null
-        m.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/" + if (dark) "dark" else "liberty")) { s ->
-            if (dark) for ((id, col) in TINT) when (val l = s.getLayer(id)) { is BackgroundLayer -> l.setProperties(backgroundColor(col)); is FillLayer -> l.setProperties(fillColor(col)); is LineLayer -> l.setProperties(lineColor(col)); else -> { } }
-            if (dark) for (l in s.layers) if (l is SymbolLayer) l.setProperties(textColor(if (Regex("^place_(city|country|town)").containsMatchIn(l.id)) "#dfe6f2" else if (l.id.contains("water")) "#6f9cc4" else "#a7b4c8"), textHaloColor("#0c1119"), textHaloWidth(1.4f))
+        m.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/" + sheet())) { s ->
+            if (sheet() == "dark") for ((id, col) in TINT) when (val l = s.getLayer(id)) { is BackgroundLayer -> l.setProperties(backgroundColor(col)); is FillLayer -> l.setProperties(fillColor(col)); is LineLayer -> l.setProperties(lineColor(col)); else -> { } }
+            if (sheet() == "dark") for (l in s.layers) if (l is SymbolLayer) l.setProperties(textColor(if (Regex("^place_(city|country|town)").containsMatchIn(l.id)) "#dfe6f2" else if (l.id.contains("water")) "#6f9cc4" else "#a7b4c8"), textHaloColor("#0c1119"), textHaloWidth(1.4f))
             s.getLayer("building-3d")?.setProperties(visibility(Property.NONE))
             // Route über alle Straßen und Brücken, aber unter die Beschriftung
             var over = s.layers.lastOrNull { it is LineLayer && Regex("highway|road|bridge|tunnel|rail").containsMatchIn(it.id) }?.id
             fun put(l: LineLayer) { val o = over; if (o != null) s.addLayerAbove(l, o) else s.addLayer(l); over = l.id }
+            if (Store.traffic && Store.tomtom.isNotBlank()) { s.addSource(org.maplibre.android.style.sources.RasterSource("flow", org.maplibre.android.style.sources.TileSet("2.2.0", Routing.flow(Store.tomtom)).apply { minZoom = 5f }, 512))
+                val l = org.maplibre.android.style.layers.RasterLayer("flow", "flow").withProperties(rasterOpacity(.8f)); val o = over; if (o != null) s.addLayerAbove(l, o) else s.addLayer(l); over = "flow" }
             for (id in listOf("alt", "way", "jam", "pins", "me")) s.addSource(GeoJsonSource(id))
             put(LineLayer("alt", "alt").withProperties(lineColor(if (dark) "#5a7397" else "#8aa9cf"), lineWidth(7f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
             val w = { a: Float, b: Float -> lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(8, a), Expression.stop(17, b))) }
@@ -87,10 +100,11 @@ class MapHost(private val c: Context, phone: Boolean, private var dark: Boolean)
         src("way")?.setGeoJson(FeatureCollection.fromFeatures(if (r == null) emptyList() else listOf(Feature.fromGeometry(line(r)))))
         src("jam")?.setGeoJson(FeatureCollection.fromFeatures(r?.jams?.filter { it.level > 0 && it.to > it.from }?.map { j -> Feature.fromGeometry(line(r, j.from, j.to)).apply { addStringProperty("c", if (j.level >= 3) "#e5473f" else "#f2a33a") } } ?: emptyList()))
         if (o.isNotEmpty() && r != null) { follow = false; glide?.cancel()
-            val b = LatLngBounds.Builder(); o.flatMap { it.pts }.filterIndexed { i, _ -> i % 5 == 0 }.forEach { b.include(LatLng(it.lat, it.lon)) }; b.include(LatLng(r.pts[0].lat, r.pts[0].lon)); r.pts.last().let { b.include(LatLng(it.lat, it.lon)) }
-            map?.let { m -> val p = pad(false); m.getCameraForLatLngBounds(b.build(), IntArray(4) { p[it].toInt() }, 0.0, 0.0)?.let { m.easeCamera(CameraUpdateFactory.newCameraPosition(it), 700) } }
-        } else if (Drive.guide != null) follow = true
+            frame(o.flatMap { it.pts })
+        } else if (Drive.guide != null) { if (Store.look == Look.ROUTE) whole() else follow = true }
     }
+    private fun frame(l: List<P>) { if (l.size < 2) return; val b = LatLngBounds.Builder(); l.forEachIndexed { i, p -> if (i % 5 == 0 || i == l.size - 1) b.include(LatLng(p.lat, p.lon)) }
+        map?.let { m -> val p = pad(false); m.getCameraForLatLngBounds(b.build(), IntArray(4) { p[it].toInt() }, 0.0, 0.0)?.let { m.easeCamera(CameraUpdateFactory.newCameraPosition(it), 700) } } }
     private fun pad(drive: Boolean): DoubleArray { val a = hud.area; val w = view.width.toDouble(); val h = view.height.toDouble(); val e = 28 * c.resources.displayMetrics.density.toDouble()
         val b = if (a.width() > 80) doubleArrayOf(a.left.toDouble(), a.top.toDouble(), w - a.right, h - a.bottom) else DoubleArray(4)
         return if (drive) doubleArrayOf(b[0], b[1] + (h - b[1] - b[3]) * .45, b[2], b[3]) else DoubleArray(4) { b[it] + e } }
@@ -113,10 +127,10 @@ class MapHost(private val c: Context, phone: Boolean, private var dark: Boolean)
     private fun go(to: Fix) {
         val a = from ?: to; if (from != null && a.at == to.at && a.bearing == to.bearing && a.time == to.time) return
         val z0 = map?.cameraPosition?.zoom ?: 15.0; val jump = from == null || Geo.dist(a.at, to.at) > 300; from = to; glide?.cancel()
-        val p = pad(true); val tilt = if (Drive.guide != null) 55.0 else if (to.kmh > 10) 40.0 else 0.0; val z1 = zoom(to); val t0 = map?.cameraPosition?.tilt ?: 0.0
+        val look = Store.look; val p = pad(true); val tilt = if (look != Look.DRIVE) 0.0 else if (Drive.guide != null) 55.0 else if (to.kmh > 10) 40.0 else 0.0; val z1 = zoom(to); val t0 = map?.cameraPosition?.tilt ?: 0.0
         fun set(t: Double) { val at = P(a.at.lon + (to.at.lon - a.at.lon) * t, a.at.lat + (to.at.lat - a.at.lat) * t); val b = (a.bearing + Geo.turn(a.bearing, to.bearing) * t + 360) % 360
             src("me")?.setGeoJson(Feature.fromGeometry(Point.fromLngLat(at.lon, at.lat)).apply { addNumberProperty("b", b) })
-            if (follow) map?.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(at.lat, at.lon)).bearing(b).tilt(t0 + (tilt - t0) * t).zoom(z0 + (z1 - z0) * (if (jump) 1.0 else t * .5)).padding(p[0], p[1], p[2], p[3]).build())) }
+            if (follow) map?.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(at.lat, at.lon)).bearing(if (look == Look.NORTH) 0.0 else b).tilt(t0 + (tilt - t0) * t).zoom(z0 + (z1 - z0) * (if (jump) 1.0 else t * .5)).padding(p[0], p[1], p[2], p[3]).build())) }
         if (jump) { set(1.0); return }
         glide = ValueAnimator.ofFloat(0f, 1f).apply { duration = 1000; interpolator = LinearInterpolator(); addUpdateListener { set((it.animatedValue as Float).toDouble()) }; start() }
     }
@@ -128,5 +142,6 @@ class MapHost(private val c: Context, phone: Boolean, private var dark: Boolean)
     /** Für Tests: Ist der Fahrzeugpfeil im Bild, und wie viele Beschriftungen zeichnet die Karte? */
     fun check(): Pair<Int, Int> { val m = map ?: return 0 to 0; val r = android.graphics.RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()); return m.queryRenderedFeatures(r, "me").size to m.queryRenderedFeatures(r, *(style?.layers?.filter { it is SymbolLayer && it.id != "me" }?.map { it.id } ?: emptyList()).toTypedArray()).size }
 
-    companion object { val TINT = mapOf("background" to "#141a24", "water" to "#0b2338", "waterway" to "#0b2338", "landcover_wood" to "#17241f", "landuse_park" to "#182a22", "landuse_residential" to "#18202c", "building" to "#202a38", "highway_minor" to "#2a3444", "highway_major_inner" to "#36435a", "highway_major_subtle" to "#2f3a4d", "highway_motorway_subtle" to "#3a4a66", "highway_motorway_inner" to "#465a7d", "highway_path" to "#222c3a") }
+    companion object { val STYLES = linkedMapOf("auto" to "Automatisch", "liberty" to "Standard", "bright" to "Kräftig", "positron" to "Schlicht", "dark" to "Nacht", "fiord" to "Blau")
+        val TINT = mapOf("background" to "#141a24", "water" to "#0b2338", "waterway" to "#0b2338", "landcover_wood" to "#17241f", "landuse_park" to "#182a22", "landuse_residential" to "#18202c", "building" to "#202a38", "highway_minor" to "#2a3444", "highway_major_inner" to "#36435a", "highway_major_subtle" to "#2f3a4d", "highway_motorway_subtle" to "#3a4a66", "highway_motorway_inner" to "#465a7d", "highway_path" to "#222c3a") }
 }

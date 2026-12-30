@@ -16,7 +16,7 @@ class Hud(c: Context, private val phone: Boolean) : View(c) {
     var area = Rect()
     var dark = true
     private var sign: Bitmap? = null; private var signKey = ""
-    private val bg get() = if (dark) 0xF216191E.toInt() else 0xF7FFFFFF.toInt()
+    private val bg get() = if (dark) (if (Store.design == "oled") 0xF2000000.toInt() else 0xF216191E.toInt()) else 0xF7FFFFFF.toInt()
     private val ink get() = if (dark) 0xFFF3F5F7.toInt() else 0xFF14181D.toInt()
     private val dim get() = if (dark) 0xFFA3ABB5.toInt() else 0xFF59636F.toInt()
 

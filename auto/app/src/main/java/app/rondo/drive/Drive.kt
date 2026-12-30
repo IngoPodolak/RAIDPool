@@ -89,6 +89,9 @@ object Drive {
         step(Fix(P(l.longitude, l.latitude), lastBearing, v, System.currentTimeMillis()))
     }
 
+    /** Im Stand gibt der Kompass des Handys die Richtung vor. */
+    fun compass(deg: Double) { val f = fix ?: return; if (test || guide != null || f.kmh > 4 || kotlin.math.abs(Geo.turn(f.bearing, deg)) < 6) return; lastBearing = deg; fix = f.copy(bearing = deg); tell() }
+
     private var landAt: P? = null; private var routedAt = 0L; private var freshAt = 0L; private var loading = false
     fun step(f: Fix) {
         fix = f

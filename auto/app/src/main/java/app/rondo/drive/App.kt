@@ -13,6 +13,8 @@ class App : Application() {
     }
 }
 
+enum class Look(val title: String) { DRIVE("In Fahrtrichtung"), TOP("Von oben"), NORTH("Norden oben"), ROUTE("Ganze Route") }
+
 /** Einstellungen, nur auf diesem Gerät. */
 object Store {
     private lateinit var p: android.content.SharedPreferences
@@ -23,6 +25,13 @@ object Store {
     var haToken get() = get("ha.refresh"); set(v) = set("ha.refresh", v)
     var tomtom get() = get("tomtom"); set(v) { set("tomtom", v); Routing.forget() }
     var voice get() = get("voice", "1") == "1"; set(v) = set("voice", if (v) "1" else "0")
+
+    /** Ansicht der Karte, Aussehen der App und Kartenstil. */
+    var look: Look get() = try { Look.valueOf(get("look", "DRIVE")) } catch (_: Exception) { Look.DRIVE }; set(v) = set("look", v.name)
+    var design get() = get("design", "auto"); set(v) = set("design", v)
+    var style get() = get("style", "auto"); set(v) = set("style", v)
+    var traffic get() = get("traffic", "1") == "1"; set(v) = set("traffic", if (v) "1" else "0")
+    fun dark(night: Boolean) = when (design) { "hell" -> false; "dunkel", "oled" -> true; else -> night }
 
     fun list(k: String): List<String> = try { JSONArray(get(k, "[]")).strs() } catch (_: Exception) { emptyList() }
     fun setList(k: String, v: List<String>) = set(k, JSONArray(v).toString())

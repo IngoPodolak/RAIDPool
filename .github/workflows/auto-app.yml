@@ -32,11 +32,13 @@ jobs:
         working-directory: auto
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease bundleRelease
+          ./gradlew --no-daemon testGithubDebugUnitTest assembleGithubRelease bundlePlayRelease
           mkdir -p ../out
           v=$(grep -oP 'val appVersion = "\K[^"]+' app/build.gradle.kts)
-          cp app/build/outputs/apk/release/*.apk "../out/RondoDrive-$v.apk"
-          cp app/build/outputs/bundle/release/*.aab "../out/RondoDrive-$v-play.aab"
+          cp app/build/outputs/apk/github/release/*.apk "../out/RondoDrive-$v.apk"
+          cp app/build/outputs/bundle/playRelease/*.aab "../out/RondoDrive-$v-play.aab"
+          awk "/^## $v/{f=1;next} /^## /{f=0} f" CHANGELOG.md | sed 's/^- /• /' > notes.txt
+          jq -n --arg v "$v" --arg f "RondoDrive-$v.apk" --arg s "$(sha256sum "../out/RondoDrive-$v.apk" | cut -d' ' -f1)" --rawfile n notes.txt '{version:$v,file:$f,sha256:$s,notes:($n|rtrimstr("\n"))}' > ../out/version.json
       - uses: actions/upload-artifact@v4
         with: { name: RondoDrive, path: out/ }
       - uses: actions/upload-artifact@v4
@@ -44,7 +46,7 @@ jobs:
         with: { name: Vorschau, path: auto/app/build/preview, if-no-files-found: ignore }
 
       - name: Ablage im Zweig auto-ablage
-        if: always()
+        if: success()
         run: |
           mkdir -p /tmp/a && cp -r $GITHUB_WORKSPACE/out $GITHUB_WORKSPACE/auto/app/build/preview /tmp/a/ 2>/dev/null; cd /tmp/a && find . -name '*.aab' -delete
           git init -q -b x . && git -c user.name=ci -c user.email=ci@example.com add -A && git -c user.name=ci -c user.email=ci@example.com commit -qm "Ablage" 

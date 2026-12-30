@@ -43,7 +43,7 @@ class MainScreen(c: CarContext, private val stage: Stage?) : Live(c) {
             s.addAction(Cards.act(carContext, R.drawable.ic_home) { go(HouseScreen(carContext)) }).addAction(Cards.act(carContext, R.drawable.ic_charge) { go(ChargeScreen(carContext)) })
             if (on) { s.addAction(Cards.act(carContext, if (Store.voice) R.drawable.ic_sound else R.drawable.ic_mute) { Store.voice = !Store.voice; invalidate() }); s.addAction(Cards.act("Beenden") { Drive.stop() }) } else s.addAction(Cards.act(carContext, R.drawable.ic_people) { go(PeopleScreen(carContext)) }) }
         b.setActionStrip(s.build())
-        b.setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN).addAction(Cards.act(carContext, R.drawable.ic_locate) { stage?.host?.center() }).addAction(Cards.act(carContext, R.drawable.ic_plus) { stage?.host?.zoomStep(.8) }).addAction(Cards.act(carContext, R.drawable.ic_minus) { stage?.host?.zoomStep(-.8) }).build())
+        b.setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN).addAction(Cards.act(carContext, R.drawable.ic_locate) { stage?.host?.let { h -> if (!h.follow && Store.look != Look.ROUTE) h.center() else { val l = Look.values().filter { it != Look.ROUTE || Drive.route != null }; val n = l[(l.indexOf(Store.look) + 1) % l.size]; h.look(n); toast(n.title) } } }).addAction(Cards.act(carContext, R.drawable.ic_plus) { stage?.host?.zoomStep(.8) }).addAction(Cards.act(carContext, R.drawable.ic_minus) { stage?.host?.zoomStep(-.8) }).build())
         if (on) {
             if (n?.next == null || Drive.busy) b.setNavigationInfo(RoutingInfo.Builder().setLoading(true).build()) else b.setNavigationInfo(Cards.routing(n, carContext.isDarkMode))
             if (n != null) b.setDestinationTravelEstimate(Cards.eta(n.left, n.seconds))

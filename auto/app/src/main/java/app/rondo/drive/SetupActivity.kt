@@ -28,6 +28,10 @@ class SetupActivity : Activity() {
 
     private fun draw() {
         box.removeAllViews()
+        head("Aussehen")
+        pick("Design", linkedMapOf("auto" to "Automatisch", "hell" to "Hell", "dunkel" to "Dunkel", "oled" to "Schwarz"), Store.design) { Store.design = it }
+        pick("Kartenstil", MapHost.STYLES, Store.style) { Store.style = it }
+        put(CheckBox(this).apply { text = "Verkehrslage auf der Karte"; setTextColor(Color.WHITE); textSize = 16f; isChecked = Store.traffic; setOnCheckedChangeListener { _, on -> Store.traffic = on } })
         head("Home Assistant")
         if (Ha.ready) { box.addView(text("Angemeldet bei ${Store.haUrl.substringAfter("://")}" + if (Ha.error.isNotEmpty()) "\n${Ha.error}" else "")); put(button("Abmelden") { Ha.logout(); draw() })
             put(button("Kacheln für „Haus“ wählen (${Store.list("tiles").size})") { many("Kacheln für „Haus“", Ha.states.values.filter { it.domain in Ha.USABLE }, "tiles") })
@@ -44,8 +48,10 @@ class SetupActivity : Activity() {
         for ((c, r) in CamRules.ALL) { val m = CamRules.mode(c, Store.camOwn)
             put(CheckBox(this).apply { text = "${r.name}\n${r.why}"; textSize = 15f; setTextColor(Color.WHITE); isChecked = m != CamRules.Mode.OFF; isEnabled = r.free; alpha = if (r.free) 1f else .55f
                 setOnClickListener { val on = isChecked; if (on && r.mode == CamRules.Mode.OFF) { isChecked = false; AlertDialog.Builder(this@SetupActivity).setTitle("${r.name}: ${r.why}").setMessage("Wenn du die Warnung trotzdem einschaltest, trägst du das Risiko selbst.").setPositiveButton("Einschalten") { _, _ -> Store.setCam(c, true); draw() }.setNegativeButton("Aus lassen", null).show() } else { Store.setCam(c, on.takeIf { it != (r.mode != CamRules.Mode.OFF) }); draw() } } }) }
+        put(button("Nach Updates suchen") { Updater.check(this, true) })
         box.addView(text("Rondo Drive ${BuildConfig.VERSION_NAME}\nKarte: OpenFreeMap, © OpenMapTiles, Daten © OpenStreetMap-Mitwirkende. Suche: Photon. Verkehr: © TomTom. Prüfe Anzeigen und Schilder immer selbst.", 12f, top = 30))
     }
+    private fun pick(t: String, m: Map<String, String>, now: String, f: (String) -> Unit) { val k = m.keys.toList(); put(button("$t: ${m[now] ?: m.values.first()}") { AlertDialog.Builder(this).setTitle(t).setSingleChoiceItems(m.values.toTypedArray(), k.indexOf(now)) { d, i -> d.dismiss(); f(k[i]); draw() }.show() }) }
     private fun many(t: String, all: List<Entity>, key: String) {
         val l = all.sortedWith(compareBy({ it.id !in Store.list(key) }, { it.name.lowercase() })); val on = Store.list(key).toMutableList()
         if (l.isEmpty()) { toast(Ha.error.ifEmpty { "Es ist noch nichts geladen" }); return }

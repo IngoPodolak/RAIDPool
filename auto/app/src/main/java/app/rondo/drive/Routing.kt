@@ -26,7 +26,10 @@ internal fun JSONArray?.strs(): List<String> = if (this == null) emptyList() els
 object Routing {
     private const val TT = "https://api.tomtom.com"
     private const val OSRM = "https://routing.openstreetmap.de/routed-car/route/v1/driving/"
-    @Volatile private var kind = 0    // 1 = bisherige, 2 = neuere TomTom-Schnittstelle; je nach Schlüssel
+    @Volatile var kind = 0; private set    // 1 = bisherige, 2 = neuere TomTom-Schnittstelle; je nach Schlüssel
+
+    /** Farbige Verkehrslage als Kartenkacheln, passend zur Art des Schlüssels. */
+    fun flow(key: String) = if (kind == 1) "$TT/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?tileSize=512&thickness=6&key=$key" else "$TT/maps/orbis/traffic/flow/raster/tile/{z}/{x}/{y}?apiVersion=2&style=light&tileSize=512&key=$key"
 
     fun forget() { kind = 0 }
 
