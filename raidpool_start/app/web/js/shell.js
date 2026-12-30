@@ -15,10 +15,10 @@ const fire = (e, t) => { const el = t.closest?.("[data-a],[data-go]"); if (!el |
 document.addEventListener("click", (e) => { if (e.target.closest(".sl") && e.target.closest(".sl").dataset.moved) { delete e.target.closest(".sl").dataset.moved; return; } fire(e, e.target); });
 document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.('.tile[role="button"],[role="option"]')) fire(e, e.target); });
 
-// ---------- Klick auf den freien Hintergrund führt zurück zur Startseite, schmale Lücken zwischen Fenstern zählen nicht
+// ---------- Klick auf den freien Hintergrund schließt nur die Seitenleiste. Fenster bleiben stehen, bis man sie selbst ablegt (Knopf, Esc oder Haus in der Leiste)
 const outside = (t) => t instanceof Element && !t.closest(".win,#dock,#find,#side,#view,#toasts,#lay,#assist,#dmenu,dialog,button,a,input"); let down = false;
 document.addEventListener("pointerdown", (e) => { down = !e.button && outside(e.target) && !$$(".win:not([hidden])").some((w) => { const r = w.getBoundingClientRect(); return e.clientX > r.left - 12 && e.clientX < r.right + 12 && e.clientY > r.top - 12 && e.clientY < r.bottom + 12; }); }, true);
-document.addEventListener("click", (e) => { if (!down || !outside(e.target) || document.body.classList.contains("find")) return; down = false; if (!home() && document.body.classList.contains("side")) acts.sidex?.(); });
+document.addEventListener("click", (e) => { if (!down || !outside(e.target) || document.body.classList.contains("find")) return; down = false; if (document.body.classList.contains("side")) acts.sidex?.(); });
 
 // ---------- Regler: waagerecht über eine Kachel ziehen, wie in Rondo
 const slides = {}; export const slide = (k, f) => { slides[k] = f; };

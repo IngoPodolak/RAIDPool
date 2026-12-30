@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.0
+- YouTube blendet beim Darüberfahren nichts mehr ein. Pause, Fortschritt, Spulen, Lautstärke, Untertitel und Vollbild stehen in einer eigenen Leiste unter dem Video.
+- Tasten: Leertaste oder K (Pause), Pfeile links und rechts (5 Sekunden), J und L (10 Sekunden), M (Ton), Pfeile hoch und runter (Lautstärke).
+- Die Warteschlange ist beim Abspielen eingeklappt.
+- Ein Klick auf den Startbildschirm legt keine Fenster mehr ab.
+
 ## 0.27.0
 - „Dokumente“ zeigt alles aus Paperless: Posteingang, Korrespondenten, Dokumenttypen, Tags, Jahre und Scanverlauf, dazu die Suche im Text.
 - Ablagefläche: Dateien hineinziehen oder auswählen, Paperless liest sie ein. Der Fortschritt steht darunter. In einem Tag abgelegt, bekommt das Dokument ihn gleich mit.
