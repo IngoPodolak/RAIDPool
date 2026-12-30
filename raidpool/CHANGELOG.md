@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.56.122
+- In RAIDPool Start eingebettet öffnen sich Word-, Excel- und PowerPoint-Dateien direkt zum Bearbeiten
+
 ## 0.56.121
 - Orte der Fotos aus Immich für die Karte der Startseite „RAIDPool Start“, dazu Datum und Ort eines einzelnen Fotos.
 

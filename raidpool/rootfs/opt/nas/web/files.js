@@ -1836,6 +1836,8 @@
     if (x.dir) return go(t.root, x.rel, i);
     // Archive (ZIP, 7z, RAR, TAR) öffnen wie einen Ordner – wie in Windows üblich, ohne zu entpacken
     if (ARCH.test(x.name) && !x.inArchive) return go(t.root, x.rel, i);
+    // In der Startseite eingebettet: Word, Excel und PowerPoint öffnet sie in ihrem eigenen Fenster zum Bearbeiten
+    try { if (window.parent !== window && !x.inArchive && !x.online && window.parent.rpsOffice && window.parent.rpsOffice(t.root, x.rel)) return; } catch (e) { /* fremde Seite */ }
     if (HOST && !MEDIA.has(x.kind) && !(window.fmIsText && window.fmIsText(x.name) && (x.size || 0) < 64 << 10)) return hostOpen(t, x);
     if (MEDIA.has(x.kind)) {
       const it = (y) => ({ root: t.root, path: y.rel, name: y.name, kind: y.kind });
