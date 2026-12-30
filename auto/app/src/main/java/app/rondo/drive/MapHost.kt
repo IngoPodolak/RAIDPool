@@ -57,6 +57,7 @@ class MapHost(private val c: Context, phone: Boolean, private var dark: Boolean)
     private fun load() { val m = map ?: return; style = null
         m.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/" + if (dark) "dark" else "liberty")) { s ->
             if (dark) for ((id, col) in TINT) when (val l = s.getLayer(id)) { is BackgroundLayer -> l.setProperties(backgroundColor(col)); is FillLayer -> l.setProperties(fillColor(col)); is LineLayer -> l.setProperties(lineColor(col)); else -> { } }
+            if (dark) for (l in s.layers) if (l is SymbolLayer) l.setProperties(textColor(if (Regex("^place_(city|country|town)").containsMatchIn(l.id)) "#dfe6f2" else if (l.id.contains("water")) "#6f9cc4" else "#a7b4c8"), textHaloColor("#0c1119"), textHaloWidth(1.4f))
             s.getLayer("building-3d")?.setProperties(visibility(Property.NONE))
             // Route über alle Straßen und Brücken, aber unter die Beschriftung
             var over = s.layers.lastOrNull { it is LineLayer && Regex("highway|road|bridge|tunnel|rail").containsMatchIn(it.id) }?.id
@@ -68,7 +69,7 @@ class MapHost(private val c: Context, phone: Boolean, private var dark: Boolean)
             put(LineLayer("way", "way").withProperties(lineColor("#3f8cff"), w(5f, 17f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
             put(LineLayer("jam", "jam").withProperties(lineColor(Expression.get("c")), w(5f, 17f), lineCap(Property.LINE_CAP_BUTT), lineJoin(Property.LINE_JOIN_ROUND)))
             s.addLayer(SymbolLayer("pins", "pins").withProperties(iconImage(Expression.get("i")), iconAllowOverlap(true), iconSize(.7f)))
-            s.addImage("me", Art.me()); s.addLayer(SymbolLayer("me", "me").withProperties(iconImage("me"), iconRotate(Expression.get("b")), iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP), iconAllowOverlap(true), iconIgnorePlacement(true)))
+            s.addImage("me", Art.me()); s.addLayer(SymbolLayer("me", "me").withProperties(iconImage("me"), iconSize(1.35f), iconRotate(Expression.get("b")), iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP), iconAllowOverlap(true), iconIgnorePlacement(true)))
             style = s; seen = -1; pins = ""; from = null; changed() } }
 
     private fun src(id: String) = style?.getSourceAs<GeoJsonSource>(id)
