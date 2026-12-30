@@ -36,8 +36,8 @@ class MapTest {
         Thread.sleep(6000); val colors = snap("auto-nacht"); assertTrue("Karte fertig: ${host.ready}, Farben: $colors", host.ready && colors > 20)
         ins.runOnMainSync { val (me, txt) = host.check(); println("Route im Bild: Pfeil $me, Beschriftungen $txt"); assertTrue("Fahrzeugpfeil fehlt", me > 0) }
         ins.runOnMainSync { Drive.step(Fix(r.at(spot + 25), r.bearing(spot + 25), 58.0, System.currentTimeMillis())); host.theme(false) }; Thread.sleep(12000); snap("auto-tag")
-        ins.runOnMainSync { host.look(Look.NORTH); Drive.step(Fix(r.at(spot + 50), r.bearing(spot + 50), 58.0, System.currentTimeMillis())) }; Thread.sleep(4000); ins.runOnMainSync { assertEquals(0.0, host.bearing, .5) }; snap("ansicht-norden")
-        ins.runOnMainSync { host.look(Look.ROUTE) }; Thread.sleep(7000); snap("ansicht-route"); ins.runOnMainSync { assertFalse(host.follow); host.look(Look.DRIVE); assertTrue(host.follow) }
+        ins.runOnMainSync { host.look(Look.NORTH); Drive.step(Fix(r.at(spot + 50), r.bearing(spot + 50), 58.0, System.currentTimeMillis())) }; Thread.sleep(4000); var b = 0.0; ins.runOnMainSync { b = host.bearing }; snap("ansicht-norden"); assertEquals(0.0, Geo.turn(0.0, b), .5)
+        ins.runOnMainSync { host.look(Look.ROUTE) }; Thread.sleep(7000); snap("ansicht-route"); var f1 = true; var f2 = false; ins.runOnMainSync { f1 = host.follow; host.look(Look.DRIVE); f2 = host.follow }; assertFalse(f1); assertTrue(f2)
         ins.runOnMainSync { host.destroy(); p.dismiss(); Drive.stop() }
     }
     @Test fun handyBild() {
