@@ -83,7 +83,7 @@ namespace RAIDPoolApp
         public static async Task Tick()
         {
             if (busy || !await Check()) return;
-            bool idle = Transfers.Active.Length == 0 && !Application.OpenForms.OfType<MainForm>().Any() && !Application.OpenForms.OfType<SearchForm>().Any(f => f.Visible);
+            bool idle = Transfers.Active.Length == 0 && !Application.OpenForms.OfType<MainForm>().Any() && !Application.OpenForms.OfType<StartForm>().Any() && !Application.OpenForms.OfType<SearchForm>().Any(f => f.Visible);
             if (AppMain.Settings.AutoUpdate && idle) { await Install(); return; }
             AppMain.Tray?.UpdateAvailable(NewVersion);
         }
