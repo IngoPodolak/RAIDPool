@@ -40,7 +40,7 @@ const fixate = (w, on) => { if (on) { if (w.mode === "snap" && w.zone[1] < 0.01 
 
 export const setFix = (id, on) => { if (!isOpen(id) || W.get(keyOf(id)).min) open(id); fixate(W.get(keyOf(id)), on); };
 /** Fenster an einen Platz legen, bei Bedarf vorher öffnen. */
-export const dockTo = (id, q) => { if (!isOpen(id) || W.get(keyOf(id)).min) open(id); const w = W.get(keyOf(id)); w.fix = false; head(w); snapTo(w, q); };
+export const dockTo = (id, q) => { if (!isOpen(id) || W.get(keyOf(id)).min) open(id); const w = W.get(keyOf(id)); if (w.fix) { w.fix = false; head(w); } snapTo(w, q); };
 /** Jetzige Anordnung, von unten nach oben. */
 export const shot = () => shown().filter((w) => !slim() && VIEWS[w.view.id] === w.view && !w.view.can).map((w) => ({ id: w.view.id, mode: w.mode, zone: w.zone, free: w.free, edge: w.edge, fix: !!w.fix }));
 export const arrange = (l) => { const ids = l.map((d) => d.id); for (const w of shown()) if (!fixed(w) && !ids.includes(w.view.id)) away(w); for (const d of l) if (!isOpen(d.id) || W.get(keyOf(d.id)).min) open(d.id, null, undefined, false); for (const d of l) { const w = W.get(keyOf(d.id)); if (!w) continue; if (d.fix !== undefined && !!w.fix !== d.fix) { w.fix = d.fix; head(w); } Object.assign(w, { mode: d.mode === "dock" && !w.view.dock?.() ? "snap" : d.mode, zone: d.zone || w.zone || [0, 0, 1, 1], free: d.free || w.free || mid(), edge: d.edge || w.edge || "r", min: false }); w.el.hidden = false; w.el.getAnimations().forEach((a) => a.cancel()); } for (const d of l) { const w = W.get(keyOf(d.id)); if (w) { place(w, false); top(w); run(w.el, [{ opacity: 0, transform: "translateY(34px) scale(.96)" }, {}], { duration: 420 }); } } hash(now() || ""); mark(); };

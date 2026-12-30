@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.28.4
+- Beim Andocken über das Menü der Leiste behalten Fenster ihre Tabs und Tasten im Kopf.
+
 ## 0.28.3
 - Wählt man ein Layout, rücken die anderen offenen Fenster von selbst in die freien Plätze.
 - Ein neues Fenster nutzt den freien Platz neben einem angedockten, auch wenn dessen Breite von Hand geändert wurde.
