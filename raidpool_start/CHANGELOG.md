@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.1
+- Tempo 3- und 4-fach steht mit YouTube Premium im Zahnrad.
+
 ## 0.29.0
 - Werbestellen im Video sind in der Leiste markiert und werden übersprungen, mit „Rückgängig“. Einstellbar je Art im Zahnrad. Die Angaben stammen von SponsorBlock (https://sponsor.ajay.app).
 - Kapitel erscheinen als Trennstriche in der Leiste, ihr Name neben der Zeit.
