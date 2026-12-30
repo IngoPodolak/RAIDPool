@@ -1,4 +1,8 @@
 // Grundlagen: Symbole, Verbindung zu Home Assistant, Schnittstellen der Apps, Einstellungen
+// Der Browser baut für jedes einzelne Datum und jede Zahl die Regeln der Sprache neu auf. Bei Tausenden Fotos steht die Seite dann sekundenlang. Hier merkt sie sich die Regeln.
+const forms = new Map(), form = (K, l, o) => { const k = K.name + l + JSON.stringify(o ?? 0); let f = forms.get(k); if (!f) forms.set(k, (f = new K(l, o))); return f; };
+const quick = (P, n, K, ok) => { const old = P[n]; P[n] = function (l, o) { return typeof l === "string" && ok(o) && !Number.isNaN(+this) ? form(K, l, o).format(this) : old.call(this, l, o); }; };
+quick(Date.prototype, "toLocaleDateString", Intl.DateTimeFormat, (o) => !o || o.year || o.month || o.day || o.weekday); quick(Date.prototype, "toLocaleTimeString", Intl.DateTimeFormat, (o) => o?.hour || o?.minute); quick(Number.prototype, "toLocaleString", Intl.NumberFormat, () => true);
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -46,20 +50,25 @@ export const call = (type, d = {}) => new Promise((ok, no) => { if (!ha.ok) retu
 export const listen = async (d, f) => { const id = ++seq; subs.set(id, f); await new Promise((ok, no) => { wait.set(id, [ok, no]); sock.send(JSON.stringify({ id, ...d })); }).catch((e) => { subs.delete(id); throw e; }); return () => { subs.delete(id); if (ha.ok) call("unsubscribe_events", { subscription: id }).catch(() => {}); }; };
 export const service = (dom, s, id, data = {}) => call("call_service", { domain: dom, service: s, target: { entity_id: id }, service_data: data }).catch((e) => toast(e.message, true));
 export const sup = (endpoint, method = "get", data, timeout = 30) => call("supervisor/api", { endpoint, method, ...(data ? { data } : {}), timeout });
-const merge = (e) => { const S = ha.states;
+// Welche Geräte es je Art gibt und welche Arten sich gerade geändert haben. Damit muss niemand für jede Kleinigkeit alle Geräte durchsehen
+const kinds = new Map(), dirty = new Set(), kindOf = (id) => id.slice(0, id.indexOf("."));
+export const allOf = (d) => [...(kinds.get(d) || [])].map((id) => ha.states[id]).filter(Boolean);
+/** Hat sich seit der letzten Meldung etwas an einer dieser Arten getan? */
+export const moved = (...d) => d.some((x) => ha.fresh?.has(x));
+const merge = (e) => { const S = ha.states; for (const id of Object.keys(e.a || {})) { const k = kindOf(id); (kinds.get(k) || kinds.set(k, new Set()).get(k)).add(id); } for (const id of [...Object.keys(e.a || {}), ...Object.keys(e.c || {}), ...(e.r || [])]) dirty.add(kindOf(id));
   for (const [id, x] of Object.entries(e.a || {})) S[id] = { id, s: x.s, a: x.a || {}, lc: x.lc };
   for (const [id, x] of Object.entries(e.c || {})) { const o = S[id], p = x["+"] || {}, m = x["-"] || {}; if (!o) continue; S[id] = { ...o, s: p.s ?? o.s, a: { ...o.a, ...p.a }, lc: p.lc ?? o.lc }; for (const k of m.a || []) delete S[id].a[k]; }
-  for (const id of e.r || []) delete S[id]; pulse(); };
-let pt; const pulse = () => { if (!pt) pt = setTimeout(() => { pt = 0; emit("states"); }, 350); };
+  for (const id of e.r || []) { delete S[id]; kinds.get(kindOf(id))?.delete(id); } pulse(); };
+let pt; const pulse = () => { if (!pt) pt = setTimeout(() => { pt = 0; ha.fresh = new Set(dirty); dirty.clear(); emit("states"); }, 350); };
 export const connect = () => { if (sock && sock.readyState < 2) return; sock = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/x/ws`);
   sock.onmessage = async (m) => { for (const d of [JSON.parse(m.data)].flat()) {
     if (d.type === "ready") { ha.ok = true; retry = 0; seq = 0; init().catch((e) => console.warn(e)); }
     else if (d.type === "event") subs.get(d.id)?.(d.event);
     else if (d.type === "result") { const w = wait.get(d.id); wait.delete(d.id); if (w) d.success ? w[0](d.result) : w[1](new Error(d.error?.message || "Abgelehnt")); } } };
   sock.onclose = async () => { const was = ha.ok; ha.ok = false; for (const w of wait.values()) w[1](new Error("Verbindung getrennt")); wait.clear(); subs.clear(); if (was) emit("net"); setTimeout(check, Math.min(30000, 800 * 2 ** retry++)); }; };
-const VERSION = "0.14.0";
+const VERSION = "0.15.0";
 /** Läuft auf dem Server schon eine neuere Fassung, lädt sich die Seite einmal frisch. */
-const stale = async () => { const v = ha.me.version; if (!v || v === VERSION) return false; try { if (sessionStorage.getItem("neu") === v) return false; sessionStorage.setItem("neu", v); } catch { return false; } for (const k of await caches?.keys?.() || []) await caches.delete(k); location.reload(); return true; };
+const stale = async () => { const v = ha.me.version; if (!v || v === VERSION) return false; try { if (sessionStorage.getItem("neu") === v) return false; sessionStorage.setItem("neu", v); } catch { return false; } for (const k of await caches?.keys?.() || []) if (!/^(show|bild)$/.test(k)) await caches.delete(k); location.reload(); return true; };
 /** Angemeldet? Erreichbar? */
 export const check = async () => { try { const r = await fetch("/x/me"); if (!r.ok || r.headers.get("X-Offline")) throw 0; ha.me = await r.json(); ha.net = true; if (await stale()) return; LS.set("ha", ha.me.ha); if (ha.me.in) connect(); emit("net"); } catch { ha.net = false; emit("net"); setTimeout(check, 15000); } };
 const init = async () => {

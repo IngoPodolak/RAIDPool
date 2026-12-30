@@ -28,14 +28,18 @@ export const plain = () => ["oled", "mirror", "dark", "light"].includes(set.desi
 // ---------- Hintergrund: einmal fertig gerechnet, scharf und unscharf. Danach muss beim Bewegen nichts mehr neu gemalt werden.
 let shown, turn = 0; const cache = new Map();
 const pic = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-const blob = (c, q) => new Promise((ok) => c.toBlob((b) => ok(URL.createObjectURL(b)), "image/jpeg", q));
+const blob = (c, q) => new Promise((ok) => c.toBlob((b) => ok(b), "image/jpeg", q));
 const cover = (x, i, w, h, pad = 0) => { const s = Math.max((w + pad * 2) / i.width, (h + pad * 2) / i.height); x.drawImage(i, (w - i.width * s) / 2, (h - i.height * s) / 2, i.width * s, i.height * s); };
 const render = async (key, blur) => { const wide = innerWidth / innerHeight, id = [key, blur, set.back, Math.round(wide * 10)].join(); if (cache.has(id)) return cache.get(id);
+  // Fertige Bilder vom letzten Mal: Das Rechnen dauert auf breiten Schirmen sonst bei jedem Öffnen
+  const slot = "/x/bild/" + encodeURIComponent([id, innerWidth, Math.round(devicePixelRatio * 100)].join()) + "/"; let box; try { box = await caches.open("bild"); const l = await Promise.all(["sharp", "ice", "deep"].map((k) => box.match(slot + k))); if (l.every(Boolean)) { const b = await Promise.all(l.map((x) => x.blob())), r = Object.fromEntries(["sharp", "ice", "deep"].map((k, i) => [k, URL.createObjectURL(b[i])])); cache.set(id, r); return r; } } catch { /* geht nur mit https */ }
   const own = key.endsWith(".jpg"), W = Math.min(own ? 5120 : innerWidth > 2600 ? 3840 : 2560, Math.max(1280, Math.round(innerWidth * Math.min(2, devicePixelRatio)))), H = Math.round(W / wide), url = own ? paperUrl() : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(land(key).replace("<svg ", '<svg width="1600" height="1000" '));
   const i = await pic(url), c = document.createElement("canvas"), x = c.getContext("2d"); c.width = W; c.height = H; cover(x, i, W, H);
   const s = document.createElement("canvas"), y = s.getContext("2d"), w = 720, h = Math.round(w / wide); s.width = w; s.height = h; const b = Math.max(1, (blur * w) / Math.max(innerWidth, 900)); y.filter = `blur(${b.toFixed(1)}px) saturate(1.3)`; cover(y, c, w, h, b * 2.5);
   const d = document.createElement("canvas"), z = d.getContext("2d"), v = set.back / 100, w2 = v < 0.2 ? 1920 : 720, b2 = (v * w2) / 17; d.width = w2; d.height = Math.round(w2 / wide); z.filter = b2 < 0.5 ? "none" : `blur(${b2.toFixed(1)}px) saturate(${(1 + v * 0.7).toFixed(2)})`; cover(z, c, d.width, d.height, b2 * 2.8);
-  const r = { sharp: await blob(c, 0.92), ice: await blob(s, 0.9), deep: await blob(d, 0.9) }; for (const old of [...cache.keys()].slice(0, -3)) { for (const u of Object.values(cache.get(old))) URL.revokeObjectURL(u); cache.delete(old); } cache.set(id, r); return r; };
+  const B = { sharp: await blob(c, 0.92), ice: await blob(s, 0.9), deep: await blob(d, 0.9) }, r = Object.fromEntries(Object.entries(B).map(([k, b]) => [k, URL.createObjectURL(b)])); for (const old of [...cache.keys()].slice(0, -3)) { for (const u of Object.values(cache.get(old))) URL.revokeObjectURL(u); cache.delete(old); } cache.set(id, r);
+  if (box) setTimeout(async () => { try { const old = await box.keys(); for (const x of old.slice(0, Math.max(0, old.length - 15))) await box.delete(x); for (const k of ["sharp", "ice", "deep"]) await box.put(slot + k, new Response(B[k])); } catch { /* Platz voll oder schon ersetzt */ } }, 2500);
+  return r; };
 /** Glasflächen zeigen den passenden Ausschnitt des unscharfen Bildes. Das ersetzt die teure Unschärfe des Browsers. */
 let due = 0; export const ice = () => { if (due) return; due = requestAnimationFrame(() => { due = 0; const l = [...document.querySelectorAll(".ice")].map((e) => [e, e.getBoundingClientRect()]); for (const [e, r] of l) { e.style.setProperty("--ix", -r.left.toFixed(1) + "px"); e.style.setProperty("--iy", -r.top.toFixed(1) + "px"); } }); };
 const tap = [innerWidth / 2, innerHeight / 2]; addEventListener("pointerdown", (e) => { tap[0] = e.clientX; tap[1] = e.clientY; }, true);

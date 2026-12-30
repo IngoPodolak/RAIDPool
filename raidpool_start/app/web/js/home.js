@@ -1,6 +1,6 @@
 // Startseite, Leiste unten und Suche
 import { visited, searched, complete, known, pages, terms, forget } from "./past.js";
-import { $, $$, esc, ic, rb, tile, chip, sep, ring, set, change, ha, app, bus, rp, pvm, q, num, size, C, LS, supApps, debounce, connect, check } from "./core.js";
+import { allOf, moved, $, $$, esc, ic, rb, tile, chip, sep, ring, set, change, ha, app, bus, rp, pvm, q, num, size, C, LS, supApps, debounce, connect, check } from "./core.js";
 import { open, minimize, home as home2, back, now, view, VIEWS, act, put, run, sub, docked } from "./shell.js";
 import { openFile, thumbOf } from "./files.js";
 import { facts } from "./server.js";
@@ -15,7 +15,7 @@ import { videoId, watch, extras } from "./tube.js";
 const tick = () => { const d = new Date(), t = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }), h = d.getHours(); if ($("#clock").textContent !== t) $("#clock").textContent = t; $("#date").textContent = d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }); const n = (ha.user?.name || LS.get("name", "")).split(" ")[0]; $("#hello").textContent = `${h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend"}${n ? ", " + n : ""}`; };
 setInterval(() => { tick(); if (!document.hidden) place(); }, 1000);
 const WX = { "clear-night": ["weather-night", "Klar"], cloudy: ["weather-cloudy", "Bewölkt"], fog: ["weather-fog", "Nebel"], hail: ["weather-hail", "Hagel"], lightning: ["weather-lightning", "Gewitter"], "lightning-rainy": ["weather-lightning-rainy", "Gewitter"], partlycloudy: ["weather-partly-cloudy", "Leicht bewölkt"], pouring: ["weather-pouring", "Starkregen"], rainy: ["weather-rainy", "Regen"], snowy: ["weather-snowy", "Schnee"], "snowy-rainy": ["weather-snowy-rainy", "Schneeregen"], sunny: ["weather-sunny", "Sonnig"], windy: ["weather-windy", "Windig"], "windy-variant": ["weather-windy", "Windig"], exceptional: ["alert-circle-outline", "Unwetter"] };
-const of = (d) => Object.values(ha.states).filter((x) => x.id.startsWith(d + ".") && !ha.ents[x.id]?.hb);
+const of = (d) => allOf(d).filter((x) => !ha.ents[x.id]?.hb);
 export const CHIPS = { ok: "Zustand des Servers", pool: "Füllstand der Pools", windows: "Offene Fenster", lights: "Lichter an", weather: "Wetter", updates: "Updates" };
 const chips = () => { const o = [], P = facts.pools;
   if (!ha.me.in) return o;
@@ -36,13 +36,13 @@ const home = () => { if (!$("#home")) return; tick(); put($("#chips"), chips().j
   put($("#note"), off ? `<div class="g note">${ic("cloud-off-outline", 22, C.or)}<span><b>Offline</b> Dein Server ist gerade nicht erreichbar. Die Seite verbindet sich von selbst wieder.</span></div>` : ha.net && !ha.me.in && !ha.me.ready ? `<div class="g note">${ic("cog", 22, C.or)}<span>Bitte zuerst in der Konfiguration der App „public_url“ und „ha_url“ eintragen.</span></div>` : "");
   gate();
   $("#net").innerHTML = off ? ic("cloud-off-outline", 19, C.or) : ha.ok ? ic("home-assistant", 19, C.cy) : ic("dots-horizontal", 19); place(); $("#net").title = off ? "Offline" : ha.ok ? "Verbunden" : "Nicht verbunden"; };
-for (const e of ["states", "net", "set", "facts", "ready"]) bus.addEventListener(e, home);
+for (const e of ["net", "set", "facts", "ready"]) bus.addEventListener(e, home); bus.addEventListener("states", () => moved("light", "binary_sensor", "weather", "update") && home());
 
 // ---------- Leiste: vergrößert sich unter dem Mauszeiger
 export const DOCK = { files: ["folder", "Dateien", "#5aa2ff", "#2f6fe0"], photos: ["image-multiple", "Fotos", "#ff9d6c", "#e8517f"], media: ["play-circle", "Medien", "#ffcf5a", "#e58a12"], youtube: ["youtube", "YouTube", "#ff6a5f", "#d42a24"], map: ["map", "Karte", "#5ed39a", "#16866a"], house: ["home-assistant", "Zuhause", "#4fc6f7", "#1487c9"], storage: ["harddisk", "Speicher", "#38d6c4", "#128c8e"], machines: ["monitor", "Maschinen", "#ff9a4a", "#c95f10"], downloads: ["download", "Downloads", "#57d6f0", "#1487a8"], apps: ["apps", "Apps", "#8fd35f", "#4d9130"], market: ["view-grid-plus", "Marktplatz", "#a98bff", "#6549d1"], load: ["chart-donut", "Auslastung", "#5fd08a", "#23865a"], rewind: ["history", "Rückblick", "#ff7eb0", "#c23a8c"] };
 const one = (id, d) => `<button class="di ${id === (now() || "home") ? "act" : ""}" data-go="${id}" aria-label="${esc(d[1])}" style="--a:${d[2]};--z:${d[3]}"><i>${ic(d[0], 28)}</i>${badge(id)}<em>${esc(d[1])}</em></button>`;
 setCatalog(DOCK); const dock = () => { for (const [k, d] of Object.entries(DOCK)) if (VIEWS[k]) VIEWS[k].g = [d[2], d[3]]; if (VIEWS.settings) VIEWS.settings.g = ["#9aa8c4", "#47546f"]; if (VIEWS.wizard) VIEWS.wizard.g = VIEWS.storage.g; put($("#dock"), one("home", ["home", "Start", "#8a90a0", "#555b6a"]) + "<hr>" + set.dock.filter((x) => DOCK[x]).map((x) => one(x, DOCK[x])).join("") + groups().map((g) => groupIcon(g, ic)).join("") + "<hr>" + extras(set.dock).map((v) => one(v.id, [v.i, v.n, v.g?.[0] || v.c, v.g?.[1] || v.c])).join("") + one("settings", ["cog", "Einstellungen", "#9aa8c4", "#47546f"])); };
-for (const e of ["set", "notes", "facts"]) bus.addEventListener(e, dock); let bsig = ""; bus.addEventListener("states", () => { const s = ["house", "market", "storage"].map(badge).join(); if (s !== bsig) { bsig = s; dock(); } }); new MutationObserver(dock).observe($("#wins"), { childList: true });
+for (const e of ["set", "notes", "facts"]) bus.addEventListener(e, dock); let bsig = ""; bus.addEventListener("states", () => { if (!moved("update")) return; const s = ["house", "market", "storage"].map(badge).join(); if (s !== bsig) { bsig = s; dock(); } }); new MutationObserver(dock).observe($("#wins"), { childList: true });
 // Neue Bereiche kommen einmal von selbst in die Leiste. Wer sie ausblendet, wird sie los
 bus.addEventListener("ready", () => { const n = ["downloads", "youtube", "map"].filter((x) => !set.known.includes(x)); if (!n.length) return; const d = [...set.dock]; for (const x of n) if (!d.includes(x)) d.splice(x === "map" && d.includes("house") ? d.indexOf("house") : x === "youtube" && d.includes("media") ? d.indexOf("media") + 1 : d.includes("apps") ? d.indexOf("apps") : d.length, 0, x); change({ dock: d, known: [...set.known, ...n] }); });
 const D = $("#dock");

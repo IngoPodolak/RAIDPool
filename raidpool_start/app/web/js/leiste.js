@@ -1,5 +1,5 @@
 // Rechtsklick in der Leiste: Meldungen, andocken, gruppieren, anheften. Dazu die Zahl am Symbol, wenn es etwas Neues gibt
-import { $, esc, set, ha, bus, change, listen, service, ask, toast, emit } from "./core.js";
+import { $, esc, set, ha, allOf, bus, change, listen, service, ask, toast, emit } from "./core.js";
 import { VIEWS, open, close, minimize, isOpen, isFixed, setFix, dockTo, shot, arrange, now } from "./shell.js";
 import { facts } from "./server.js";
 import { menu } from "./tube.js";
@@ -10,7 +10,7 @@ const nameOf = (id) => catalog[id]?.[1] || VIEWS[id]?.n || id, iconOf = (id) => 
 // ---------- Meldungen: Benachrichtigungen aus Home Assistant, Updates, Zustand der Pools
 let P = {}, started = false; const cut = (t, n = 74) => (t.length > n ? t.slice(0, n - 1) + "…" : t), flat = (t) => String(t || "").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`#>]+/g, "").replace(/\s+/g, " ").trim();
 const all = () => { if (!ha.me.in) return []; const o = Object.values(P).map((x) => ({ id: "n:" + x.notification_id + ":" + x.created_at, at: "house", t: flat(x.title) || flat(x.message) || "Meldung", s: x.message, n: x.notification_id }));
-  for (const x of Object.values(ha.states)) if (x.id.startsWith("update.") && x.s === "on" && !ha.ents[x.id]?.hb) o.push({ id: `u:${x.id}:${x.a.latest_version}`, at: "market", t: `${(x.a.title || x.a.friendly_name || x.id).replace(/ Update$/i, "")} ${x.a.latest_version || ""}`.trim(), s: "Update verfügbar" });
+  for (const x of allOf("update")) if (x.s === "on" && !ha.ents[x.id]?.hb) o.push({ id: `u:${x.id}:${x.a.latest_version}`, at: "market", t: `${(x.a.title || x.a.friendly_name || x.id).replace(/ Update$/i, "")} ${x.a.latest_version || ""}`.trim(), s: "Update verfügbar" });
   for (const p of facts.pools || []) if (p.degraded || p.error || p.members.some((m) => ["warnung", "fehler"].includes(m.smart_state))) o.push({ id: `p:${p.id}:${p.degraded ? "d" : ""}${p.error ? "e" : ""}${p.members.map((m) => m.smart_state || "").join("")}`, at: "storage", t: `${p.name}: bitte prüfen`, s: "Speicher", bad: 1 });
   return o; };
 const quiet = (id) => (set.mute || []).includes(id), seen = () => set.seen || [];

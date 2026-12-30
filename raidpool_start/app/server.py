@@ -27,7 +27,7 @@ from karte import Karte
 from past import Past
 from tube import Tube
 
-VERSION = "0.14.0"
+VERSION = "0.15.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -171,6 +171,7 @@ class Start:
         self.fails = []
         self.photo_gate = asyncio.Semaphore(3)
         self.photo_locks = {}
+        self.packed = {}
         self.tube = Tube(self, DATA / "tube")
         self.karte = Karte(self, DATA / "karte")
         self.past = Past(self, DATA / "past")
@@ -759,12 +760,22 @@ class Start:
             head["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; style-src 'self' 'unsafe-inline'; "
                                                "media-src 'self' blob:; frame-src 'self' https:; object-src 'none'; base-uri 'none'; "
                                                "form-action 'self'; frame-ancestors 'self'")
-        r = web.FileResponse(f, headers=head)
-        if f.suffix == ".js":
-            r.content_type = "text/javascript"
-        if f.suffix == ".webmanifest":
-            r.content_type = "application/manifest+json"
-        return r
+        kind = {".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json"}.get(f.suffix)
+        if not kind:
+            return web.FileResponse(f, headers=head)
+        # Texte einmal komprimiert im Speicher halten: Die Seite wird damit etwa ein Drittel so groß
+        at = f.stat().st_mtime_ns
+        if self.packed.get(name, (0,))[0] != at:
+            raw = f.read_bytes()
+            self.packed[name] = (at, raw, await asyncio.to_thread(gzip.compress, raw, 9), '"' + hashlib.sha256(raw).hexdigest()[:20] + '"')
+        _, raw, small, tag = self.packed[name]
+        head |= {"ETag": tag, "Vary": "Accept-Encoding"}
+        if tag in request.headers.get("If-None-Match", ""):
+            return web.Response(status=304, headers=head)
+        if "gzip" in request.headers.get("Accept-Encoding", ""):
+            head["Content-Encoding"] = "gzip"
+            raw = small
+        return web.Response(body=raw, content_type=kind, charset="utf-8", headers=head)
 
     async def privacy(self, request):
         """Google verlangt für die Anmeldung einen Link zu dieser Seite. Sie steht jedem offen und nennt keine Personen."""

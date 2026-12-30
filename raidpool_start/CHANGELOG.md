@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0
+- Schneller: Fotos öffnen und scrollen auch bei Tausenden Bildern ohne Hänger
+- Die Seite selbst liegt fertig im Browser und muss beim Öffnen nicht mehr Teil für Teil nachfragen
+- Der Hintergrund wird nur noch einmal berechnet und danach fertig geladen, vor allem auf breiten Bildschirmen spürbar
+- Ein eingebettetes Dashboard lädt erst, wenn die Startseite steht
+- Änderungen in Home Assistant lösen nur noch dann Arbeit aus, wenn sie auf der Startseite zu sehen sind
+
 ## 0.14.0
 - Verkehrslage wahlweise von TomTom oder Google. Google läuft mit fester Tagesgrenze und bleibt so in der Freimenge
 - Baustellen, Sperrungen und Unfälle auch mit neueren TomTom-Schlüsseln
