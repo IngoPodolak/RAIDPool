@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.0
+- Werbestellen im Video sind in der Leiste markiert und werden übersprungen, mit „Rückgängig“. Einstellbar je Art im Zahnrad. Die Angaben stammen von SponsorBlock (https://sponsor.ajay.app).
+- Kapitel erscheinen als Trennstriche in der Leiste, ihr Name neben der Zeit.
+- Der Player läuft mit dem YouTube-Konto, das im Browser angemeldet ist. Mit Premium also ohne Werbung und mit Tempo bis 4-fach. Abschaltbar im Zahnrad.
+- Auf dem Regler blinkt keine Schreibmarke mehr. Nach dem Ziehen spulen die Pfeiltasten wieder.
+
 ## 0.28.4
 - Beim Andocken über das Menü der Leiste behalten Fenster ihre Tabs und Tasten im Kopf.
 

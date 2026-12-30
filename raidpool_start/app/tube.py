@@ -16,6 +16,8 @@ API = os.environ.get("RPS_YT_API", "https://www.googleapis.com/youtube/v3/")
 TOKEN = os.environ.get("RPS_YT_TOKEN", "https://oauth2.googleapis.com/token")
 LOGIN = os.environ.get("RPS_YT_LOGIN", "https://accounts.google.com/o/oauth2/v2/auth")
 REVOKE = os.environ.get("RPS_YT_REVOKE", "https://oauth2.googleapis.com/revoke")
+SPOTS = os.environ.get("RPS_SPOTS", "https://sponsor.ajay.app/api/skipSegments/")   # Gemeinschaftsdaten von SponsorBlock
+KINDS = ("sponsor", "selfpromo", "interaction", "intro", "outro", "preview")
 OEMBED = os.environ.get("RPS_YT_OEMBED", "https://www.youtube.com/oembed")
 SCOPE = "https://www.googleapis.com/auth/youtube"   # lesen, dazu Videos in eigene Playlists legen
 GMAIL = "https://www.googleapis.com/auth/gmail.modify"
@@ -36,6 +38,21 @@ def video(x):
     return {"v": x["id"], "t": n.get("title", ""), "by": n.get("channelTitle", ""), "c": n.get("channelId", ""), "at": n.get("publishedAt", ""),
             "th": (th.get("medium") or th.get("default") or {}).get("url", ""), "s": s, "live": n.get("liveBroadcastContent") == "live",
             "n": int(x.get("statistics", {}).get("viewCount", 0) or 0), "short": bool(tall and 0 < s <= 180)}
+
+
+def chapters(text):
+    """Kapitel wie bei YouTube: mindestens drei Zeitangaben am Zeilenanfang, aufsteigend, die erste bei 0:00."""
+    out = []
+    for line in text.splitlines():
+        m = re.match(r"\s*[\[(]?((?:\d{1,2}:)?\d{1,2}:\d{2})[\])]?\s*[-–—:|]?\s*(\S.*)", line)
+        if m:
+            t = 0
+            for x in m[1].split(":"):
+                t = t * 60 + int(x)
+            if out and t <= out[-1]["a"]:
+                continue
+            out.append({"a": t, "t": m[2].strip()[:120]})
+    return out if len(out) >= 3 and out[0]["a"] == 0 else []
 
 
 class Tube:
@@ -304,6 +321,39 @@ class Tube:
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
             x = 0
         return web.json_response({"r": x})
+
+    async def spots(self, request):
+        """Werbestellen (SponsorBlock) und Kapitel (Zeitangaben der Beschreibung). SponsorBlock erfährt nur vier Zeichen eines Prüfwerts, nicht das Video."""
+        u, v = await self.user(self.app.session(request)), request.query.get("v", "")
+        if not VID.fullmatch(v):
+            raise ValueError("Kein Video")
+
+        async def make():
+            h = hashlib.sha256(v.encode()).hexdigest()[:4]
+            async with self.app.http.get(SPOTS + h, params={"categories": json.dumps(KINDS), "actionTypes": '["skip"]'}, timeout=aiohttp.ClientTimeout(total=8)) as r:
+                if r.status not in (200, 404):
+                    raise ValueError("SponsorBlock antwortet nicht")
+                d = await r.json(content_type=None) if r.status == 200 else []
+            out = []
+            for x in next((y.get("segments", []) for y in d if y.get("videoID") == v), []):
+                a, b = (list(x.get("segment") or []) + [0, 0])[:2]
+                if x.get("category") in KINDS and b - a >= 1:
+                    out.append({"a": round(float(a), 2), "b": round(float(b), 2), "k": x["category"], "d": round(float(x.get("videoDuration") or 0))})
+            return sorted(out, key=lambda x: x["a"])
+
+        async def parts():
+            d = await self.get(u, "videos", part="snippet", id=v)
+            text = (d.get("items") or [{}])[0].get("snippet", {}).get("description", "")
+            return chapters(text)
+
+        async def quiet(job):
+            try:
+                return await job
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, TypeError):
+                return []
+        can = bool(self.setup().get("key") or u.get("refresh"))
+        a, c = await asyncio.gather(quiet(self.once("spots:" + v, 3600, make)), quiet(self.once("parts:" + v, 86400, parts)) if can else asyncio.sleep(0, []))
+        return web.json_response({"spots": a, "chapters": c})
 
     async def queue(self, request):
         """Warteschlange des Benutzers: lesen, oder als Ganzes in neuer Reihenfolge ablegen."""
