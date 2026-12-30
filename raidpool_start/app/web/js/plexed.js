@@ -13,9 +13,9 @@ export const E = { on: false };
 export const over = (x) => (x.rk && x.kind ? `<span class="px-ov">${E.on && !LIST(x.kind) ? `<button class="o" data-a="pxsel" title="Auswählen" aria-label="Auswählen">${ic("check", 16)}</button>` : ""}<button class="y" data-a="pxgo" title="Abspielen" aria-label="Abspielen">${ic("play", 28, "#fff")}</button>${E.on ? `<button class="e" data-a="pxed" title="Bearbeiten" aria-label="Bearbeiten">${ic("pencil", 19, "#fff")}</button>` : ""}<button class="d" data-a="pxmn" title="Mehr" aria-label="Mehr">${ic("dots-vertical", 21, "#fff")}</button></span>` : "");
 
 // ---------- Fenster im gemeinsamen Stil
-const sheet = (cls, html) => { const d = document.createElement("dialog"); d.className = "ask px-sh " + cls; d.innerHTML = html; document.body.append(d); d.onclose = () => d.remove(); d.onclick = (e) => { if (e.target === d) d.close(); }; d.showModal(); return d; };
+export const sheet = (cls, html) => { const d = document.createElement("dialog"); d.className = "ask px-sh " + cls; d.innerHTML = html; document.body.append(d); d.onclose = () => d.remove(); d.onclick = (e) => { if (e.target === d) d.close(); }; d.showModal(); return d; };
 const oops = (d, e) => { const p = $(".px-er", d); if (p) { p.textContent = e.message; p.hidden = false; } else toast(e.message, true); };
-const work = async (d, b, f) => { const p = $(".px-er", d); if (p) p.hidden = true; if (b) b.disabled = true; try { return await f(); } catch (e) { oops(d, e); } finally { if (b) b.disabled = false; } };
+export const work = async (d, b, f) => { const p = $(".px-er", d); if (p) p.hidden = true; if (b) b.disabled = true; try { return await f(); } catch (e) { oops(d, e); } finally { if (b) b.disabled = false; } };
 const sw = (n, t, s, on) => `<label class="px-sw"><span><b>${esc(t)}</b><small>${esc(s)}</small></span><input type="checkbox" name="${n}" ${on ? "checked" : ""}><i></i></label>`;
 
 // ---------- Hinzufügen zu Sammlung oder Wiedergabeliste

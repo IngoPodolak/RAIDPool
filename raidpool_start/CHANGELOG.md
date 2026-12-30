@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.23.0
+- Medien: Beim ersten Öffnen verbindet jeder Benutzer einmal sein Plex-Konto. Danach ist er immer angemeldet und sieht seine und die gemeinsamen Mediatheken
+- Administratoren ordnen anderen Benutzern auf Wunsch ein Profil aus Plex Home zu
+- Seitenleiste in Medien anpassen: Einträge ausblenden und verschieben, je Benutzer gespeichert. Ausgeblendete Mediatheken fehlen auch auf der Startseite von Medien und bei den Sammlungen
+- Große Knöpfe mit Symbol, zum Beispiel „Schreiben“ in Mail, sind wieder mittig
+- Medien auf dem Handy: Titel und Suche überlappen nicht mehr
+
 ## 0.22.1
 - Erkannten Film ändern: Sagt der Dateiname nichts aus, nimmt die Suche den Namen des Ordners oder den bisherigen Titel
 - Hinweistexte in kleinen Fenstern werden nicht mehr abgeschnitten
