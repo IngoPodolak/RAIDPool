@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.19.3
+- Dokumente: Verbindung zu Collabora klappt auch, wenn die Startseite über https läuft
+
 ## 0.19.2
 - Eingebettete Dashboards laden auch direkt nach einem Update nur ihre eigenen Karten
 

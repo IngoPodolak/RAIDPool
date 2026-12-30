@@ -201,6 +201,9 @@ class Office:
             finally:
                 self.app.sockets[s["id"]].discard(down)
             return down
+        page = request.path.endswith("/cool.html")
+        if page:
+            head["Accept-Encoding"] = "identity"
         up = await self.app.raw.request(request.method, url, headers=head, data=await self.body(request) if request.can_read_body else None, allow_redirects=False, timeout=aiohttp.ClientTimeout(total=300, connect=10))
         out = web.StreamResponse(status=up.status)
         for k, v in up.headers.items():
@@ -209,6 +212,16 @@ class Office:
         out.headers["Content-Security-Policy"] = ("default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "
                                                   "media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'self' blob:; frame-ancestors 'self'")
         try:
+            if page and "Content-Encoding" not in up.headers:
+                # Die Seite nennt die Adresse für den Austausch. Hinter dem Tunnel muss sie zur Adresse der Startseite passen
+                here = URL(self.app.o["base"])
+                ws = f"{'wss' if here.scheme == 'https' else 'ws'}://{here.authority}"
+                text = re.sub(r"""(data-host\s*=\s*["'])wss?://[^"']*""", lambda m: m[1] + ws, (await up.read()).decode("utf-8", "replace"))
+                out.headers.pop("Content-Length", None)
+                await out.prepare(request)
+                await out.write(text.encode())
+                await out.write_eof()
+                return out
             await out.prepare(request)
             async for part in up.content.iter_chunked(256 * 1024):
                 await out.write(part)
