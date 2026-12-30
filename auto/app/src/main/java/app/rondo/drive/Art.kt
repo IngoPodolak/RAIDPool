@@ -96,7 +96,9 @@ object Art {
         val base = w * .84f; val lw = base / n; val left = (w - base) / 2; val vx = w * .5f; val topW = w * .16f / n
         val fork = go.size < n && x.kind != Kind.STRAIGHT; val shift = if (fork) w * .2f * (if (right) 1 else -1) else 0f
         fun quad(a: Float, z: Float, dx: Float, col: Int) { val m = hor + (h - hor) * .34f
-            fun bx(i: Float) = left + i * lw; fun tx(i: Float) = vx - topW * n / 2 + i * topW; fun mx(i: Float) = tx(i) + (bx(i) - tx(i)) * .34f
+            fun bx(i: Float): Float { return left + i * lw }
+            fun tx(i: Float): Float { return vx - topW * n / 2 + i * topW }
+            fun mx(i: Float): Float { return tx(i) + (bx(i) - tx(i)) * .34f }
             c.drawPath(Path().apply { moveTo(bx(a), h.toFloat()); lineTo(mx(a), m); quadTo(tx(a) + dx * .2f, hor + (m - hor) * .35f, tx(a) + dx, hor); lineTo(tx(z) + dx, hor); quadTo(tx(z) + dx * .2f, hor + (m - hor) * .35f, mx(z), m); lineTo(bx(z), h.toFloat()); close() }, paint(col)) }
         val road = if (night) 0xFF343B46.toInt() else 0xFF6C737C.toInt()
         val a = go.first().toFloat(); val z = go.last() + 1f

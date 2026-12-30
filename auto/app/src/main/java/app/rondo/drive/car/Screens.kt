@@ -14,6 +14,7 @@ import androidx.car.app.navigation.model.RoutingInfo
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import app.rondo.drive.*
+import app.rondo.drive.Place
 import app.rondo.drive.R
 
 /** Seite, die sich bei jeder Änderung neu zeichnet, solange man sie sieht. */
