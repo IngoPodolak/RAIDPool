@@ -479,3 +479,24 @@ def test_google_bleibt_frei(tmp_path):
     assert neu.gcount()["n"] == 510
     neu.g["day"] = "2000-01-01"
     assert neu.gcount()["n"] == 0
+
+
+def test_eingebettetes_dashboard_laedt_nur_seine_karten():
+    from sparsam import Sparsam
+
+    class Start:
+        http, o = None, {"intern": ""}
+
+        async def ask(self, s, command):
+            return {"views": [{"cards": [{"type": "custom:uhr-card"}]}]} if command["url_path"] == "flur" else {"strategy": {"type": "x"}}
+
+    async def go():
+        x, s = Sparsam(Start()), {}
+        res = [{"url": u} for u in ("/a.js", "/b.js", "/c.js")]
+        x.words = {"/a.js": frozenset({b"uhr-card"}), "/b.js": frozenset({b"karten-card"}), "/c.js": None}
+        x.want(s, "/flur/oben")
+        assert [r["url"] for r in await x.pick(s["karten"], res)] == ["/a.js", "/c.js"]
+        x.want(s, "/auto/0")   # selbst erzeugtes Dashboard: nichts weglassen
+        assert await x.pick(s["karten"], res) == res
+        assert await x.pick(None, res) == res
+    asyncio.run(go())

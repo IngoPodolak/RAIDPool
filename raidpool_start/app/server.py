@@ -25,9 +25,10 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from karte import Karte
 from past import Past
+from sparsam import Sparsam
 from tube import Tube
 
-VERSION = "0.15.0"
+VERSION = "0.15.1"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -172,6 +173,7 @@ class Start:
         self.photo_gate = asyncio.Semaphore(3)
         self.photo_locks = {}
         self.packed = {}
+        self.sparsam = Sparsam(self)
         self.tube = Tube(self, DATA / "tube")
         self.karte = Karte(self, DATA / "karte")
         self.past = Past(self, DATA / "past")
@@ -468,7 +470,8 @@ class Start:
                 await down.send_json({"type": "auth_required", "ha_version": up.ha_version})
                 await down.receive_json(timeout=15)
                 await down.send_json({"type": "auth_ok", "ha_version": up.ha_version})
-                await self.pump(down, up)
+                need = s.pop("karten", None)   # nur für die eben eingebettete Seite
+                await (self.sparsam.pump(down, up, need) if need else self.pump(down, up))
             except TypeError:   # Seite wurde vor der Anmeldung geschlossen
                 await up.close()
             finally:
@@ -478,6 +481,8 @@ class Start:
             head["Authorization"] = "Bearer " + await self.token(s)
         elif request.method not in ("GET", "HEAD"):
             raise web.HTTPNotFound()
+        elif request.headers.get("Sec-Fetch-Dest") == "iframe":
+            self.sparsam.want(s, request.path)
         body = request.content if request.can_read_body else None
         if body is not None and request.content_length is not None:
             head["Content-Length"] = str(request.content_length)

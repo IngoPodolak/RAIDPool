@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.15.1
+- Eingebettete Dashboards laden nur die Karten, die sie zeigen. Fehlt in einem Pop-up doch eine, kommt sie von selbst nach
+
 ## 0.15.0
 - Schneller: Fotos öffnen und scrollen auch bei Tausenden Bildern ohne Hänger
 - Die Seite selbst liegt fertig im Browser und muss beim Öffnen nicht mehr Teil für Teil nachfragen
