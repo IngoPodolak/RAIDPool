@@ -1,5 +1,5 @@
 // Dateien, Fotos und Medien: alles über den Dateimanager von RAIDPool
-import { $, $$, esc, ic, rb, tile, chip, sep, empty, busy, set, ha, rp, q, size, day, ago, num, C, mix, toast, ask, LS, app, base, emit, change, withPaper, keepers } from "./core.js";
+import { $, $$, esc, ic, rb, tile, chip, sep, empty, busy, set, ha, here, rp, q, size, day, ago, num, C, mix, toast, ask, LS, app, base, emit, change, withPaper, keepers } from "./core.js";
 import { open, view, act, put, embed, tools, sub, now, run, seam, win, trail, swap } from "./shell.js";
 const S = { root: null, path: "", items: [], sel: null, roots: [], kind: "files", n: 120, grid: LS.get("grid", true) };
 const KI = { folder: ["folder", C.bl], image: ["image", C.pk], video: ["movie", C.vi], audio: ["music-note", C.te], pdf: ["file-pdf-box", C.re], archive: ["zip-box", C.or], code: ["code-tags", C.gy], doc: ["file-word", C.bl], sheet: ["file-excel", C.gr] };
@@ -86,7 +86,8 @@ const enterView = (kind) => async (b, arg, live) => { S.kind = kind; S.items0 = 
 // Mediatheken in „Dateien“: Ein Klick auf Immich, Plex oder Siteloader zeigt die passende Ansicht im selben Fenster.
 // „Als Dateien“ dort führt zurück zum Dateimanager, dann bleibt er auch für diese Mediathek zuständig.
 let plain = null; const LIBS = { immich: (p) => ["photos", p ? { path: p } : {}], plex: (p) => (p ? null : ["media", {}]), siteloader: (p) => (p ? null : ["downloads", { m: "media" }]) };
-window.rpsLib = (root, path) => { const v = root !== plain && LIBS[root]?.(path || ""); if (!v) return false; swap("files", ...v); return true; };
+here.files = (a) => { plain = LIBS[a?.root] ? a.root : null; };
+window.rpsLib = (root, path) => { const v = ha.ok && root !== plain && LIBS[root]?.(path || ""); if (!v) return false; swap("files", ...v); return true; };
 act({ asfiles: (e) => swap(e.dataset.v, "files", { root: e.dataset.r, path: e.dataset.r === "immich" ? S.path : "" }) });
 export const asFiles = (v, r) => rb("folder", { a: { a: "asfiles", v, r }, t: "Als Dateien zeigen" });
 // Dateien: der ganze Dateimanager von RAIDPool, ohne eigenen Rahmen

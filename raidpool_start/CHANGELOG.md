@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.0
+- Ohne Server: In der Windows-App und in RAIDPool OS bleibt die Startseite benutzbar. Dateien, Fotos, Videos, Musik und die Suche kommen dann von diesem Gerät. Was den Server braucht, sagt es und tritt in der Leiste zurück
+- Mit Server zeigt „Dateien“ dort die Ordner des Geräts und des Servers zusammen, die Suche findet auch Dateien auf dem Gerät
+- Hintergrund und Einstellungen sind ohne Server dieselben
+
 ## 0.20.0
 - Dateien: Ein Klick auf Immich, Plex oder Siteloader öffnet die passende Ansicht direkt im selben Fenster, gleicher Platz, gleiches Design. Zurück führt wieder zu den Dateien
 - Fotos und Medien haben dafür den Knopf „Als Dateien zeigen“. Damit stehen alle Werkzeuge des Dateimanagers auch für Alben und Mediatheken bereit

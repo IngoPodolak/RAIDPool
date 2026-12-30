@@ -1,6 +1,6 @@
 // Startseite, Leiste unten und Suche
 import { visited, searched, complete, known, pages, terms, forget } from "./past.js";
-import { allOf, moved, $, $$, esc, ic, rb, tile, chip, sep, ring, set, change, ha, app, bus, rp, pvm, q, num, size, C, LS, supApps, debounce, connect, check } from "./core.js";
+import { here, allOf, moved, $, $$, esc, ic, rb, tile, chip, sep, ring, set, change, ha, app, bus, rp, pvm, q, num, size, C, LS, supApps, debounce, connect, check } from "./core.js";
 import { open, minimize, home as home2, back, now, view, VIEWS, act, put, run, sub, docked } from "./shell.js";
 import { openFile, thumbOf } from "./files.js";
 import { facts } from "./server.js";
@@ -19,7 +19,7 @@ const WX = { "clear-night": ["weather-night", "Klar"], cloudy: ["weather-cloudy"
 const of = (d) => allOf(d).filter((x) => !ha.ents[x.id]?.hb);
 export const CHIPS = { ok: "Zustand des Servers", pool: "Füllstand der Pools", windows: "Offene Fenster", lights: "Lichter an", weather: "Wetter", updates: "Updates", cal: "Nächster Termin", mail: "Ungelesene Mails", backup: "Sicherung, wenn etwas fehlt", mem: "Heute vor … Jahren", music: "Was gerade läuft" };
 const chips = () => { const o = [], P = facts.pools;
-  if (!ha.me.in) return o;
+  if (!ha.me.in) return here.chips?.() || o;
   for (const k of set.chips) {
     if (k === "ok" && P) { const bad = P.filter((p) => p.degraded || p.error || p.members.some((m) => ["warnung", "fehler"].includes(m.smart_state))); o.push(bad.length ? chip(`${bad[0].name}: bitte prüfen`, { i: "alert-circle", ic: C.re, a: { go: "storage" } }) : chip("Alles in Ordnung", { i: "check-circle", ic: C.gr, a: { go: "storage" } })); }
     if (k === "pool" && P) for (const p of P.slice(0, 2)) if (p.space.total) o.push(chip(`${p.name} ${num(100 - (100 * p.space.free) / p.space.total)} %`, { i: "harddisk", a: { go: "storage" } }));
@@ -38,14 +38,14 @@ const widgets = () => { if (set.home !== "widgets" || !ha.me.in) return ""; cons
   ${f ? `<button class="w ph" data-go="photos"><img src="${esc(f.src)}" alt=""><h4>${esc(f.t)}</h4></button>` : ""}`; };
 const home = () => { if (!$("#home")) return; tick(); put($("#chips"), chips().join("")); put($("#widgets"), widgets()); document.body.classList.toggle("wid", set.home === "widgets");
   const off = ha.net === false; document.body.classList.toggle("off", off);
-  put($("#note"), off ? `<div class="g note">${ic("cloud-off-outline", 22, C.or)}<span><b>Offline</b> Dein Server ist gerade nicht erreichbar. Die Seite verbindet sich von selbst wieder.</span></div>` : ha.net && !ha.me.in && !ha.me.ready ? `<div class="g note">${ic("cog", 22, C.or)}<span>Bitte zuerst in der Konfiguration der App „public_url“ und „ha_url“ eintragen.</span></div>` : "");
+  put($("#note"), off ? `<div class="g note">${ic("cloud-off-outline", 22, C.or)}<span><b>Offline</b> Dein Server ist gerade nicht erreichbar. Die Seite verbindet sich von selbst wieder.</span></div>` : ha.net && !ha.me.in && !ha.me.ready && !here.on ? `<div class="g note">${ic("cog", 22, C.or)}<span>Bitte zuerst in der Konfiguration der App „public_url“ und „ha_url“ eintragen.</span></div>` : "");
   gate();
   $("#net").innerHTML = off ? ic("cloud-off-outline", 19, C.or) : ha.ok ? ic("home-assistant", 19, C.cy) : ic("dots-horizontal", 19); place(); $("#net").title = off ? "Offline" : ha.ok ? "Verbunden" : "Nicht verbunden"; };
 for (const e of ["net", "set", "facts", "ready", "notes"]) bus.addEventListener(e, home); bus.addEventListener("states", () => moved("light", "binary_sensor", "weather", "update") && home());
 
 // ---------- Leiste: vergrößert sich unter dem Mauszeiger
 export const DOCK = { files: ["folder", "Dateien", "#5aa2ff", "#2f6fe0"], photos: ["image-multiple", "Fotos", "#ff9d6c", "#e8517f"], media: ["play-circle", "Medien", "#ffcf5a", "#e58a12"], youtube: ["youtube", "YouTube", "#ff6a5f", "#d42a24"], mail: ["email", "Mail", "#ff7d72", "#c8372d"], cal: ["calendar-month", "Kalender", "#6db3ff", "#3560d8"], office: ["file-document-edit", "Dokumente", "#7db8ff", "#2b62c9"], map: ["map", "Karte", "#5ed39a", "#16866a"], house: ["home-assistant", "Zuhause", "#4fc6f7", "#1487c9"], storage: ["harddisk", "Speicher", "#38d6c4", "#128c8e"], machines: ["monitor", "Maschinen", "#ff9a4a", "#c95f10"], downloads: ["download", "Downloads", "#57d6f0", "#1487a8"], apps: ["apps", "Apps", "#8fd35f", "#4d9130"], market: ["view-grid-plus", "Marktplatz", "#a98bff", "#6549d1"], load: ["chart-donut", "Auslastung", "#5fd08a", "#23865a"], backup: ["shield-check", "Sicherung", "#5fd08a", "#1f7f58"], rewind: ["history", "Rückblick", "#ff7eb0", "#c23a8c"] };
-const one = (id, d) => `<button class="di ${id === (now() || "home") ? "act" : ""}" data-go="${id}" aria-label="${esc(d[1])}" style="--a:${d[2]};--z:${d[3]}"><i>${ic(d[0], 28)}</i>${badge(id)}<em>${esc(d[1])}</em></button>`;
+const one = (id, d) => `<button class="di ${id === (now() || "home") ? "act" : ""} ${id === "home" || VIEWS[id]?.free ? "fr" : ""}" data-go="${id}" aria-label="${esc(d[1])}" style="--a:${d[2]};--z:${d[3]}"><i>${ic(d[0], 28)}</i>${badge(id)}<em>${esc(d[1])}</em></button>`;
 setCatalog(DOCK); const dock = () => { enlist(DOCK); for (const [k, d] of Object.entries(DOCK)) if (VIEWS[k]) VIEWS[k].g = [d[2], d[3]]; if (VIEWS.settings) VIEWS.settings.g = ["#9aa8c4", "#47546f"]; if (VIEWS.wizard) VIEWS.wizard.g = VIEWS.storage.g; put($("#dock"), one("home", ["home", "Start", "#8a90a0", "#555b6a"]) + "<hr>" + set.dock.filter((x) => DOCK[x]).map((x) => one(x, DOCK[x])).join("") + groups().map((g) => groupIcon(g, ic)).join("") + "<hr>" + extras(set.dock).map((v) => one(v.id, [v.i, v.n, v.g?.[0] || v.c, v.g?.[1] || v.c])).join("") + one("settings", ["cog", "Einstellungen", "#9aa8c4", "#47546f"])); };
 for (const e of ["set", "notes", "facts"]) bus.addEventListener(e, dock); let bsig = ""; bus.addEventListener("states", () => { if (!moved("update")) return; const s = ["house", "market", "storage"].map(badge).join(); if (s !== bsig) { bsig = s; dock(); } }); new MutationObserver(dock).observe($("#wins"), { childList: true });
 // Neue Bereiche kommen einmal von selbst in die Leiste. Wer sie ausblendet, wird sie los

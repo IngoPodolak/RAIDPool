@@ -44,6 +44,8 @@ export const ask = (o) => new Promise((ok) => { const d = document.createElement
 
 // ---------- Home Assistant
 export const ha = { ok: false, states: {}, user: null, me: { in: false }, areas: [], floors: [], ents: {}, devs: {} };
+/** Läuft die Seite in der Windows-App oder in RAIDPool OS, steht hier, was das Gerät selbst kann (siehe device.js). */
+export const here = { on: !!window.rpDevice, ...window.rpDevice };
 export const bus = new EventTarget(); export const emit = (n) => bus.dispatchEvent(new Event(n));
 let sock, seq = 0, wait = new Map(), subs = new Map(), retry = 0;
 export const call = (type, d = {}) => new Promise((ok, no) => { if (!ha.ok) return no(new Error("Keine Verbindung zu Home Assistant")); const id = ++seq; wait.set(id, [ok, no]); sock.send(JSON.stringify({ id, type, ...d })); });
@@ -66,7 +68,7 @@ export const connect = () => { if (sock && sock.readyState < 2) return; sock = n
     else if (d.type === "event") subs.get(d.id)?.(d.event);
     else if (d.type === "result") { const w = wait.get(d.id); wait.delete(d.id); if (w) d.success ? w[0](d.result) : w[1](new Error(d.error?.message || "Abgelehnt")); } } };
   sock.onclose = async () => { const was = ha.ok; ha.ok = false; for (const w of wait.values()) w[1](new Error("Verbindung getrennt")); wait.clear(); subs.clear(); if (was) emit("net"); setTimeout(check, Math.min(30000, 800 * 2 ** retry++)); }; };
-const VERSION = "0.20.0";
+const VERSION = "0.21.0";
 /** Läuft auf dem Server schon eine neuere Fassung, lädt sich die Seite einmal frisch. */
 const stale = async () => { const v = ha.me.version; if (!v || v === VERSION) return false; try { if (sessionStorage.getItem("neu") === v) return false; sessionStorage.setItem("neu", v); } catch { return false; } for (const k of await caches?.keys?.() || []) if (!/^(show|bild)$/.test(k)) await caches.delete(k); location.reload(); return true; };
 /** Angemeldet? Erreichbar? */
@@ -92,7 +94,7 @@ const infos = {};
 export const info = (slug) => (infos[slug] ??= supApps(`/${slug}/info`).catch((e) => { delete infos[slug]; throw e; }));
 /** Adresse der Oberfläche einer App, wie sie auch in Home Assistant lautet. */
 export const base = async (slug) => { const i = await info(slug); return i.ingress ? (i.ingress_url || i.ingress_entry + "/").replace(/\/?$/, "/") : null; };
-const api = (k, head = {}) => { const f = async (path, body, o = {}) => { if (!app.done) await new Promise((r) => bus.addEventListener("apps", r, { once: true })); if (!app[k]) throw Object.assign(new Error(k === "raidpool" ? "RAIDPool läuft nicht" : "Der Proxmox Manager läuft nicht"), { missing: k }); f.url = await base(app[k]); const r = await fetch(f.url + "api/" + path, body ? { method: "POST", headers: { "Content-Type": "application/json", ...head }, body: JSON.stringify(body) } : { signal: o.signal }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Fehler ${r.status}`); return j; }; f.url = ""; return f; };
+const api = (k, head = {}) => { const f = async (path, body, o = {}) => { const mine = k === "raidpool" && here.on && !ha.ok; if (!mine && !app.done) await new Promise((r) => bus.addEventListener("apps", r, { once: true })); if (!mine && !app[k]) throw Object.assign(new Error(k === "raidpool" ? "RAIDPool läuft nicht" : "Der Proxmox Manager läuft nicht"), { missing: k }); f.url = mine ? here.base : await base(app[k]); const r = await fetch(f.url + "api/" + path, body ? { method: "POST", headers: { "Content-Type": "application/json", ...head }, body: JSON.stringify(body) } : { signal: o.signal }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Fehler ${r.status}`); return j; }; f.url = ""; return f; };
 export const rp = api("raidpool"), pvm = api("proxmox", { "X-PVM": "1" });
 export const q = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v != null && v !== "")).toString();
 

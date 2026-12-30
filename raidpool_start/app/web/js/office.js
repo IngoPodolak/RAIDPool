@@ -1,12 +1,12 @@
 // Word, Excel und PowerPoint im Fenster bearbeiten (Collabora Online, siehe office.py)
-import { $, esc, ic, rb, tile, chip, sep, empty, busy, app, base, rp, q, ago, C, LS, ask, toast, bus, set } from "./core.js";
+import { $, esc, ic, rb, tile, chip, sep, empty, busy, ha, app, base, rp, q, ago, C, LS, ask, toast, bus, set } from "./core.js";
 import { view, act, put, tools, sub, win, open } from "./shell.js";
 const EXT = /\.(docx|docm|doc|odt|rtf|xlsx|xlsm|xls|ods|csv|pptx|pptm|ppt|ppsx|odp)$/i, last = (p) => p.split("/").at(-1), up = (p) => p.split("/").slice(0, -1).join("/");
 const col = () => app.all.find((a) => /^[a-z0-9]+_collabora$/.test(a.slug)); export const canEdit = (n) => EXT.test(n || "") && col()?.state === "started";
 const KIND = (n) => (/\.(xls|ods|csv)/i.test(n) ? ["file-excel", C.gr] : /\.(ppt|pps|odp)/i.test(n) ? ["file-powerpoint", C.or] : ["file-word", C.bl]);
 const recent = () => LS.get("docs", []), keep = (d) => LS.set("docs", [d, ...recent().filter((x) => x.root !== d.root || x.path !== d.path)].slice(0, 24));
 /** Wird auch vom eingebetteten Dateimanager gerufen: true heißt, das Fenster hier übernimmt. */
-export const edit = (root, path) => { if (!canEdit(path)) return false; open("office", null, { root, path }); return true; };
+export const edit = (root, path) => { if (!ha.ok || String(root).startsWith("local:") || !canEdit(path)) return false; open("office", null, { root, path }); return true; };
 window.rpsOffice = edit;
 let D = null;
 const post = async (u, d) => { const r = await fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Das hat nicht geklappt"); return j; };
