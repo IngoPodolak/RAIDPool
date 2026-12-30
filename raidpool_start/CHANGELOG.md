@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.3
+- Wählt man ein Layout, rücken die anderen offenen Fenster von selbst in die freien Plätze.
+- Ein neues Fenster nutzt den freien Platz neben einem angedockten, auch wenn dessen Breite von Hand geändert wurde.
+- YouTube zeigt bei Pause in jeder Fenstergröße keine eigenen Einblendungen am Rand mehr.
+- Beim Vergrößern eines YouTube-Fensters wird kein Video mehr versehentlich mitgezogen.
+
 ## 0.28.2
 - Auch bei Pause und am Ende zeigt YouTube keine Titel, Logos und Vorschläge mehr im Bild.
 
