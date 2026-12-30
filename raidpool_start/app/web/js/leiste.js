@@ -3,6 +3,7 @@ import { $, esc, set, ha, allOf, bus, change, listen, service, ask, toast, emit 
 import { VIEWS, open, close, minimize, isOpen, isFixed, setFix, dockTo, shot, arrange, now } from "./shell.js";
 import { facts } from "./server.js";
 import { menu } from "./tube.js";
+import { mail } from "./mail.js";
 export const groups = () => set.groups || [];
 let catalog = {}; export const setCatalog = (d) => { catalog = d; };
 const nameOf = (id) => catalog[id]?.[1] || VIEWS[id]?.n || id, iconOf = (id) => catalog[id]?.[0] || VIEWS[id]?.i;
@@ -15,7 +16,7 @@ const all = () => { if (!ha.me.in) return []; const o = Object.values(P).map((x)
   return o; };
 const quiet = (id) => (set.mute || []).includes(id), seen = () => set.seen || [];
 export const notes = (id) => all().filter((x) => (id === "home" || x.at === id) && !quiet(x.at));
-export const badge = (id) => { if (id === "home") return ""; const n = notes(id).filter((x) => !seen().includes(x.id)); return n.length ? `<b class="bdg ${n.some((x) => x.bad) ? "bad" : ""}" aria-label="${n.length} neu">${n.length > 9 ? "9+" : n.length}</b>` : ""; };
+export const badge = (id) => { if (id === "home") return ""; if (id === "mail") return mail.n && !quiet("mail") ? `<b class="bdg" aria-label="${mail.n} ungelesen">${mail.n > 99 ? "99+" : mail.n}</b>` : ""; const n = notes(id).filter((x) => !seen().includes(x.id)); return n.length ? `<b class="bdg ${n.some((x) => x.bad) ? "bad" : ""}" aria-label="${n.length} neu">${n.length > 9 ? "9+" : n.length}</b>` : ""; };
 /** Gelesen gilt auf allen Geräten. Nur noch vorhandene Meldungen bleiben gemerkt. */
 export const read = (id) => { const n = notes(id).filter((x) => !seen().includes(x.id)); if (!n.length) return; const live = new Set(all().map((x) => x.id)); change({ seen: [...seen().filter((x) => live.has(x) || x[0] === "p"), ...n.map((x) => x.id)].slice(-300) }); };
 const show = async (x) => { read(x.at); if (!x.n) return open(x.at); if (await ask({ t: x.t, s: flat(x.s).slice(0, 900), ok: "Erledigt" })) await service("persistent_notification", "dismiss", undefined, { notification_id: x.n }); };
@@ -35,7 +36,7 @@ const at = (el, items) => { const r = el.getBoundingClientRect(); menu({ clientX
 const pickMate = (el, id) => at(el, Object.keys(catalog).filter((x) => x !== id && VIEWS[x]).map((x) => [esc(nameOf(x)), iconOf(x), () => { const w = two(id, x); arrange(w); return add(w); }]));
 export const dockMenu = (el) => { const wide = innerWidth >= 860;
   if (el.dataset.k) { const g = groups().find((x) => x.k === el.dataset.k); if (!g) return; const i = groups().indexOf(g); return at(el, [["Öffnen", "view-split-vertical", () => openGroup(g.k)], "-", ...g.w.map((x) => [esc(nameOf(x.id)) + " einzeln öffnen", iconOf(x.id), () => open(x.id)]), "-", wide && shot().length > 1 && ["Jetzige Anordnung übernehmen", "content-save-outline", () => { edit(g.k, { w: shot() }); toast("Gruppe angepasst"); }], ["Umbenennen", "form-textbox", async () => { const n = await ask({ t: "Gruppe umbenennen", input: g.n, ok: "Speichern" }); if (n) edit(g.k, { n }); }], groups().length > 1 && i > 0 && ["Nach links", "arrow-left", () => { const a = [...groups()]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; change({ groups: a }); }], ["Gruppe auflösen", "ungroup", () => edit(g.k)]]); }
-  const id = el.dataset.go, N = notes(id), fresh = N.filter((x) => !seen().includes(x.id)), has = isOpen(id), S = shot(), i = set.dock.indexOf(id), can = !!catalog[id], src = ["house", "market", "storage"].includes(id);
+  const id = el.dataset.go, N = notes(id), fresh = N.filter((x) => !seen().includes(x.id)), has = isOpen(id), S = shot(), i = set.dock.indexOf(id), can = !!catalog[id], src = ["mail", "house", "market", "storage"].includes(id);
   const list = N.slice(0, 5).map((x) => [`<b class="${fresh.includes(x) ? "nw" : ""}">${esc(cut(x.t, 60))}</b><small>${esc(cut(flat(x.s), 60))}</small>`, x.bad ? "alert-circle" : x.n ? "bell-outline" : "update", () => show(x)]);
   if (id === "home") return at(el, [...(list.length ? list : [["Keine neuen Meldungen", "bell-check-outline", () => {}]]), N.length > 5 && [`Noch ${N.length - 5} weitere im Marktplatz und bei Zuhause`, "", () => {}], fresh.length && ["Alle als gelesen", "check-all", () => read("home")], "-", wide && S.length > 1 && ["Offene Fenster gruppieren", "group", () => add(S)], ["Leiste einstellen", "dock-bottom", () => open("settings", null, { tab: "dock" })]]);
   at(el, [...list, list.length && fresh.length && ["Als gelesen", "check-all", () => read(id)], list.length && "-",

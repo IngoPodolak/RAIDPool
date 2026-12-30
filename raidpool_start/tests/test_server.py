@@ -506,3 +506,11 @@ def test_eingebettetes_dashboard_laedt_nur_seine_karten():
         assert await x.pick(s["karten"], res) == res
         assert await x.pick(None, res) == res
     asyncio.run(go())
+
+
+def test_mail_ohne_skripte_und_mit_sicheren_antworten():
+    import mail
+    s = mail.clean('<p onclick="x()">Hallo</p><script>böse()</script><a href="javascript:x()">a</a><meta http-equiv="refresh" content="0"><iframe src="https://example.com"></iframe><img src="https://example.com/b.png" onerror=x()>')
+    assert "Hallo" in s and "https://example.com/b.png" in s
+    assert not any(x in s for x in ("böse", "onclick", "onerror", "javascript", "<meta", "<iframe"))
+    assert mail.text_of({"mimeType": "multipart/mixed", "parts": [{"mimeType": "text/plain", "filename": "notiz.txt", "body": {"data": "eA"}}, {"mimeType": "text/plain", "body": {"data": "SGFsbG8"}}]}, "text/plain") == "Hallo"

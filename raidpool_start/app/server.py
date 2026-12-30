@@ -25,11 +25,12 @@ from aiohttp import WSMsgType, web
 from cryptography.fernet import Fernet, InvalidToken
 
 from karte import Karte
+from mail import Mail
 from past import Past
 from sparsam import Sparsam
 from tube import Tube
 
-VERSION = "0.16.0"
+VERSION = "0.17.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -178,6 +179,7 @@ class Start:
         self.sparsam = Sparsam(self)
         self.tube = Tube(self, DATA / "tube")
         self.karte = Karte(self, DATA / "karte")
+        self.mail = Mail(self)
         self.past = Past(self, DATA / "past")
 
     # ---------------------------------------------------------------- Home Assistant
@@ -808,7 +810,7 @@ class Start:
     async def privacy(self, request):
         """Google verlangt für die Anmeldung einen Link zu dieser Seite. Sie steht jedem offen und nennt keine Personen."""
         text = """<h1>Datenschutz</h1><p>RAIDPool Start ist eine private Startseite auf einem eigenen Server. Es gibt keine Werbung, keine Auswertung und keinen Dienst des Herstellers, der Daten erhält.</p>
-<h2>Google-Konto</h2><p>Wer sich mit Google anmeldet, erlaubt dieser Seite den Zugriff auf sein YouTube-Konto. Sie liest Abos, Playlists und Videos, die man mag, und legt auf ausdrücklichen Wunsch Playlists an oder Videos hinein. Andere Daten aus dem Google-Konto fragt sie nicht ab.</p>
+<h2>Google-Konto</h2><p>Wer sich mit Google anmeldet, erlaubt dieser Seite den Zugriff auf sein YouTube-Konto. Sie liest Abos, Playlists und Videos, die man mag, und legt auf ausdrücklichen Wunsch Playlists an oder Videos hinein. Wer zusätzlich Gmail verbindet, kann seine Mails hier lesen, ordnen und schreiben. Die Mails bleiben bei Google und werden hier nicht gespeichert. Andere Daten aus dem Google-Konto fragt sie nicht ab.</p>
 <p>Gespeichert werden auf diesem Server: der Zugang zu Google, der Name des YouTube-Kanals, der eigene Verlauf und die Liste „Später ansehen“ dieser Seite. Nichts davon wird an Dritte weitergegeben.</p>
 <h2>Löschen</h2><p>Einstellungen → Google → Abmelden widerruft den Zugriff und löscht den Zugang vom Server. Der Verlauf lässt sich in YouTube unter „Verlauf“ löschen. Der Zugriff lässt sich auch jederzeit in den Sicherheitseinstellungen des Google-Kontos entziehen.</p>
 <h2>Fragen</h2><p>Ansprechpartner ist, wer diesen Server betreibt. Die Kontaktadresse steht im Anmeldefenster von Google.</p>"""
@@ -858,6 +860,14 @@ class Start:
         r.add_get("/x/tube", t.page)
         r.add_post("/x/tube", t.save)
         r.add_get("/x/google", t.info)
+        g = self.mail
+        r.add_get("/x/mail", g.list)
+        r.add_post("/x/mail", g.change)
+        r.add_get("/x/mail/state", g.state)
+        r.add_post("/x/mail/send", g.send)
+        r.add_get("/x/mail/t/{id}", g.thread)
+        r.add_get("/x/mail/b/{id}", g.body)
+        r.add_get(r"/x/mail/f/{id}/{part:[\d.]+}", g.file)
         r.add_get("/x/google/login", t.login)
         r.add_get("/x/google/back", t.back)
         r.add_post("/x/tube/seen", t.seen)

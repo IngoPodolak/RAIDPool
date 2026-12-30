@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.0
+- Neu: Mail. Gmail lesen, suchen, ordnen, beantworten und schreiben, mit Anhängen und Labels. Verbunden wird es mit einem Knopf je Benutzer, die Mails bleiben bei Google. Nachrichten laufen ohne Skripte, Bilder aus dem Internet erst auf Wunsch
+- Neu: Kalender. Alle Kalender aus Home Assistant als Monat oder Woche, neue Termine eintragen und löschen
+- Startseite zeigt die nächsten Termine und die Zahl der ungelesenen Mails
+
 ## 0.16.0
 - Marktplatz: alle Updates sind zu sehen und lassen sich einzeln oder zusammen starten, mit Fortschritt und Link zu den Neuerungen
 - Marktplatz: Kacheln lagen übereinander, das ist behoben. Gestoppte Apps lassen sich dort starten
