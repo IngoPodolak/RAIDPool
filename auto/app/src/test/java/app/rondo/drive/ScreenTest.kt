@@ -41,14 +41,14 @@ class ScreenTest {
         Store.setPlaces("fav", listOf(Place("Büro", "Beispielweg 1", b))); ok(GoalScreen(car))
     }
     @Test fun fahrt() {
-        Store.voice = false; Drive.demo(route(), Place("Nordhafen", "", c), Fix(Geo.move(a, 90.0, 2500.0), 90.0, 96.0, 1))
+        Store.voice = false; Drive.demo(route(), Place("Nordhafen", "", c), Fix(Geo.move(a, 90.0, 2500.0), 90.0, 96.0, 1), "NL")
         val t = MainScreen(car, null).onGetTemplate() as NavigationTemplate; val r = t.navigationInfo as RoutingInfo
         assertEquals(4, r.currentStep!!.lanes.size); assertNotNull(r.junctionImage); Cards.trip(Drive.now!!)
         for (k in Kind.values()) Cards.step(Maneuver(1.0, 1.0, k, "Weg", ring = 2), four)
         Drive.roads.put(a, listOf(Cam(1, Geo.move(a, 90.0, 2900.0), 100, null)))
         for ((n, w, h, phone) in listOf(Four("hud-handy", 800, 1400, true), Four("hud-auto", 1200, 640, false))) for (cam in listOf(false, true)) {
             if (cam) Drive.step(Fix(Geo.move(a, 90.0, 2520.0), 90.0, 104.0, 60000)) else Drive.roads.put(a, emptyList())
-            if (cam) { Drive.roads.put(a, listOf(Cam(1, Geo.move(a, 90.0, 2900.0), 100, null))); Drive.step(Fix(Geo.move(a, 90.0, 2520.0), 90.0, 104.0, 60000)); assertNotNull(Drive.cam) } else Drive.step(Fix(Geo.move(a, 90.0, 2500.0), 90.0, 96.0, 1))
+            if (cam) { Drive.roads.put(a, listOf(Cam(1, Geo.move(a, 90.0, 2900.0), 100, null))); Drive.step(Fix(Geo.move(a, 90.0, 2520.0), 90.0, 104.0, 60000)); assertNotNull(Drive.cam) } else Drive.step(Fix(Geo.move(a, 90.0, 2500.0), 90.0, 96.0, 1), "NL")
             val v = Hud(car, phone); v.area = Rect(0, 0, w, h); v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h)
             val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); b.eraseColor(0xFF2A3444.toInt()); v.draw(Canvas(b)); save(n + if (cam) "-blitzer" else "", b)
         }
