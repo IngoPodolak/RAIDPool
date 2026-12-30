@@ -31,7 +31,7 @@ from past import Past
 from sparsam import Sparsam
 from tube import Tube
 
-VERSION = "0.23.3"
+VERSION = "0.24.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -553,6 +553,20 @@ class Start:
             return web.json_response({"ok": False})
         return web.json_response({"ok": code < 500 and code != 404, "frame": may_frame(head, me)})
 
+    async def card(self, request):
+        """Meldet den Benutzer bei der JDownloader-App an: von App zu App mit seinem Zugang, der Browser bekommt nur eine Einmal-Karte."""
+        s = self.session(request)
+        slug = str((await request.json()).get("slug") or "")
+        if not re.fullmatch(r"(?:[0-9a-f]{8}|local)_jdownloader2_webui", slug):
+            raise ValueError("Unbekannte App")
+        try:
+            async with self.http.post(f"http://{os.environ.get('RPS_JD') or slug.replace('_', '-') + ':9667'}/api/startkarte", headers={"Authorization": "Bearer " + await self.token(s)},
+                                      timeout=aiohttp.ClientTimeout(total=8), allow_redirects=False) as r:
+                j = await r.json() if r.status == 200 else {}
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, OSError):
+            j = {}
+        return web.json_response({"karte": str(j.get("karte") or "")})
+
     async def suggest(self, request):
         """Suchvorschläge von Google, dazu passende Webseiten. Der Server fragt, so sieht Google weder Cookies noch die Adresse des Geräts."""
         self.session(request)
@@ -841,6 +855,7 @@ class Start:
         r.add_get("/x/ws", self.socket)
         r.add_get("/x/suggest", self.suggest)
         r.add_get("/x/frame", self.framable)
+        r.add_post("/x/karte-fuer", self.card)
         r.add_get("/x/karten", self.sparsam.more)
         t = self.tube
         k = self.karte

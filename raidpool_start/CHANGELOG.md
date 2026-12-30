@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0
+- Medien: Bei Plex anmelden geht jetzt direkt in der Oberfläche, mit E-Mail und Passwort oder mit dem Handy per QR-Code. Es öffnet sich kein Fenster mehr
+- Darsteller haben eine eigene Seite mit Lebenslauf und allen Filmen und Serien. „Fehlt mir“ zeigt nur, was nicht in der Mediathek liegt
+- Titel außerhalb der Mediathek haben eine Seite mit Inhalt, Besetzung und Trailersuche
+- IMDb: Verweis bei jedem Film. Noten und Stimmen lassen sich als Administrator über das Konto unten in der Seitenleiste einschalten
+- JDownloader meldet dich still mit deinem Home-Assistant-Konto an (ab Version 26.09.1-41 der App)
+
 ## 0.23.3
 - Downloads: Die Umwege aus 0.23.1 und 0.23.2 sind wieder entfernt. Die Ursache lag in einem alten Hintergrunddienst im Browser, den die JDownloader-App ab 26.09.1-40 selbst entfernt
 
