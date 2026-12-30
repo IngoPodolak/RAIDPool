@@ -38,6 +38,18 @@ class Hud(c: Context, private val phone: Boolean) : View(c) {
             if (lanes) { val s = min(44 * u, (r.width() - 28 * u) / n.lanes.size); c.drawLine(r.left + 18 * u, r.top + 95 * u, r.right - 18 * u, r.top + 95 * u, Art.paint(0x33FFFFFF, u)); Art.lanes(c, n.lanes, r.centerX() - s * n.lanes.size / 2, r.top + 98 * u, s) }
             top = r.bottom + 10 * u; rail(c, a.right - g - 10 * u, top + 6 * u, 10 * u, min(a.height() * .42f, bottom - 90 * u - top), n, u)
         }
+        // Im Auto zeichnet die Vorlage die Abbiegekarte; hier bleibt die Reststrecke als Leiste, rechts neben den Kartentasten.
+        if (!phone && n?.next != null) rail(c, a.right - g - 88 * u, top + 70 * u, 11 * u, min(a.height() * .5f, bottom - 150 * u - top), n, u)
+        // Startkachel im Auto: nächstes Ziel mit Fahrzeit, auf der frei gezeichneten Karte (Vorlagen lassen hier keine eigene Kachel zu).
+        if (!phone && d.guide == null && d.options.isEmpty()) d.hint?.let { (p, route) ->
+            val home = p.name == "Zuhause"; val w = min(a.width() * .42f, 430 * u); val two = Ha.role("soc") != null; val h = (if (two) 150 else 104) * u; val r = RectF(a.left + g, top, a.left + g + w, top + h)
+            box(c, r, 28 * u); c.drawCircle(r.left + 44 * u, r.top + 44 * u, 27 * u, Art.paint(if (home) 0xFF1F6BFF.toInt() else 0xFF8C6BF0.toInt()))
+            icon(c, if (home) R.drawable.ic_home else R.drawable.ic_work, r.left + 30 * u, r.top + 30 * u, 28 * u, Color.WHITE)
+            c.drawText(if (home) "Nach Hause" else "Ins Büro", r.left + 86 * u, r.top + 38 * u, Art.text(ink, 24 * u)); c.drawText(fit(Units.time(route.seconds) + (if (route.delay >= 60) ", ${Units.time(route.delay.toDouble())} Stau" else if (route.live) ", freie Fahrt" else ""), Art.text(dim, 16 * u, false), w - 100 * u), r.left + 86 * u, r.top + 62 * u, Art.text(dim, 16 * u, false))
+            if (two) { val soc = Ha.role("soc")?.state?.toDoubleOrNull()?.toInt(); c.drawLine(r.left + 20 * u, r.top + 100 * u, r.right - 20 * u, r.top + 100 * u, Art.paint(if (dark) 0xFF2A313B.toInt() else 0xFFE3E7EE.toInt(), u))
+                icon(c, R.drawable.ic_car, r.left + 22 * u, r.top + 114 * u, 24 * u, dim); c.drawText(fit("Auto $soc %" + (Ha.after(route.length)?.let { ", bei Ankunft $it %" } ?: ""), Art.text(ink, 16 * u, false), w - 70 * u), r.left + 56 * u, r.top + 132 * u, Art.text(ink, 16 * u, false)) }
+            top = r.bottom + 10 * u
+        }
 
         val cam = d.cam
         if (cam != null) {
