@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0
+- Suche über alles: Fotos nach Inhalt („Hund am Strand“), Dokumente aus Paperless mit Textstelle, Filme und Serien, Termine und Mails in einem Feld
+- Neu: Sicherung. Eine Ampel zeigt, ob Dateien und Home Assistant gesichert sind, mit „Jetzt sichern“. Fehlt etwas, steht ein Hinweis auf der Startseite
+- Eigene Webseiten als Symbol anlegen, unter Apps und auf Wunsch in der Leiste
+- Startseite zeigt, was gerade läuft, mit Pause, Weiter und Lautstärke, dazu Fotos von heute vor einigen Jahren
+
 ## 0.17.0
 - Neu: Mail. Gmail lesen, suchen, ordnen, beantworten und schreiben, mit Anhängen und Labels. Verbunden wird es mit einem Knopf je Benutzer, die Mails bleiben bei Google. Nachrichten laufen ohne Skripte, Bilder aus dem Internet erst auf Wunsch
 - Neu: Kalender. Alle Kalender aus Home Assistant als Monat oder Woche, neue Termine eintragen und löschen

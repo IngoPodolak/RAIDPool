@@ -30,7 +30,7 @@ from past import Past
 from sparsam import Sparsam
 from tube import Tube
 
-VERSION = "0.17.0"
+VERSION = "0.18.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))

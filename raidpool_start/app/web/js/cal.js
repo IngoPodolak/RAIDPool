@@ -13,6 +13,8 @@ const range = async (a, z, fresh) => (await Promise.all(cals().filter((c) => sho
 export const agenda = { l: [] }; export const soon = async () => { if (!ha.ok || !cals().length) return; const a = mid(new Date()); const l = await range(a, plus(a, 3)); agenda.l = l; emit("facts"); };
 export const nextOnes = () => { const n = Date.now(), t = mid(new Date()); return agenda.l.filter((e) => e.e > n && (e.all ? e.s <= n || e.s < plus(t, 2) : e.s < plus(t, 2))).sort((x, y) => (x.all && x.s <= n ? 1 : 0) - (y.all && y.s <= n ? 1 : 0) || x.s - y.s); };
 export const whenText = (e) => { const t = mid(new Date()), d = Math.round((mid(e.s) - t) / DAY); const w = d <= 0 ? (e.all ? "Heute" : "") : d === 1 ? "Morgen" : e.s.toLocaleDateString("de-DE", { weekday: "short" }); return [w, e.all ? "" : hm(e.s)].filter(Boolean).join(" "); };
+/** Termine aus einem halben Jahr zurück bis ein Jahr voraus, für die Suche. */
+export const findEvents = async (t) => { if (!cals().length) return []; const a = mid(new Date()), w = t.toLowerCase().split(/\s+/).filter(Boolean), l = await range(plus(a, -180), plus(a, 365)); const hit = l.filter((e) => { const s = (e.n + " " + e.l).toLowerCase(); return w.every((y) => s.includes(y)); }); const n = Date.now(); return [...hit.filter((e) => e.e >= n), ...hit.filter((e) => e.e < n).reverse()].slice(0, 6); };
 bus.addEventListener("ready", () => setTimeout(soon, 1800)); setInterval(() => { if (!document.hidden) soon(); }, 6e5);
 
 const b = () => win("cal"), on = (e, d) => e.s < plus(d, 1) && e.e > d, by = (d) => K.ev.filter((e) => on(e, d));
