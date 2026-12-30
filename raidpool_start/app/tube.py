@@ -18,6 +18,7 @@ LOGIN = os.environ.get("RPS_YT_LOGIN", "https://accounts.google.com/o/oauth2/v2/
 REVOKE = os.environ.get("RPS_YT_REVOKE", "https://oauth2.googleapis.com/revoke")
 SCOPE = "https://www.googleapis.com/auth/youtube"   # lesen, dazu Videos in eigene Playlists legen
 GMAIL = "https://www.googleapis.com/auth/gmail.modify"
+PEOPLE = "https://www.googleapis.com/auth/contacts.readonly"   # nur lesen, für die Suche nach Personen
 VID = re.compile(r"[\w-]{11}")
 PAGES = ("home", "shorts", "subs", "hist", "lists", "list", "liked", "chan", "search")
 
@@ -65,7 +66,7 @@ class Tube:
         return self.users[k]
 
     def keep(self, u):
-        self.write(u["k"] + ".json", {k: v for k, v in u.items() if k in ("refresh", "name", "hist", "later", "queue", "mail", "addr")})
+        self.write(u["k"] + ".json", {k: v for k, v in u.items() if k in ("refresh", "name", "hist", "later", "queue", "mail", "people", "addr")})
 
     def setup(self):
         old = self.dir.parent / "youtube.key"   # aus 0.6.0
@@ -312,7 +313,7 @@ class Tube:
     async def info(self, request):
         s = self.app.session(request)
         u, a = await self.user(s), self.setup()
-        return web.json_response({"admin": s["boss"], "key": bool(a.get("key")), "app": bool(a.get("id")), "me": u.get("name") if u.get("refresh") else None, "mail": bool(u.get("mail")), "back": self.back_url()}, headers={"Cache-Control": "no-store"})
+        return web.json_response({"admin": s["boss"], "key": bool(a.get("key")), "app": bool(a.get("id")), "me": u.get("name") if u.get("refresh") else None, "mail": bool(u.get("mail")), "people": bool(u.get("people")), "back": self.back_url()}, headers={"Cache-Control": "no-store"})
 
     async def save(self, request):
         s = self.app.session(request)
@@ -328,8 +329,9 @@ class Tube:
             d = {"id": w.get("client_id", ""), "secret": w.get("client_secret", "")}
         if d.get("out"):
             t = u.pop("refresh", None)
-            for k in ("access", "until", "name", "mail", "addr", "labels"):
+            for k in ("access", "until", "name", "mail", "people", "addr", "labels"):
                 u.pop(k, None)
+            self.app.mail.books.pop(u["k"], None)
             self.keep(u)
             for k in [k for k in self.cache if u["k"] in k]:
                 del self.cache[k]
@@ -360,10 +362,11 @@ class Tube:
     async def login(self, request):
         u, a = await self.user(self.app.session(request)), self.setup()
         mail = bool(request.query.get("mail") or u.get("mail"))   # eine neue Anmeldung soll Gmail nicht wieder verlieren
+        people = bool(request.query.get("people") or u.get("people"))
         if not a.get("id"):
             raise ValueError("Google ist auf diesem Server noch nicht eingerichtet")
         state = secrets.token_urlsafe(24)
-        r = web.HTTPFound(LOGIN + "?" + urlencode({"client_id": a["id"], "redirect_uri": self.back_url(), "response_type": "code", "scope": SCOPE + (" " + GMAIL if mail else ""), "include_granted_scopes": "true",
+        r = web.HTTPFound(LOGIN + "?" + urlencode({"client_id": a["id"], "redirect_uri": self.back_url(), "response_type": "code", "scope": SCOPE + (" " + GMAIL if mail else "") + (" " + PEOPLE if people else ""), "include_granted_scopes": "true",
                                                   "access_type": "offline", "prompt": "select_account consent", "state": state}))
         r.set_cookie("rps_yt", state, path="/x/google", max_age=900, httponly=True, secure=self.app.secure, samesite="Lax")
         raise r
@@ -387,6 +390,8 @@ class Tube:
                 else:
                     u["refresh"], u["access"], u["until"] = d["refresh_token"], d["access_token"], time.time() + int(d.get("expires_in", 3000))
                     u["mail"] = GMAIL in d.get("scope", "").split()
+                    u["people"] = PEOPLE in d.get("scope", "").split()
+                    self.app.mail.books.pop(u["k"], None)
                     u.pop("addr", None)
                     u.pop("labels", None)
                     try:

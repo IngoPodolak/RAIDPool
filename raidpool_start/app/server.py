@@ -31,7 +31,7 @@ from past import Past
 from sparsam import Sparsam
 from tube import Tube
 
-VERSION = "0.25.0"
+VERSION = "0.26.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -894,6 +894,7 @@ class Start:
         g = self.mail
         r.add_get("/x/mail", g.list)
         r.add_post("/x/mail", g.change)
+        r.add_get("/x/people", g.people)
         r.add_get("/x/mail/state", g.state)
         r.add_post("/x/mail/send", g.send)
         r.add_get("/x/mail/t/{id}", g.thread)

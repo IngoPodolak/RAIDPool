@@ -290,3 +290,4 @@ body .win.fix.tile2,body:not(.open) .win.fix{background:none;box-shadow:none}.fi
 .yq-l{max-width:900px;margin:0 auto}.yq-l header{padding-bottom:16px}.yq-l header>b{font-size:21px}.yq-l ol{gap:5px}.yq-l .yq-p>span:first-child{width:150px;border-radius:14px}.yq-l .yq-p b{font-size:15.5px}.yq-l .yq-h{height:70px;width:40px}.small .yq-l .yq-p>span:first-child{width:104px}
 .yq-n{margin-left:auto;font-style:normal;font-size:12px;font-weight:700;background:#ff4e45;color:#fff;border-radius:10px;padding:1px 8px}.yq-n:empty{display:none}.yt-c>span i.yq-a{right:auto;left:8px}.yt-c>span i.yq-a.in{opacity:1}
 .tools .rb.cc-on{background:#ffffff33;box-shadow:inset 0 -3px 0 #ff4e45}
+.rw>img.pers{border-radius:50%;object-fit:cover}

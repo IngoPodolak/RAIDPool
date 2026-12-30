@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.0
+- Die Suche findet Personen (Home Assistant, Immich, Absender aus Gmail und auf Wunsch Google-Kontakte), Alben aus Immich sowie Tags, Korrespondenten und Dokumenttypen aus Paperless.
+- Personen, Alben und Dokumente stehen jetzt weiter oben. Bei Personen öffnet ein Klick die Auswahl: Fotos, Karte, Mail, Anrufen.
+- Auch direkt nach dem Öffnen der Seite sucht sie in allen Programmen.
+
 ## 0.25.0
 - YouTube hat eine Warteschlange: Videos einreihen, umsortieren und überspringen. Fertig gesehene fallen von selbst heraus.
 - Ganze Playlists lassen sich auf einmal einreihen.

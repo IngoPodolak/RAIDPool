@@ -13,6 +13,7 @@ import aiohttp
 from aiohttp import web
 
 API = os.environ.get("RPS_GMAIL", "https://gmail.googleapis.com/gmail/v1/users/me/")
+PEOPLE = os.environ.get("RPS_PEOPLE", "https://people.googleapis.com/v1/people/me/connections")
 SCOPE = "https://www.googleapis.com/auth/gmail.modify"   # lesen, ordnen, senden; endgültig löschen gehört nicht dazu
 ID = re.compile(r"[0-9a-zA-Z_-]{6,40}")
 BOXES = {"INBOX", "UNREAD", "STARRED", "SENT", "DRAFT", "SPAM", "TRASH", "IMPORTANT", "ALL"}
@@ -56,7 +57,7 @@ def clean(s):
 
 class Mail:
     def __init__(self, app):
-        self.app, self.seen = app, {}
+        self.app, self.seen, self.books = app, {}, {}
 
     async def me(self, request):
         s = self.app.session(request)
@@ -105,6 +106,58 @@ class Mail:
             self.seen.pop(next(iter(self.seen)))
         self.seen[k] = (t.get("historyId"), row)
         return row
+
+    async def contacts(self, u):
+        """Google-Kontakte, je Benutzer eine Stunde gemerkt."""
+        hit = self.books.get(u["k"])
+        if hit and time.time() - hit[0] < 3600:
+            return hit[1]
+        t, out, page = await self.app.tube.token(u), [], ""
+        for _ in range(10):
+            p = {"personFields": "names,emailAddresses,phoneNumbers,photos,organizations", "pageSize": "1000"} | ({"pageToken": page} if page else {})
+            async with self.app.http.get(PEOPLE, params=p, headers={"Authorization": "Bearer " + str(t)}, timeout=aiohttp.ClientTimeout(total=20)) as r:
+                d = await r.json(content_type=None)
+            if r.status != 200:
+                why = str((d or {}).get("error", {}).get("message", ""))
+                raise ValueError("Die „People API“ ist im Google-Projekt noch nicht eingeschaltet" if "has not been used" in why or "disabled" in why else "Google gibt die Kontakte gerade nicht heraus")
+            for c in d.get("connections", []):
+                first = lambda k, f: next((x[f] for x in c.get(k, []) if x.get(f)), "")  # noqa: E731,B023
+                pic = next((x["url"] for x in c.get("photos", []) if x.get("url") and not x.get("default")), "")
+                row = {"n": first("names", "displayName") or first("organizations", "name"), "mail": first("emailAddresses", "value"), "tel": first("phoneNumbers", "value"), "org": first("organizations", "name"), "pic": bool(pic)}
+                if row["n"] or row["mail"]:
+                    out.append(row)
+            page = d.get("nextPageToken", "")
+            if not page:
+                break
+        self.books[u["k"]] = (time.time(), out)
+        return out
+
+    async def people(self, request):
+        """Personen für die Suche: Google-Kontakte und alle, mit denen man Mails schreibt."""
+        u, q = await self.app.tube.user(self.app.session(request)), " ".join(request.query.get("q", "").split())[:80]
+        words, out, note = q.casefold().split(), {}, ""
+        if not words or not u.get("refresh"):
+            return web.json_response({"list": []})
+        fits = lambda *t: all(w in " ".join(t).casefold() for w in words)  # noqa: E731
+        if u.get("people"):
+            try:
+                for c in await self.contacts(u):
+                    if fits(c["n"], c["mail"], c["org"], c["tel"].replace(" ", "")):
+                        out[c["mail"].lower() or c["n"]] = {k: c[k] for k in ("n", "mail", "tel", "org")} | {"src": "Kontakt"}
+            except ValueError as e:
+                note = str(e)
+        if u.get("mail") and len(out) < 6:
+            safe = re.sub(r'[^\w@.+ -]', " ", q).strip()
+            try:
+                d = await self.call(u, "messages", params=[("q", f"from:({safe}) -in:spam -in:trash"), ("maxResults", "12")]) if safe else {}
+                got = await asyncio.gather(*[self.call(u, "messages/" + m["id"], params=[("format", "metadata"), ("metadataHeaders", "From")]) for m in d.get("messages", [])], return_exceptions=True)
+                for m in got:
+                    n, a = parseaddr(head(m.get("payload", {}), "from")) if isinstance(m, dict) else ("", "")
+                    if a and a.lower() not in out and fits(n, a):
+                        out[a.lower()] = {"n": n or a, "mail": a, "tel": "", "org": "", "src": "Aus deinen Mails"}
+            except ValueError:
+                pass
+        return web.json_response({"list": list(out.values())[:12], "note": note}, headers={"Cache-Control": "no-store"})
 
     async def list(self, request):
         u, q = await self.me(request), request.query
