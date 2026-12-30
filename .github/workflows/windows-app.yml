@@ -76,6 +76,14 @@ jobs:
           name: Testbilder-Startseite
           path: testbilder
 
+      - name: Testbilder ansehen (nur Test-Zweige)
+        if: always() && github.ref != 'refs/heads/main'
+        shell: pwsh
+        run: |
+          cd testbilder; git init -q -b testbilder-windows; git add -A
+          git -c user.name=Test -c user.email=noreply@github.com commit -qm "Testbilder"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" testbilder-windows
+
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
