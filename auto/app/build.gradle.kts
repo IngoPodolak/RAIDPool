@@ -35,6 +35,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
             signingConfig = if (System.getenv("RP_KEYSTORE") != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -43,6 +43,13 @@ jobs:
         if: always()
         with: { name: Vorschau, path: auto/app/build/preview, if-no-files-found: ignore }
 
+      - name: Ablage im Zweig auto-ablage
+        if: always()
+        run: |
+          mkdir -p /tmp/a && cp -r $GITHUB_WORKSPACE/out $GITHUB_WORKSPACE/auto/app/build/preview /tmp/a/ 2>/dev/null; cd /tmp/a && find . -name '*.aab' -delete
+          git init -q -b x . && git -c user.name=ci -c user.email=ci@example.com add -A && git -c user.name=ci -c user.email=ci@example.com commit -qm "Ablage" 
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" x:refs/heads/auto-ablage
+
   emulator:
     runs-on: ubuntu-latest
     steps:
@@ -66,3 +73,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: Emulator, path: auto/shots, if-no-files-found: ignore }
+      - name: Ablage im Zweig auto-ablage-emulator
+        if: always()
+        run: |
+          mkdir -p /tmp/a && cp -r $GITHUB_WORKSPACE/auto/shots /tmp/a/ 2>/dev/null; cd /tmp/a && find . -name '*.aab' -delete
+          git init -q -b x . && git -c user.name=ci -c user.email=ci@example.com add -A && git -c user.name=ci -c user.email=ci@example.com commit -qm "Ablage" 
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" x:refs/heads/auto-ablage-emulator
