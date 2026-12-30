@@ -36,7 +36,7 @@ class DriveActivity : Ui(), Drive.View {
     private lateinit var root: FrameLayout; private lateinit var host: MapHost
     private lateinit var upper: FrameLayout; private lateinit var fabs: LinearLayout; private lateinit var lower: FrameLayout; private lateinit var page: FrameLayout; private lateinit var bar: FrameLayout; private lateinit var middle: View
     private var needle: View? = null; private var eta: TextView? = null; private var rest: TextView? = null
-    private var top = 0; private var foot = 0; private var drawn = ""; private var skinned = ""
+    private var head = 0; private var foot = 0; private var drawn = ""; private var skinned = ""
     private var tab = 0; private var finding = false; private var want = ""
     private var place: Place? = null; private var about: About? = null
     private var near: Near.Sort? = null; private var hits: List<Place>? = null
@@ -54,7 +54,7 @@ class DriveActivity : Ui(), Drive.View {
         host.moved = { needle?.rotation = -host.bearing.toFloat(); val f = "${host.follow}"; if (f != followed) { followed = f; root.post { fit() } } }
         host.held = { p -> open(Place("Punkt auf der Karte", "", p)) }
         host.tapped = { p -> if (Drive.guide == null && near == null && stopSort == null || p != null) { if (p != null) open(p) else if (place != null) shut() } }
-        root.setOnApplyWindowInsetsListener { _, i -> val n = insets(i); val was = top to foot; top = n[0]; foot = n[1]; page.setPadding(0, 0, 0, if (n[2] > n[1]) n[2] else 0); if (was != top to foot) { drawn = ""; root.post { changed() } }; i }
+        root.setOnApplyWindowInsetsListener { _, i -> val n = insets(i); val was = head to foot; head = n[0]; foot = n[1]; page.setPadding(0, 0, 0, if (n[2] > n[1]) n[2] else 0); if (was != head to foot) { drawn = ""; root.post { changed() } }; i }
         for (v in listOf(upper, lower)) v.addOnLayoutChangeListener { _, _, a, _, z, _, oa, _, oz -> if (z - a != oz - oa) root.post { fit() } }
         root.addOnLayoutChangeListener { _, l, t, r, bo, ol, ot, or, ob -> if (r - l != or - ol || bo - t != ob - ot) root.post { drawn = ""; changed() } }
         setContentView(root); window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -112,9 +112,10 @@ class DriveActivity : Ui(), Drive.View {
     private fun clock(s: Double) = Instant.now().plusSeconds(s.toLong()).atZone(ZoneId.systemDefault()).let { "%02d:%02d".format(it.hour, it.minute) }
 
     private fun draw(m: Mode, same: Boolean) {
+        if (m != Mode.FIND && page.findFocus() != null) keys(false)
         eta = null; rest = null; val was = (page.getChildAt(0) as? ScrollView)?.scrollY ?: 0
         for (v in listOf(upper, fabs, lower, bar)) v.removeAllViews(); page.removeAllViews(); page.visibility = View.GONE
-        root.setBackgroundColor(bg); upper.setPadding(px(14), top + px(8), px(14), 0)
+        root.setBackgroundColor(bg); upper.setPadding(px(14), head + px(8), px(14), 0)
         middle.background = shape(card, px(25).toFloat())
         when (m) {
             Mode.START -> start(); Mode.NEAR -> if (stopSort != null) haltSheet() else nearSheet(); Mode.PLACE -> placeSheet(place!!); Mode.ROUTE -> routeSheet(); Mode.NAV -> navSheet()
@@ -126,13 +127,13 @@ class DriveActivity : Ui(), Drive.View {
     }
     /** Freie Kartenfläche an Karte und Anzeigen melden, runde Tasten danebenlegen. */
     private fun fit() {
-        val v = host.view; if (v.width == 0) return; val m = mode(); val hi = if (m == Mode.START || m == Mode.ROUTE) upper.height else top; val lo = if (lower.childCount > 0) lower.height else foot
+        val v = host.view; if (v.width == 0) return; val m = mode(); val hi = if (m == Mode.START || m == Mode.ROUTE) upper.height else head; val lo = if (lower.childCount > 0) lower.height else foot
         val nav = Drive.guide != null; val r = Rect(0, hi, v.width, maxOf(hi + px(120), v.height - lo)); if (r != host.hud.area) host.area(r)
         (fabs.layoutParams as FrameLayout.LayoutParams).run { val t = hi + px(if (nav) 176 else 12); val e = px(if (nav) 38 else 14); if (topMargin != t || marginEnd != e) { topMargin = t; marginEnd = e; fabs.layoutParams = this } }
         (middle.layoutParams as FrameLayout.LayoutParams).run { val b = lo + px(if (nav) 78 else 12); if (bottomMargin != b) { bottomMargin = b; marginEnd = px(14); middle.layoutParams = this } }
         middle.visibility = if (!host.follow && (m == Mode.START || m == Mode.NAV) && !(nav && Store.look == Look.ROUTE && Drive.others.isNotEmpty())) View.VISIBLE else View.GONE
     }
-    private fun full(v: View, tabs: Boolean): ScrollView { page.setBackgroundColor(bg); page.visibility = View.VISIBLE; page.isClickable = true; val s = scroll(v.apply { setPadding(px(18), top + px(16), px(18), foot + px(if (tabs) 116 else 20)) }); page.addView(s, FrameLayout.LayoutParams(-1, -1)); return s }
+    private fun full(v: View, tabs: Boolean): ScrollView { page.setBackgroundColor(bg); page.visibility = View.VISIBLE; page.isClickable = true; val s = scroll(v.apply { setPadding(px(18), head + px(16), px(18), foot + px(if (tabs) 116 else 20)) }); page.addView(s, FrameLayout.LayoutParams(-1, -1)); return s }
     private fun tabs() { val l = listOf("Karte" to R.drawable.ic_map, "Haus" to R.drawable.ic_home, "Musik" to R.drawable.ic_music, "Gemerkt" to R.drawable.ic_bookmark)
         bar.setPadding(px(14), 0, px(14), foot + px(12)); bar.addView(row(*l.mapIndexed { i, (n, id) -> val c = if (i == tab) acc else dim; col(icon(id, 24, c), text(n, 12f, true, c).lp(-2, t = 3)).apply { gravity = Gravity.CENTER; tap(30) { if (tab == i && i == 0) host.center() else go(i) } }.fill(h = -1) }.toTypedArray()).apply { on(card, 34, 8); pad(8, 0) }, FrameLayout.LayoutParams(-1, px(68))) }
     private fun panel(v: LinearLayout) { val s = scroll(v.pad(20, 9, 20, 0), (root.height * .62).toInt().coerceAtLeast(px(300))).apply { background = GradientDrawable().apply { setColor(card); val r = px(30).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }; elevation = px(12).toFloat(); isClickable = true }; v.setPadding(px(20), px(16), px(20), foot + px(18)); lower.addView(s, FrameLayout.LayoutParams(-1, -2)) }

@@ -12,7 +12,7 @@ class Halt(val place: Place, val meters: Double, val seconds: Double, val extraM
 /** Zwischenstopps nahe der Route: die nächsten drei mit Entfernung und Umweg. */
 object Stops {
     enum class What { WC_FREE, WC_PAID, REST, SERVICE, BRAND, FOOD, MARKET, FUEL, CHARGE }
-    class Sort(val id: String, val name: String, val sub: String, val icon: Int, val color: Int, val what: What, val re: String = "")
+    class Sort(val id: String, val name: String, val sub: String, val icon: Int, val color: Int, val what: What, val re: String = "") { val beside get() = what in setOf(What.WC_FREE, What.WC_PAID, What.REST, What.SERVICE) }
     val WC = listOf(
         Sort("wc0", "WC kostenlos", "Rastplätze mit WC, Autohöfe", R.drawable.ic_wc, TEAL, What.WC_FREE),
         Sort("wc1", "WC kostenpflichtig", "Rasthöfe mit Tankstelle oder Restaurant", R.drawable.ic_wc_paid, BLUE, What.WC_PAID),
@@ -64,18 +64,17 @@ object Stops {
 
     /** Die nächsten [count] Halte ab Meter [m] der Route. Blockiert, nicht im Hauptthread rufen. */
     fun find(s: Sort, r: Route, m: Double, count: Int = 3): List<Halt> {
-        var a = m + 300; var out = emptyList<Halt>(); var step = 60000.0; var tries = 0
+        var a = m + 300; var out = emptyList<Halt>(); var wide = emptyList<Halt>(); var step = 60000.0; var tries = 0
         while (a < r.length - 200 && out.size < count && tries++ < 3) {
             val b = minOf(a + step, r.length)
             val l = parse(Net.overpass("[out:json][timeout:25];(" + query(s, "(around:${reach(s.what)},${line(r, a, b)})") + ");out tags center 250;"), s)
             val near = l.map { it to r.near(it.at, a, b).first }.filter { it.second > m + 300 }.sortedBy { it.second }
-            for (part in near.chunked(12)) { if (out.size >= count) break; out = out + measure(r, m, part).filter { good(it, s) } }
+            for (part in near.chunked(12)) { if (out.size >= count) break; val h = measure(r, m, part).filter { it.open?.first != false }; out = out + h.filter { it.extraSeconds <= 300 }; wide = wide + h.filter { it.extraSeconds > 300 && it.extraSeconds <= if (s.beside) 420 else 900 } }
             a = b; step *= 2
         }
-        return out.sortedBy { it.seconds }.take(count)
+        // Erst was fast auf dem Weg liegt; nur wenn das nicht reicht, auch weitere Umwege
+        return (out.sortedBy { it.seconds }.take(count).let { it + wide.sortedBy { x -> x.extraSeconds }.take(count - it.size) }).sortedBy { it.seconds }
     }
-    /** Nah an der Strecke heißt: kleiner Umweg. Raststätten der Gegenseite fallen damit heraus. */
-    private fun good(h: Halt, s: Sort) = h.open?.first != false && h.extraSeconds <= if (s.what in setOf(What.WC_FREE, What.WC_PAID, What.REST, What.SERVICE)) 300 else 600
     private fun line(r: Route, a: Double, b: Double): String { val n = ((b - a) / 700).toInt().coerceIn(1, 170); return (0..n).joinToString(",") { val p = r.at(a + (b - a) * it / n); "%.4f,%.4f".format(Locale.US, p.lat, p.lon) } }
 
     private const val TABLE = "https://routing.openstreetmap.de/routed-car/table/v1/driving/"

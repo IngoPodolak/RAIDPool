@@ -15,7 +15,7 @@ object Near {
         Sort("Tanken", R.drawable.ic_fuel, 0xFFE5473F.toInt(), listOf("[amenity=fuel]")),
         Sort("Kaffee", R.drawable.ic_coffee, 0xFF9A6A43.toInt(), listOf("[amenity=cafe][name]")),
     )
-    fun color(icon: Int) = ALL.firstOrNull { it.icon == icon }?.color ?: 0xFF5D6875.toInt()
+    fun color(icon: Int) = ALL.firstOrNull { it.icon == icon }?.color ?: (Stops.WC + Stops.FOOD + Stops.MARKET).firstOrNull { it.icon == icon }?.color ?: 0xFF5D6875.toInt()
 
     /** Unterwegs entlang der nächsten 60 km der Route, sonst im Umkreis. */
     fun find(s: Sort, at: P, r: Route?, m: Double): List<Place> {

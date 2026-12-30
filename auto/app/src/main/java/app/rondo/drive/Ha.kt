@@ -23,6 +23,8 @@ object Ha {
     @Volatile var states: Map<String, Entity> = emptyMap(); private set
     @Volatile var error = ""; private set
 
+    /** Nur für Bildschirmtests. */
+    fun demo(l: List<Entity>) { states = l.associateBy { it.id }; error = "" }
     val ready get() = Store.haUrl.isNotEmpty() && Store.haToken.isNotEmpty()
     fun norm(u: String) = u.trim().trimEnd('/').let { if (it.startsWith("http", true)) it else "https://$it" }
     private fun enc(x: String) = java.net.URLEncoder.encode(x, "UTF-8")

@@ -10,10 +10,10 @@ import android.widget.FrameLayout
 
 /** Einstellungen: Übersicht mit Unterseiten. */
 class SetupActivity : Ui() {
-    private lateinit var root: FrameLayout; private var url = ""; private var top = 0; private var foot = 0; private var direct = false
+    private lateinit var root: FrameLayout; private var url = ""; private var head = 0; private var foot = 0; private var direct = false
     private var at = ""
     override fun onCreate(b: Bundle?) { super.onCreate(b); edge(); root = FrameLayout(this); setContentView(root); at = b?.getString("at") ?: intent.getStringExtra("page") ?: ""; direct = at.isNotEmpty()
-        root.setOnApplyWindowInsetsListener { _, i -> val n = insets(i); top = n[0]; foot = n[2]; draw(true); i }; draw(); if (Ha.ready) Drive.back { Ha.refresh(); Drive.ui { draw(true) } } }
+        root.setOnApplyWindowInsetsListener { _, i -> val n = insets(i); head = n[0]; foot = n[2]; draw(true); i }; draw(); if (Ha.ready) Drive.back { Ha.refresh(); Drive.ui { draw(true) } } }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putString("at", at) }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); draw(true) }
     @Deprecated("alt") override fun onBackPressed() { if (at.isEmpty() || direct) finish() else go("") }
@@ -23,7 +23,7 @@ class SetupActivity : Ui() {
         if (isFinishing) return; colors(); val was = if (keep) (root.getChildAt(0)?.scrollY ?: 0) else 0; root.removeAllViews(); root.setBackgroundColor(bg)
         val t = mapOf("" to "Einstellungen", "aussehen" to "Aussehen", "ansagen" to "Ansagen", "routen" to "Routen", "blitzer" to "Blitzer", "haus" to "Haus", "laden" to "Laden", "freunde" to "Freunde", "musik" to "Musik und Podcasts", "konten" to "Konten", "app" to "Über die App")[at] ?: "Einstellungen"
         val body = when (at) { "aussehen" -> looks(); "ansagen" -> voice(); "routen" -> routes(); "blitzer" -> cams(); "haus" -> house(); "laden" -> charge(); "freunde" -> people(); "musik" -> music(); "konten" -> accounts(); "app" -> about(); else -> menu() }
-        val s = scroll(col(row(icon(R.drawable.ic_back, 25).lp(48, 48).pad(12).apply { contentDescription = "Zurück"; tap(24) { @Suppress("DEPRECATION") onBackPressed() } }, text(t, 28f, true, lines = 1).fill(4)).lp(b = 6), *body.filterNotNull().toTypedArray()).apply { setPadding(px(18), top + px(10), px(18), foot + px(24)) }); root.addView(s, FrameLayout.LayoutParams(-1, -1)); s.post { s.scrollY = was }
+        val s = scroll(col(row(icon(R.drawable.ic_back, 25).lp(48, 48).pad(12).apply { contentDescription = "Zurück"; tap(24) { @Suppress("DEPRECATION") onBackPressed() } }, text(t, 28f, true, lines = 1).fill(4)).lp(b = 6), *body.filterNotNull().toTypedArray()).apply { setPadding(px(18), head + px(10), px(18), foot + px(24)) }); root.addView(s, FrameLayout.LayoutParams(-1, -1)); s.post { s.scrollY = was }
     }
     private fun note(s: String) = text(s, 14f, false, dim).lp(l = 6, t = 10, r = 6)
     private fun sum(s: String, id: Int, t: String, c: Int, p: String) = line(id, t, s, c, go()) { go(p) }

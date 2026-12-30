@@ -194,7 +194,7 @@ object Drive {
     /** Nur für Tests und die Vorschau: Zustand ohne Netz setzen. */
     fun offer(l: List<Route>, to: Place, f: Fix) { fix = f; target = to; options = l; pick = 0; fresh++; tell() }
     fun place(f: Fix, h: Pair<Place, Route>?) { fix = f; hint = h; tell() }
-    fun demo(r: Route, to: Place, f: Fix, code: String) { land = code; target = to; guide = Guide(r); fresh++; test = true; step(f) }
+    fun demo(r: Route, to: Place, f: Fix, code: String) { land = code; target = to; options = emptyList(); guide = Guide(r); fresh++; test = true; step(f) }
 }
 
 /** Sprachansagen: Musik wird leiser, danach wieder laut. */
