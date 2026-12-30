@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.1
+- Beim Wechsel des Hintergrunds wird nur noch das Bild getauscht. Fenster, Dashboards und eingebettete Programme bleiben stehen, wie sie sind.
+- Der neue Hintergrund blendet weich über, und die Glasflächen blenden mit.
+- Das Bild wird im Hintergrund vorbereitet, damit beim Wechsel nichts ruckelt.
+
 ## 0.24.0
 - Medien: Bei Plex anmelden geht jetzt direkt in der Oberfläche, mit E-Mail und Passwort oder mit dem Handy per QR-Code. Es öffnet sich kein Fenster mehr
 - Darsteller haben eine eigene Seite mit Lebenslauf und allen Filmen und Serien. „Fehlt mir“ zeigt nur, was nicht in der Mediathek liegt

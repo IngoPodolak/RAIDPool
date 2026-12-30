@@ -1,3 +1,4 @@
+@property --mx{syntax:"<percentage>";inherits:false;initial-value:100%}
 @font-face{font-family:Roboto;src:url(/roboto.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{--e:cubic-bezier(.65,0,.35,1);--r:28px;--ink:#fff;--m:#dcdee5;--ln:rgba(255,255,255,.17);--b:rgba(255,255,255,.12);--in:rgba(255,255,255,.085);--al:.46;--bl:26px;--page:#0b0f18;--t:rgba(22,24,28,var(--al));--wt:rgba(22,24,28,calc(var(--al)*.5 + .42));--fx:none;--sh:none;--ts:0 1px 8px rgba(0,0,0,.45);--off:#8d919b;color-scheme:dark}
 [data-d=liquid]{--t:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,.03) 45%,rgba(255,255,255,.08)),rgba(0,0,0,calc(var(--al)*.45));--b:rgba(0,0,0,.3);--m:#eceef3;--fx:none;--wt:linear-gradient(135deg,rgba(255,255,255,.1),transparent 45%),rgba(16,18,24,.6);--sh:inset 0 0 0 .5px rgba(255,255,255,.26),inset 1px 1px 1.5px rgba(255,255,255,.55),inset -1px -1px 1.5px rgba(255,255,255,.3),0 2px 8px rgba(0,0,0,.28);--ln:rgba(255,255,255,.2)}
@@ -279,3 +280,5 @@ body .win.fix.tile2,body:not(.open) .win.fix{background:none;box-shadow:none}.fi
 .px-lf .px-fi{flex:none}.px-lf .px-fi input{border:0;padding:0;margin:0;background:none;color:inherit;font:inherit}
 .px-lf .px-fi{display:flex;align-items:center;gap:10px;height:48px;border-radius:24px;padding:0 18px;background:var(--in);color:var(--m)}.px-lf .px-fi input{flex:1;min-width:0;height:100%;outline:0!important;box-shadow:none!important;color:var(--ink);border-radius:0}.px-lf .px-fi:focus-within{box-shadow:inset 0 0 0 2px #ffcf5a;outline:0}.px-lf .px-er{color:#ff9d92;font-size:14px;text-align:left}.px-t .px-im small{color:#15161a;opacity:.72}.px-wh .px-x+.m{margin-top:14px}
 .px-b.px-wh{padding-top:20px}
+/* Hintergrundwechsel: Glasflächen blenden mit (look.js, paint) */
+.bgf body:not(.open,.find,.side,.locked) .ice{background-image:linear-gradient(var(--it),var(--it)),-webkit-cross-fade(var(--ice0),var(--ice),var(--mx))!important}.bgf body:not(.open) .win:not(.pin),.bgf .win.tile2:not(.pin){background:var(--pane),-webkit-cross-fade(var(--ice0),var(--ice),var(--mx)) var(--ix,0) var(--iy,0)/100vw 100vh no-repeat}
