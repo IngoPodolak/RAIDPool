@@ -31,7 +31,7 @@ from past import Past
 from sparsam import Sparsam
 from tube import Tube
 
-VERSION = "0.24.2"
+VERSION = "0.25.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -903,6 +903,8 @@ class Start:
         r.add_get("/x/google/back", t.back)
         r.add_post("/x/tube/seen", t.seen)
         r.add_post("/x/tube/list", t.list)
+        r.add_get("/x/tube/queue", t.queue)
+        r.add_post("/x/tube/queue", t.queue)
         r.add_get("/x/icons", self.icon)
         r.add_get("/x/bg/{id}", self.paper_get)
         r.add_put("/x/bg", self.paper_put)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.0
+- YouTube hat eine Warteschlange: Videos einreihen, umsortieren und überspringen. Fertig gesehene fallen von selbst heraus.
+- Ganze Playlists lassen sich auf einmal einreihen.
+- Untertitel haben eine eigene Taste im Fensterkopf, auch im Vollbild (Taste C).
+
 ## 0.24.2
 - Leiste und Fenster stehen immer in der Mitte des Bildschirms, solange sie nicht von Hand anders aufgeteilt sind.
 - Ist am Rand etwas fixiert, wird das Fenster nur auf dieser Seite schmaler.

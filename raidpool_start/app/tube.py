@@ -65,7 +65,7 @@ class Tube:
         return self.users[k]
 
     def keep(self, u):
-        self.write(u["k"] + ".json", {k: v for k, v in u.items() if k in ("refresh", "name", "hist", "later", "mail", "addr")})
+        self.write(u["k"] + ".json", {k: v for k, v in u.items() if k in ("refresh", "name", "hist", "later", "queue", "mail", "addr")})
 
     def setup(self):
         old = self.dir.parent / "youtube.key"   # aus 0.6.0
@@ -283,6 +283,19 @@ class Tube:
         for k in ("lists:" + u["k"], f"list:{u['k']}:{ident}"):
             self.cache.pop(k, None)
         return web.json_response({"ok": True, "text": "Zur Playlist hinzugefügt"})
+
+    async def queue(self, request):
+        """Warteschlange des Benutzers: lesen, oder als Ganzes in neuer Reihenfolge ablegen."""
+        u = await self.user(self.app.session(request))
+        if request.method == "POST":
+            d, l, seen = await request.json(), [], set()
+            for x in (d.get("items") if isinstance(d, dict) and isinstance(d.get("items"), list) else [])[:300]:
+                if isinstance(x, dict) and VID.fullmatch(str(x.get("v", ""))) and x["v"] not in seen:
+                    seen.add(x["v"])
+                    l.append(self.row(x, {}) | {"pos": max(0, min(int(x.get("pos") or 0), 10 ** 6))})
+            u["queue"] = l
+            self.keep(u)
+        return web.json_response({"items": u.get("queue", [])})
 
     async def send(self, u, what, part, body):
         t = await self.token(u)
