@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.24.2
+- Leiste und Fenster stehen immer in der Mitte des Bildschirms, solange sie nicht von Hand anders aufgeteilt sind.
+- Ist am Rand etwas fixiert, wird das Fenster nur auf dieser Seite schmaler.
+
 ## 0.24.1
 - Beim Wechsel des Hintergrunds wird nur noch das Bild getauscht. Fenster, Dashboards und eingebettete Programme bleiben stehen, wie sie sind.
 - Der neue Hintergrund blendet weich über, und die Glasflächen blenden mit.
