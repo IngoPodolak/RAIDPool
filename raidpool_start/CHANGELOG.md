@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.1
+- Erkannten Film ändern: Sagt der Dateiname nichts aus, nimmt die Suche den Namen des Ordners oder den bisherigen Titel
+- Hinweistexte in kleinen Fenstern werden nicht mehr abgeschnitten
+
 ## 0.22.0
 - Medien: Jede Kachel hat Auswahlkreis, Abspielen, Stift und Drei-Punkte-Menü. Das Menü gibt es auch per Rechtsklick
 - Bearbeiten-Fenster mit Angaben, Schlagwörtern, Plakat, Hintergrund, Logo, Quadrat-Bild, Datei-Info und Erweitert. Eigene Bilder per Auswahl, Hineinziehen oder Adresse
