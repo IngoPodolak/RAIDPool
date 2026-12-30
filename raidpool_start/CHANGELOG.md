@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.27.0
+- „Dokumente“ zeigt alles aus Paperless: Posteingang, Korrespondenten, Dokumenttypen, Tags, Jahre und Scanverlauf, dazu die Suche im Text.
+- Ablagefläche: Dateien hineinziehen oder auswählen, Paperless liest sie ein. Der Fortschritt steht darunter. In einem Tag abgelegt, bekommt das Dokument ihn gleich mit.
+- Word, Excel und PowerPoint stehen in der Übersicht.
+
 ## 0.26.0
 - Die Suche findet Personen (Home Assistant, Immich, Absender aus Gmail und auf Wunsch Google-Kontakte), Alben aus Immich sowie Tags, Korrespondenten und Dokumenttypen aus Paperless.
 - Personen, Alben und Dokumente stehen jetzt weiter oben. Bei Personen öffnet ein Klick die Auswahl: Fotos, Karte, Mail, Anrufen.
