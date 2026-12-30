@@ -18,7 +18,8 @@ SHOWN = {"movie": ("genre", "decade", "resolution", "contentRating", "audioLangu
 SORTS = ("titleSort", "addedAt:desc", "year:desc", "originallyAvailableAt:desc", "audienceRating:desc", "duration", "duration:desc",
          "lastViewedAt:desc", "random")
 IMG = re.compile(r"/(?:library/(?:metadata|collections|sections)|playlists|:/resources)/[\w/.:-]+")
-FACE = re.compile(r"https://(?:(?:metadata-static|images?)\.plex\.tv|image\.tmdb\.org|assets\.fanart\.tv|artworks\.thetvdb\.com)/[\w/.%-]+")
+FACE = re.compile(r"https://(?:(?:metadata-static|images?)\.plex\.tv|image\.tmdb\.org|assets\.fanart\.tv|artworks\.thetvdb\.com|m\.media-amazon\.com)/[\w/.%@,+-]+")
+PROXY = "https://images.plex.tv/photo?"   # Bilddienst von Plex: die eigentliche Quelle steckt in „url“
 IDENT = "com.plexapp.plugins.library"
 
 
@@ -36,6 +37,12 @@ def _tags(m, key):
 def image_key(key):
     """Bild-Schlüssel „i:…“ → geprüfte Bildadresse für Plex."""
     p = key[2:]
+    if p.startswith(PROXY):
+        g = dict(urllib.parse.parse_qsl(p[len(PROXY):]))
+        src, w, h = g.get("url", ""), g.get("width", "400"), g.get("height", "600")
+        if ".." in src or not FACE.fullmatch(src) or not re.fullmatch(r"\d{1,4}", w) or not re.fullmatch(r"\d{1,4}", h):
+            raise ValueError("Kein Bild")
+        return PROXY + urllib.parse.urlencode({"height": h, "width": w, "minSize": 1, "upscale": 1, "url": src})
     if ".." in p or not (IMG.fullmatch(p.split("?")[0]) or FACE.fullmatch(p)):
         raise ValueError("Kein Bild")
     return p

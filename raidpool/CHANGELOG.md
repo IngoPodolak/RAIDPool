@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.56.125
+- Plex bearbeiten: Vorschläge für Plakat, Hintergrund, Logo und bei der Filmsuche zeigen ihre Bilder
+
 ## 0.56.124
 - Plex in „RAIDPool Start“ bearbeiten (nur Administratoren): Angaben, Schlagwörter, Plakat, Hintergrund, Logo und Quadrat-Bild ändern, zu Sammlungen und Wiedergabelisten hinzufügen, Sichtbarkeit festlegen und einen falsch erkannten Film oder eine Serie neu zuordnen
 

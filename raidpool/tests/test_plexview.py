@@ -39,6 +39,7 @@ print("ok")
 
 # ---------- Bearbeiten (plexedit.py)
 import base64
+import urllib.parse
 from nas import plexedit as D
 class Edit(Lib):
     sent, calls = [], []
@@ -69,4 +70,10 @@ for u in ("file:///etc/passwd", "http://max:geheim@example.com/a.jpg", "https://
 assert bad(D.picture, base64.b64encode(b"<svg>").decode()) and bad(D.picture, "kein base64!") and D.picture(base64.b64encode(b"\x89PNG\r\n\x1a\n12").decode()).startswith(b"\x89PNG")
 v.act({"do": "drop", "rk": "9"}, True); assert lib.sent[-1][:2] == ("DELETE", "/library/collections/9")
 assert bad(v.act, {"do": "query", "rk": "5"}, True) and bad(v.act, {"do": "__init__"}, True)
+X = "i:https://images.plex.tv/photo?height=336&width=225&minSize=1&upscale=1&url="
+q = lambda u: X + urllib.parse.quote(u, safe="")
+assert P.image_key(q("https://image.tmdb.org/t/p/original/a1.jpg")).endswith("url=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Foriginal%2Fa1.jpg")
+for u in ("http://192.168.1.10/a.jpg", "https://example.com/a.jpg", "https://image.tmdb.org/../a.jpg", "https://image.tmdb.org/a.jpg?x=1", "file:///etc/passwd", ""):
+    assert bad(P.image_key, q(u)), u
+assert bad(P.image_key, q("https://image.tmdb.org/a.jpg").replace("225", "225x"))
 print("ok bearbeiten")
