@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.1
+- Fenster mit Pinnnadel (Home Assistant) kennen jetzt drei Arten: als Fenster, fest auf dem Schreibtisch oder immer im Vordergrund. Nur im Vordergrund bleibt ihr Platz frei, und dann wird nur das Fenster schmaler, das direkt daneben liegt.
+- Andocken links und rechts ist immer die halbe Fläche. Für alles andere gibt es oben mehr Aufteilungen in zwei Reihen.
+- Der Pfeil zum Aufklappen dreht sich, ohne den Knopf daneben auf den Kopf zu stellen.
+- RAIDPool OS: Eigene Fenster sind bis in die Ecken rund, auch der Schatten.
+- YouTube: Einblendungen des Players bleiben auch dann außerhalb des Bildes, wenn das Format des Videos nicht zu erfahren ist oder das Fenster sehr groß ist.
+
 ## 0.35.0
 - RAIDPool OS: Eigene Programme öffnen sich als echte Fenster des Schreibtischs
 

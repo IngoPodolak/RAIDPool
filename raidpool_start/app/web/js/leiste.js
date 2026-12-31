@@ -1,6 +1,6 @@
 // Rechtsklick in der Leiste: Meldungen, andocken, gruppieren, anheften. Dazu die Zahl am Symbol, wenn es etwas Neues gibt
 import { $, esc, set, ha, allOf, bus, change, listen, service, ask, toast, emit } from "./core.js";
-import { VIEWS, open, close, minimize, isOpen, isFixed, setFix, dockTo, shot, arrange, now } from "./shell.js";
+import { VIEWS, open, close, minimize, isOpen, isFixed, isFront, setFix, dockTo, shot, arrange, now } from "./shell.js";
 import { facts } from "./server.js";
 import { menu } from "./tube.js";
 import { mail } from "./mail.js";
@@ -41,7 +41,7 @@ export const dockMenu = (el) => { const wide = innerWidth >= 860;
   if (id === "home") return at(el, [...(list.length ? list : [["Keine neuen Meldungen", "bell-check-outline", () => {}]]), N.length > 5 && [`Noch ${N.length - 5} weitere im Marktplatz und bei Zuhause`, "", () => {}], fresh.length && ["Alle als gelesen", "check-all", () => read("home")], "-", wide && S.length > 1 && ["Offene Fenster gruppieren", "group", () => add(S)], ["Leiste einstellen", "dock-bottom", () => open("settings", null, { tab: "dock" })]]);
   at(el, [...list, list.length && fresh.length && ["Als gelesen", "check-all", () => read(id)], list.length && "-",
     has && now() === id ? ["Ablegen", "minus", () => minimize(id)] : ["Öffnen", iconOf(id) || "open-in-app", () => open(id)],
-    ...(wide && VIEWS[id] ? [["Links andocken", "dock-left", () => dockTo(id, [0, 0, 0.5, 1])], ["Rechts andocken", "dock-right", () => dockTo(id, [0.5, 0, 0.5, 1])], ["Ganze Fläche", "dock-window", () => dockTo(id, "max")], VIEWS[id].fix && [isFixed(id) ? "Nicht mehr fixieren" : "Fixieren", isFixed(id) ? "pin-off" : "pin", () => setFix(id, !isFixed(id))], can && "-", can && ["Gruppieren mit …", "group", () => pickMate(el, id)], S.length > 1 && S.some((x) => x.id === id) && ["Offene Fenster gruppieren", "select-group", () => add(S)]] : []),
+    ...(wide && VIEWS[id] ? [["Links andocken", "dock-left", () => dockTo(id, [0, 0, 0.5, 1])], ["Rechts andocken", "dock-right", () => dockTo(id, [0.5, 0, 0.5, 1])], ["Ganze Fläche", "dock-window", () => dockTo(id, "max")], VIEWS[id].fix && [isFixed(id) ? "Wieder als Fenster" : "Auf dem Schreibtisch fixieren", isFixed(id) ? "pin-off" : "pin", () => setFix(id, !isFixed(id))], VIEWS[id].fix && (isFront(id) ? ["Nicht mehr im Vordergrund", "arrange-send-to-back", () => setFix(id, true, false)] : ["Immer im Vordergrund", "arrange-bring-to-front", () => setFix(id, true, true)]), can && "-", can && ["Gruppieren mit …", "group", () => pickMate(el, id)], S.length > 1 && S.some((x) => x.id === id) && ["Offene Fenster gruppieren", "select-group", () => add(S)]] : []),
     can && "-", can && (i >= 0 ? ["Von der Leiste lösen", "bookmark-off-outline", () => change({ dock: set.dock.filter((x) => x !== id) })] : ["An die Leiste anheften", "bookmark-outline", () => change({ dock: [...set.dock, id] })]), canMove(id, -1) && ["Nach links", "arrow-left", () => moveBy(id, -1)], canMove(id, 1) && ["Nach rechts", "arrow-right", () => moveBy(id, 1)],
     src && [quiet(id) ? "Meldungen einschalten" : "Meldungen stummschalten", quiet(id) ? "bell-outline" : "bell-off-outline", () => change({ mute: quiet(id) ? set.mute.filter((x) => x !== id) : [...(set.mute || []), id] })],
     has && "-", has && ["Schließen", "close", () => close(id)]]); };
