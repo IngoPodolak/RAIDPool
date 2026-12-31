@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.32.0
+## 0.32.1
 - RAIDPool OS: Programme wie Chrome gehören zum selben Fenstersystem wie die eigenen Fenster. Gleiche Auswahl der Aufteilungen, gleiche Plätze, Nachbarn gehen beim Ziehen einer Kante mit.
 - Eigene Fenster, Leiste und Menüs liegen dort auch vor Programmen.
 
