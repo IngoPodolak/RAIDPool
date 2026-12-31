@@ -4,6 +4,7 @@ import { VIEWS, open, close, minimize, isOpen, isFixed, setFix, dockTo, shot, ar
 import { facts } from "./server.js";
 import { menu } from "./tube.js";
 import { mail } from "./mail.js";
+import { watchDock, moveBy, canMove } from "./sortieren.js";
 export const groups = () => set.groups || [];
 let catalog = {}; export const setCatalog = (d) => { catalog = d; };
 const nameOf = (id) => catalog[id]?.[1] || VIEWS[id]?.n || id, iconOf = (id) => catalog[id]?.[0] || VIEWS[id]?.i;
@@ -31,7 +32,6 @@ export const openGroup = (k) => { const g = groups().find((x) => x.k === k); if 
 export const groupIcon = (g, ic) => `<button class="di grp" data-a="gopen" data-k="${esc(g.k)}" aria-label="${esc(g.n)}" style="--a:#5a6274;--z:#363c4a"><i>${g.w.slice(0, 4).map((x) => { const d = catalog[x.id] || []; return `<u style="--a:${d[2] || VIEWS[x.id]?.c || "#888"};--z:${d[3] || VIEWS[x.id]?.c || "#555"}">${ic(iconOf(x.id), 15)}</u>`; }).join("")}</i><em>${esc(g.n)}</em></button>`;
 
 // ---------- Menü
-const move = (id, d) => { const a = [...set.dock], i = a.indexOf(id), j = i + d; if (i < 0 || j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; change({ dock: a }); };
 const at = (el, items) => { const r = el.getBoundingClientRect(); menu({ clientX: r.left + r.width / 2 - 130, clientY: 0 }, items); const m = $("#dmenu"); m.classList.add("dkm"); m.style.top = "auto"; m.style.bottom = innerHeight - $("#dock").getBoundingClientRect().top + 34 + "px"; };
 const pickMate = (el, id) => at(el, Object.keys(catalog).filter((x) => x !== id && VIEWS[x]).map((x) => [esc(nameOf(x)), iconOf(x), () => { const w = two(id, x); arrange(w); return add(w); }]));
 export const dockMenu = (el) => { const wide = innerWidth >= 860;
@@ -42,11 +42,11 @@ export const dockMenu = (el) => { const wide = innerWidth >= 860;
   at(el, [...list, list.length && fresh.length && ["Als gelesen", "check-all", () => read(id)], list.length && "-",
     has && now() === id ? ["Ablegen", "minus", () => minimize(id)] : ["Öffnen", iconOf(id) || "open-in-app", () => open(id)],
     ...(wide && VIEWS[id] ? [["Links andocken", "dock-left", () => dockTo(id, [0, 0, 0.5, 1])], ["Rechts andocken", "dock-right", () => dockTo(id, [0.5, 0, 0.5, 1])], ["Ganze Fläche", "dock-window", () => dockTo(id, "max")], VIEWS[id].fix && [isFixed(id) ? "Nicht mehr fixieren" : "Fixieren", isFixed(id) ? "pin-off" : "pin", () => setFix(id, !isFixed(id))], can && "-", can && ["Gruppieren mit …", "group", () => pickMate(el, id)], S.length > 1 && S.some((x) => x.id === id) && ["Offene Fenster gruppieren", "select-group", () => add(S)]] : []),
-    can && "-", can && (i >= 0 ? ["Von der Leiste lösen", "bookmark-off-outline", () => change({ dock: set.dock.filter((x) => x !== id) })] : ["An die Leiste anheften", "bookmark-outline", () => change({ dock: [...set.dock, id] })]), i > 0 && ["Nach links", "arrow-left", () => move(id, -1)], i >= 0 && i < set.dock.length - 1 && ["Nach rechts", "arrow-right", () => move(id, 1)],
+    can && "-", can && (i >= 0 ? ["Von der Leiste lösen", "bookmark-off-outline", () => change({ dock: set.dock.filter((x) => x !== id) })] : ["An die Leiste anheften", "bookmark-outline", () => change({ dock: [...set.dock, id] })]), canMove(id, -1) && ["Nach links", "arrow-left", () => moveBy(id, -1)], canMove(id, 1) && ["Nach rechts", "arrow-right", () => moveBy(id, 1)],
     src && [quiet(id) ? "Meldungen einschalten" : "Meldungen stummschalten", quiet(id) ? "bell-outline" : "bell-off-outline", () => change({ mute: quiet(id) ? set.mute.filter((x) => x !== id) : [...(set.mute || []), id] })],
     has && "-", has && ["Schließen", "close", () => close(id)]]); };
 let hush = 0; const D = $("#dock"), hit = (e) => e.target.closest?.(".di");
 D.addEventListener("contextmenu", (e) => { e.preventDefault(); const b = hit(e); if (b && ha.me.in && Date.now() > hush) { hush = Date.now() + 700; dockMenu(b); } });
-// Langes Drücken auf dem Handy, auch dort, wo der Browser kein Rechtsklick-Ereignis schickt
-let lp; D.addEventListener("pointerdown", (e) => { const b = e.pointerType === "touch" && hit(e); if (!b) return; const x = e.clientX, y = e.clientY; lp = setTimeout(() => { if (ha.me.in && Date.now() > hush) { hush = Date.now() + 700; dockMenu(b); } }, 520); const mv = (m) => { if (Math.hypot(m.clientX - x, m.clientY - y) > 9) stop(); }, stop = () => { clearTimeout(lp); D.removeEventListener("pointermove", mv); }; D.addEventListener("pointermove", mv); addEventListener("pointerup", stop, { once: true }); addEventListener("pointercancel", stop, { once: true }); });
+// Greifen, verschieben und auf dem Handy langes Drücken: sortieren.js
+watchDock((b) => { if (ha.me.in && Date.now() > hush) { hush = Date.now() + 700; dockMenu(b); } });
 D.addEventListener("click", (e) => { if (e.detail && Date.now() < hush && e.pointerType === "touch") { e.stopPropagation(); e.preventDefault(); } }, true);

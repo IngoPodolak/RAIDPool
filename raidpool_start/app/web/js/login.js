@@ -17,5 +17,6 @@ const send = async (f) => { const b = $(".lb", f); b.disabled = true; b.classLis
 /** Zeigt oder verbirgt den Anmeldebildschirm. */
 export const gate = () => { const e = el(), want = ha.net === true && !ha.me.in && !!ha.me.ready; if (want === !e.hidden) return; document.body.classList.toggle("locked", want);
   if (want) { const h = location.hash; e.hidden = false; step = "pw"; draw(h === "#anmeldung-abgelaufen" ? "Die Anmeldung hat zu lange gedauert" : h === "#anmeldung-abgelehnt" ? "Home Assistant hat die Anmeldung abgelehnt" : ""); if (h.startsWith("#anmeldung")) history.replaceState(null, "", "/"); $("form", e).animate([{ opacity: 0, transform: "translateY(24px) scale(.96)" }, { opacity: 1, transform: "none" }], { duration: 700, easing: "cubic-bezier(.16,1,.3,1)" }); }
-  else e.firstElementChild.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(1.12)" }], { duration: 380, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }).finished.then(() => { e.hidden = true; e.innerHTML = ""; }, () => { e.hidden = true; }); };
+  else for (const x of ["#home", "#dock"]) $(x).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: 260, easing: "cubic-bezier(.3,0,.2,1)", fill: "backwards" });
+  if (!want) e.firstElementChild.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(1.04)" }], { duration: 420, easing: "cubic-bezier(.4,0,.6,1)", fill: "forwards" }).finished.then(() => { e.hidden = true; e.innerHTML = ""; }, () => { e.hidden = true; }); };
 bus.addEventListener("net", gate);
