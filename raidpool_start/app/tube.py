@@ -58,6 +58,7 @@ def chapters(text):
 class Tube:
     def __init__(self, app, folder):
         self.app, self.dir, self.cache, self.locks, self.users = app, folder, {}, {}, {}
+        self.asked = {}   # Anmeldungen, die ein anderer Browser zu Ende führt (nur auf dem eigenen Gerät, RAIDPool OS)
 
     # ------------------------------------------------------------ Ablage, nur für die App lesbar
     def read(self, name, default):
@@ -383,20 +384,21 @@ class Tube:
     async def info(self, request):
         s = self.app.session(request)
         u, a = await self.user(s), self.setup()
-        return web.json_response({"admin": s["boss"], "key": bool(a.get("key")), "app": bool(a.get("id")), "me": u.get("name") if u.get("refresh") else None, "mail": bool(u.get("mail")), "people": bool(u.get("people")), "back": self.back_url()}, headers={"Cache-Control": "no-store"})
+        return web.json_response({"admin": s["boss"], "key": bool(a.get("key")), "app": bool(a.get("id")), "me": u.get("name") if u.get("refresh") else None, "mail": bool(u.get("mail")), "people": bool(u.get("people")), "back": self.back_url(), "lacks": a.get("lacks") if a.get("id") and a.get("lacks") == a["id"] else ""}, headers={"Cache-Control": "no-store"})
 
     async def save(self, request):
         s = self.app.session(request)
         u, d, a = await self.user(s), await request.json(), self.setup()
         if ("id" in d or "key" in d or "file" in d) and not s["boss"]:
             raise ValueError("Das kann nur ein Administrator einrichten")
+        lacks = False
         if "file" in d:   # Datei client_secret_….json aus der Google Cloud Console
             w = d["file"].get("web") if isinstance(d["file"], dict) else None
             if not isinstance(w, dict):
                 raise ValueError("Das ist nicht die Datei einer „Webanwendung“ von Google")
-            if self.back_url() not in (w.get("redirect_uris") or []):
-                raise ValueError("In diesem Zugang fehlt die Weiterleitungsadresse " + self.back_url())
+            # Fehlt die Adresse dieses Geräts darin, lässt sie sich bei Google nachtragen. Die Datei bleibt gültig
             d = {"id": w.get("client_id", ""), "secret": w.get("client_secret", "")}
+            lacks = self.back_url() not in (w.get("redirect_uris") or [])
         if d.get("out"):
             t = u.pop("refresh", None)
             for k in ("access", "until", "name", "mail", "people", "addr", "labels"):
@@ -417,7 +419,7 @@ class Tube:
                 raise ValueError("Die Client-ID endet auf .apps.googleusercontent.com. Bitte prüfen.")
             if not re.fullmatch(r"[\w-]{10,100}", sec):
                 raise ValueError("Das sieht nicht nach einem Clientschlüssel aus")
-            self.write("app.json", {**a, "id": cid, "secret": sec})
+            self.write("app.json", {**a, "id": cid, "secret": sec, "lacks": cid if lacks else ""})
         elif "key" in d:
             key = str(d["key"]).strip()
             if key and not re.fullmatch(r"[\w-]{20,80}", key):
@@ -430,7 +432,8 @@ class Tube:
         return web.json_response({"ok": True})
 
     async def login(self, request):
-        u, a = await self.user(self.app.session(request)), self.setup()
+        s = self.app.session(request)
+        u, a = await self.user(s), self.setup()
         mail = bool(request.query.get("mail") or u.get("mail"))   # eine neue Anmeldung soll Gmail nicht wieder verlieren
         people = bool(request.query.get("people") or u.get("people"))
         if not a.get("id"):
@@ -438,13 +441,22 @@ class Tube:
         state = secrets.token_urlsafe(24)
         r = web.HTTPFound(LOGIN + "?" + urlencode({"client_id": a["id"], "redirect_uri": self.back_url(), "response_type": "code", "scope": SCOPE + (" " + GMAIL if mail else "") + (" " + PEOPLE if people else ""), "include_granted_scopes": "true",
                                                   "access_type": "offline", "prompt": "select_account consent", "state": state}))
+        if getattr(self.app, "apart", False) and request.query.get("ask"):   # Google lehnt Fenster wie das der Startseite ab, dort übernimmt Chrome
+            self.asked = {k: v for k, v in self.asked.items() if v[1] > time.time() - 900}
+            self.asked[state] = (s, time.time())
+            return web.json_response({"url": r.location}, headers={"Cache-Control": "no-store"})
         r.set_cookie("rps_yt", state, path="/x/google", max_age=900, httponly=True, secure=self.app.secure, samesite="Lax")
         raise r
 
     async def back(self, request):
         want, state = request.cookies.get("rps_yt", ""), request.query.get("state", "")
         text, ok = "Die Anmeldung ist abgelaufen. Bitte noch einmal versuchen.", False
-        u = await self.user(self.app.session(request))
+        far = self.asked.pop(state, None)
+        if far and far[1] > time.time() - 900:
+            want = state
+        else:
+            far = None
+        u = await self.user(far[0] if far else self.app.session(request))
         if want and secrets.compare_digest(want.encode(), state.encode()):
             if request.query.get("error"):
                 text = "Du hast die Anmeldung abgebrochen."
@@ -472,9 +484,11 @@ class Tube:
                         u.pop("refresh")
                         text = str(e)
                     self.keep(u)
+                    if far:
+                        self.app.tresor.job = asyncio.ensure_future(self.app.tresor.quiet(far[0]))
         r = web.Response(content_type="text/html", text=f"""<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Google</title>
 <style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f18;color:#fff;font:18px/1.5 Roboto,system-ui,sans-serif;text-align:center;padding:20px}}a{{color:#8fbcff}}</style>
-<div><p>{html.escape(text)}</p><p><a href="/#youtube">Zur Startseite</a></p></div>{"<script>new BroadcastChannel('rps-yt').postMessage('ok');setTimeout(()=>window.close(),900)</script>" if ok else ""}</html>""")
+<div><p>{html.escape(text)}</p>{"" if far else '<p><a href="/#youtube">Zur Startseite</a></p>'}</div>{"<script>new BroadcastChannel('rps-yt').postMessage('ok');setTimeout(()=>window.close(),900)</script>" if ok else ""}</html>""")
         r.del_cookie("rps_yt", path="/x/google")
         return r
 

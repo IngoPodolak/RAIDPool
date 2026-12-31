@@ -1,4 +1,5 @@
 // Dateien, Fotos und Medien: alles über den Dateimanager von RAIDPool
+import { dress } from "./fmlook.js";
 import { $, $$, esc, ic, rb, tile, chip, sep, empty, busy, set, ha, here, rp, q, size, day, ago, num, C, mix, toast, ask, LS, app, base, emit, change, withPaper, keepers } from "./core.js";
 import { open, view, act, put, embed, tools, sub, now, run, seam, win, trail, swap } from "./shell.js";
 const S = { root: null, path: "", items: [], sel: null, roots: [], kind: "files", n: 120, grid: LS.get("grid", true) };
@@ -91,7 +92,7 @@ window.rpsLib = (root, path) => { const v = ha.ok && root !== plain && LIBS[root
 act({ asfiles: (e) => swap(e.dataset.v, "files", { root: e.dataset.r, path: e.dataset.r === "immich" ? S.path : "" }) });
 export const asFiles = (v, r) => rb("folder", { a: { a: "asfiles", v, r }, t: "Als Dateien zeigen" });
 // Dateien: der ganze Dateimanager von RAIDPool, ohne eigenen Rahmen
-view("files", { n: "Dateien", i: "folder", c: C.bl, s: "Alle Orte und Werkzeuge", open: async (b, arg, live) => { plain = LIBS[arg?.root] ? arg.root : null; tools("", "files"); b.innerHTML = busy(); let u; try { await rp("fm/roots"); u = await base(app.raidpool); } catch (e) { return missing(e, b); } if (!live()) return; embed(b, u + "?" + q({ solo: "files", root: arg?.root, path: arg?.path, select: arg?.sel }), seam); } });
+view("files", { n: "Dateien", i: "folder", c: C.bl, s: "Alle Orte und Werkzeuge", open: async (b, arg, live) => { plain = LIBS[arg?.root] ? arg.root : null; tools("", "files"); b.innerHTML = busy(); let u; try { await rp("fm/roots"); u = await base(app.raidpool); } catch (e) { return missing(e, b); } if (!live()) return; embed(b, u + "?" + q({ solo: "files", root: arg?.root, path: arg?.path, select: arg?.sel }), (d) => { seam(d); dress(d); }); } });
 view("photos", { group: "lib", under: true, n: "Fotos", i: "image-multiple", c: C.he, open: enterView("photos") });
 export const oldMedia = enterView("media"), viewClose = vx;
 export { now };
@@ -101,3 +102,5 @@ const OWN = "application/x-rp-fm", field = (t) => { if (!(t instanceof Element) 
 document.addEventListener("dragover", (e) => { if (!e.dataTransfer?.types.includes(OWN) || !field(e.target)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = "copy"; const z = e.target.closest("label"); if (z && !z.classList.contains("on")) { z.classList.add("on"); const off = () => { z.classList.remove("on"); for (const k of ["dragleave", "drop"]) z.removeEventListener(k, off); }; for (const k of ["dragleave", "drop"]) z.addEventListener(k, off); } }, true);
 document.addEventListener("drop", async (e) => { const i = field(e.target); if (!i || !e.dataTransfer?.types.includes(OWN)) return; e.preventDefault(); e.stopPropagation(); e.target.closest("label")?.classList.remove("on");
   try { const d = JSON.parse(e.dataTransfer.getData(OWN)), l = (d.items || []).slice(0, i.multiple ? 40 : 1); if (!l.length) return; const src = $("iframe.em", win("files") || document)?.src, from = src ? new URL("api/fm/raw", src).pathname : rp.url + "api/fm/raw", box = new DataTransfer(); for (const p of l) { const r = await fetch(from + "?" + q({ root: d.root, path: p, dl: 1 })); if (!r.ok) throw new Error(r.status === 404 ? "Die Datei ist nicht mehr da" : "Die Datei ließ sich nicht lesen. Ordner gehen hier nicht"); const b = await r.blob(); box.items.add(new File([b], p.split("/").pop(), { type: b.type })); } i.files = box.files; i.dispatchEvent(new Event("change", { bubbles: true })); } catch (x) { toast(x.message, true); } }, true);
+// Dieselbe Datei noch einmal wählen soll auch etwas auslösen. Ohne das Leeren meldet der Browser keine Änderung
+document.addEventListener("click", (e) => { if (e.target.matches?.("input[type=file]")) e.target.value = ""; }, true);

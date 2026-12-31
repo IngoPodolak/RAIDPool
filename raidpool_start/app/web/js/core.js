@@ -6,7 +6,7 @@ quick(Date.prototype, "toLocaleDateString", Intl.DateTimeFormat, (o) => !o || o.
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-export const C = { or: "#ffb060", bl: "#5aa2ff", he: "#ff8a3c", te: "#2fcfc0", gr: "#5fd08a", re: "#f0605e", vi: "#a98bff", cy: "#4fbdf5", pk: "#ff7eb0", ye: "#ffd45c", gy: "#8d919b" };
+export const C = { or: "#ffb060", bl: "var(--acc)", he: "#ff8a3c", te: "#2fcfc0", gr: "#5fd08a", re: "#f0605e", vi: "#a98bff", cy: "#4fbdf5", pk: "#ff7eb0", ye: "#ffd45c", gy: "#8d919b" };
 export const mix = (c, p) => `color-mix(in srgb,${c} ${p}%,transparent)`;
 export const num = (v, d = 0) => (v == null || isNaN(v) ? "–" : Number(v).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d }));
 export const size = (b) => { if (b == null) return ""; const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0; while (b >= 1000 && i < 4) { b /= 1000; i++; } return `${num(b, i > 1 && b < 100 ? 1 : 0)} ${u[i]}`; };
@@ -68,7 +68,7 @@ export const connect = () => { if (sock && sock.readyState < 2) return; sock = n
     else if (d.type === "event") subs.get(d.id)?.(d.event);
     else if (d.type === "result") { const w = wait.get(d.id); wait.delete(d.id); if (w) d.success ? w[0](d.result) : w[1](new Error(d.error?.message || "Abgelehnt")); } } };
   sock.onclose = async () => { const was = ha.ok; ha.ok = false; for (const w of wait.values()) w[1](new Error("Verbindung getrennt")); wait.clear(); subs.clear(); if (was) emit("net"); setTimeout(check, Math.min(30000, 800 * 2 ** retry++)); }; };
-const VERSION = "0.32.2";
+const VERSION = "0.33.0";
 /** Läuft auf dem Server schon eine neuere Fassung, lädt sich die Seite einmal frisch. */
 const stale = async () => { const v = ha.me.version; if (!v || v === VERSION) return false; try { if (sessionStorage.getItem("neu") === v) return false; sessionStorage.setItem("neu", v); } catch { return false; } for (const k of await caches?.keys?.() || []) if (!/^(show|bild)$/.test(k)) await caches.delete(k); location.reload(); return true; };
 /** Angemeldet? Erreichbar? */
@@ -99,7 +99,7 @@ export const rp = api("raidpool"), pvm = api("proxmox", { "X-PVM": "1" });
 export const q = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v != null && v !== "")).toString();
 
 // ---------- Einstellungen: je Benutzer in Home Assistant, zusätzlich im Browser für den schnellen Start
-export const set = Object.assign({ design: "frosted", paper: "aurora", alpha: 46, blur: 26, back: 50, shape: "eckig", anim: true, home: "minimal", house: "side", board: "", chips: ["ok", "pool", "windows", "lights", "weather"], google: true, sites: {}, known: [], sync: false, skip: "", dock: ["files", "photos", "media", "youtube", "house", "storage", "machines", "downloads", "apps", "market", "load"] }, LS.get("set", {}));
+export const set = Object.assign({ design: "frosted", paper: "aurora", alpha: 46, blur: 26, back: 50, shape: "rund", accent: "bild", move: "federnd", speed: "normal", anim: true, home: "minimal", house: "side", board: "", chips: ["ok", "pool", "windows", "lights", "weather"], google: true, sites: {}, known: [], sync: false, skip: "", dock: ["files", "photos", "media", "youtube", "house", "storage", "machines", "downloads", "apps", "market", "load"] }, LS.get("set", {}));
 const push = debounce(() => { if (ha.ok) call("frontend/set_user_data", { key: "raidpool_start", value: { ...set } }).catch(() => {}); }, 700);
 const ONLYPAPER = new Set(["paper", "papers", "credit", "shows"]);
 /** Ein neuer Hintergrund meldet nur „paper“. Alles andere auf der Seite bleibt dabei stehen, wie es ist. */
@@ -114,3 +114,6 @@ export const keepers = () => ({ "X-Keep": [...new Set([set.paper, ...Object.valu
 export const paper = () => showing.x?.p || set.papers?.[screenFormat()]?.p || set.paper;
 export const credit = () => { if (showing.x) return showing.x.c; const x = set.papers?.[screenFormat()]; return x ? x.c : set.credit; };
 export const withPaper = (p, c = null) => { const f = screenFormat(), k = showKey(), s = set.shows?.[k]?.on ? { shows: { ...set.shows, [k]: { ...set.shows[k], on: false } } } : {}; showing.x = null; return f ? { ...s, papers: { ...set.papers, [f]: { p, c } } } : { ...s, paper: p, credit: c }; };
+
+/** Federn als Kurve für alle Übergänge. Ruhig heißt: ohne Überschwingen. */
+export const springy = (z = 0.74, w = 15, n = 30, T = 0.56) => { const l = []; for (let i = 0; i <= n; i++) { const t = (T * i) / n, d = w * Math.sqrt(Math.max(1e-6, 1 - z * z)); l.push(i === n ? 1 : +(z < 0.999 ? 1 - Math.exp(-z * w * t) * (Math.cos(d * t) + ((z * w) / d) * Math.sin(d * t)) : 1 - Math.exp(-w * t) * (1 + w * t)).toFixed(4)); } return `linear(${l.join(",")})`; };

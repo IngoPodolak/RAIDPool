@@ -1,5 +1,6 @@
 // Dieses Gerät: Dateien, Bilder, Videos und Musik gibt es auch ohne Server. Die Windows-App und RAIDPool OS stellen dafür unter
 // here.base den Dateimanager dieses Geräts bereit (window.rpDevice). In einem normalen Browser passiert hier nichts.
+import { dress } from "./fmlook.js";
 import { $, esc, ic, tile, sep, chip, empty, busy, toast, ask, ha, here, bus, emit, rp, q, size, num, C, LS, set, paper, day } from "./core.js";
 import { VIEWS, act, open, isOpen, embed, seam, tools, sub, win, put, trail, now } from "./shell.js";
 import { viewer, thumbOf } from "./files.js";
@@ -35,7 +36,7 @@ if (here.on) {
   here.rows = (l, row) => sep("laptop", here.name) + `<div class="two">${l.map((x, i) => row({ i: x.dir ? "folder" : { image: "image", video: "movie", audio: "music-note", pdf: "file-pdf-box" }[x.kind] || "file-document-outline", c: C.bl, n: x.name, s: up(x.path).split("/").filter(Boolean).join(" › ") || (x.mtime ? day(x.mtime) : ""), a: { a: "dvhit", i } })).join("")}</div>`;
   // Dateien, Fotos und Medien kommen ohne Server von diesem Gerät. Kennt der Dateimanager hier auch den Server (here.all), bleibt er immer zuständig
   const wrap = (id, when, f) => { const v = VIEWS[id], old = v.open; v.free = true; v.open = (b, a, l) => (when() ? f : old)(b, a, l); };
-  wrap("files", () => alone() || here.all, (b, a) => { here.files?.(a); tools("", "files"); sub(alone() ? here.name : here.name + " und Server", "files"); embed(b, here.base + "index.html?" + q({ solo: "files", root: a?.root, path: a?.path, select: a?.sel }), seam); });
+  wrap("files", () => alone() || here.all, (b, a) => { here.files?.(a); tools("", "files"); sub(alone() ? here.name : here.name + " und Server", "files"); embed(b, here.base + "index.html?" + q({ solo: "files", root: a?.root, path: a?.path, select: a?.sel }), (d) => { seam(d); dress(d); }); });
   wrap("photos", alone, gallery("photos")); wrap("media", alone, gallery("media"));
   bus.addEventListener("ready", () => { for (const id of ["files", "photos", "media"]) if (isOpen(id) && (id !== "files" || !here.all)) open(id, null, {}); });
   // Alles andere braucht den Server und sagt das auch

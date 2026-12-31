@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.33.0
+- Neue Optik: Farben passend zum Hintergrundbild, federnde Bewegungen, runde oder eckige Symbole, das Suchfeld verwandelt sich beim Tippen in die Trefferliste. Einstellbar unter Einstellungen → Design
+- Der Dateimanager trägt dieselbe Optik
+- Leiste: Es wächst immer das Symbol unter der Maus, nichts bleibt mehr groß stehen, und auch offene Programme lassen sich verschieben
+- Google einrichten: Die Datei wird auch angenommen, wenn die Adresse dieses Geräts darin noch fehlt. Was zu tun ist, steht dann dabei
+- Dieselbe Datei lässt sich mehrmals auswählen, vorher passierte beim zweiten Mal nichts. Fehler bleiben im Feld stehen
+
 ## 0.32.2
 - Dateien lassen sich aus dem eigenen Dateimanager auf alle Ablagefelder ziehen, etwa bei Google, Karte, Papieren und Verlauf.
 

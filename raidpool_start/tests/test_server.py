@@ -410,11 +410,13 @@ def test_google_zugang_nur_administrator(tmp_path, monkeypatch):
                 await save(d)
         sess.clear()
         me["is_admin"] = True
-        for bad in ({"installed": web1}, "x", {"web": {**web1, "redirect_uris": ["https://andere.example.com/"]}}):
+        for bad in ({"installed": web1}, "x"):
             with pytest.raises(ValueError):
                 await save({"file": bad})
         await save({"file": {"web": web1}})
-        assert s.tube.setup() == {"id": web1["client_id"], "secret": "geheim-geheim"}
+        assert s.tube.setup() == {"id": web1["client_id"], "secret": "geheim-geheim", "lacks": ""}
+        await save({"file": {"web": {**web1, "redirect_uris": ["https://andere.example.com/"]}}})   # gültig, die Adresse trägt man bei Google nach
+        assert s.tube.setup()["lacks"] == web1["client_id"]
     asyncio.run(go())
 
 

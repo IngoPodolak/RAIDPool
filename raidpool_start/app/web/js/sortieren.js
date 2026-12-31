@@ -4,8 +4,8 @@
 import { $, $$, set, change, bus } from "./core.js";
 const D = $("#dock"), HOLD = 330;
 export const keyOf = (b) => (b.dataset.app ? "p:" + b.dataset.app : b.dataset.go ? b.dataset.go : b.dataset.k ? "g:" + b.dataset.k : "");
-/** Beweglich ist alles außer der Startseite und Fenstern von Programmen, die nicht angeheftet sind. */
-const free = (b) => b.dataset.go !== "home" && !(b.classList.contains("ow") && !b.classList.contains("op")) && !!keyOf(b);
+/** Beweglich ist alles außer der Startseite. */
+const free = (b) => b.dataset.go !== "home" && !!keyOf(b);
 const items = () => $$(".di", D).filter((b) => free(b) && b.getClientRects().length);   // manche stehen doppelt da, eines davon unsichtbar
 /** Gemerkte Reihenfolge. Was darin fehlt, steht hinter seinem gewohnten Nachbarn. */
 const line = (want) => { const now = items().map(keyOf), out = want.filter((k) => now.includes(k)); now.forEach((k, i) => { if (!out.includes(k)) out.splice(i ? out.indexOf(now[i - 1]) + 1 : 0, 0, k); }); return out; };
@@ -13,9 +13,9 @@ let hand = null;   // was gerade in der Hand liegt
 const lay = (l) => { const by = new Map(l.map((k, i) => [k, i + 10])), H = $$("hr", D); let loose = false;
   for (const b of $$(".di", D)) { const o = b.dataset.go === "home" ? 0 : free(b) ? by.get(keyOf(b)) ?? 890 : ((loose = true), 901); b.style.order = o; }
   H.forEach((h, i) => { h.style.order = i ? 900 : 5; h.style.display = i && !(loose && i === H.length - 1) ? "none" : ""; }); D.dispatchEvent(new Event("neuordnung")); };
-export const sortDock = () => { if (hand) return; if (set.order?.length) lay(line(set.order)); else for (const e of D.children) { e.style.order = ""; if (e.tagName === "HR") e.style.display = ""; } };
+export const sortDock = () => { if (hand) return; if (set.order?.length) lay(line(set.order)); else for (const e of D.children) { e.style.order = ""; if (e.tagName === "HR") e.style.display = ""; } if (!set.order?.length) D.dispatchEvent(new Event("neuordnung")); };
 /** Reihenfolge merken. Einträge, die nur ein anderes Gerät kennt (Programme eines Laptops), behalten ihren Platz. */
-const keep = (l, more = {}) => { const old = set.order || [], out = [...l]; old.forEach((k, i) => { if (!out.includes(k) && k !== more.gone) out.splice(i ? out.indexOf(old[i - 1]) + 1 : 0, 0, k); }); const dock = (more.dock || set.dock).slice().sort((a, b) => out.indexOf(a) - out.indexOf(b)); delete more.gone; change({ ...more, order: out, dock }); };
+const keep = (l, more = {}) => { const old = set.order || [], once = (k) => /^p:w\d+$/.test(k), out = l.filter((k) => !once(k)); old.forEach((k, i) => { if (!out.includes(k) && k !== more.gone) out.splice(i ? out.indexOf(old[i - 1]) + 1 : 0, 0, k); }); const dock = (more.dock || set.dock).slice().sort((a, b) => out.indexOf(a) - out.indexOf(b)); delete more.gone; change({ ...more, order: out, dock }); };
 export const moveBy = (key, d) => { const l = line(set.order || []), i = l.indexOf(key), j = i + d; if (i < 0 || j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; keep(l); };
 export const canMove = (key, d) => { const l = line(set.order || []), i = l.indexOf(key); return i >= 0 && l[i + d] !== undefined; };
 // RAIDPool OS meldet hier an, wie ein Programm dazukommt und wieder geht
@@ -33,7 +33,7 @@ const follow = (e) => { const h = hand, r = D.getBoundingClientRect(), x = e.cli
   const at = new Map(items().map((b) => [keyOf(b), b])), rest = h.l.filter((k) => k !== h.key && at.has(k)); let n = rest.findIndex((k) => { const q = home(at.get(k)); return x < q.left + q.width / 2; }); if (n < 0) n = rest.length; const l = [...rest.slice(0, n), h.key, ...rest.slice(n)]; if (l.join() !== h.l.join()) { h.l = l; glide(() => lay(l)); } };
 /** Platz ohne die laufende Bewegung, sonst springen Nachbarn hin und her. */
 const home = (b) => { const r = b.getBoundingClientRect(), m = new DOMMatrixReadOnly(getComputedStyle(b).transform); return { left: r.left - m.m41, width: r.width }; };
-const may = (key) => (key.startsWith("p:") ? !!apps : set.dock.includes(key));
+const may = (key) => (key.startsWith("p:") ? !!apps?.may(key.slice(2)) : set.dock.includes(key));
 const drop = (e) => { const h = hand; if (!h) return; const ok = e?.type === "pointerup"; if (ok) follow(e); document.body.classList.remove("dsort"); hand = null; h.el?.classList.remove("drag"); if (h.add) h.el?.remove();
   const end = () => h.g.remove(); if (ok && !h.over && !h.add && may(h.key)) { h.g.animate([{ opacity: 1 }, { opacity: 0, scale: 0.5 }], { duration: 200, fill: "forwards" }).finished.then(end, end); if (h.key.startsWith("p:")) apps.remove(h.key.slice(2)); keep(h.l.filter((k) => k !== h.key), { gone: h.key, dock: set.dock.filter((k) => k !== h.key) }); return; }
   end(); if (ok && h.over) { if (h.add) h.add(); keep(h.l); } sortDock(); };

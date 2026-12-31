@@ -1,9 +1,9 @@
 // Fenster: verschieben, Größe ändern, in Ecken und Kanten andocken, Layouts wie bei Windows und Zorin OS.
 // Jedes Fenster bleibt am Leben, solange es offen ist. Auf dem Handy füllt eines den Bildschirm.
-import { $, $$, esc, ic, set, ha, bus, emit, toast, rb, C, mix, LS } from "./core.js";
-const T = 560, EASE = "cubic-bezier(.2,.9,.2,1)";
+import { $, $$, esc, ic, set, ha, bus, emit, toast, rb, C, mix, LS, springy } from "./core.js";
+const T = 560, SPRING = springy(), CALM = springy(1), pace = () => ({ gemuetlich: 1.4, flott: 0.7 })[set.speed] || 1;
 export const still = () => document.documentElement.classList.contains("still");
-export const run = (el, k, o = {}) => { if (!el?.animate) return Promise.resolve(); const a = el.animate(k, { duration: still() ? 1 : T, easing: EASE, fill: "both", ...o, ...(still() ? { duration: 1, delay: 0 } : {}) }); return a.finished.then(() => { if (!o.keep) a.cancel(); }, () => {}); };
+export const run = (el, k, o = {}) => { if (!el?.animate) return Promise.resolve(); const a = el.animate(k, { duration: T, easing: set.move === "ruhig" ? CALM : SPRING, fill: "both", ...o, duration: (o.duration || T) * pace(), ...(still() ? { duration: 1, delay: 0 } : {}) }); return a.finished.then(() => { if (!o.keep) a.cancel(); }, () => {}); };
 export const VIEWS = {}; export const view = (id, v) => { VIEWS[id] = { id, ...v }; };
 const W = new Map(); let z = 1, focus = null, last = [];
 const keyOf = (id) => VIEWS[id]?.group || id, shown = () => [...W.values()].filter((w) => !w.min && w.mode !== "pin").sort((a, b) => a.z - b.z);
@@ -20,8 +20,7 @@ const docks = (q) => shown().filter((w) => w.mode === "dock" && w !== q), DW = (
 const area = (q) => { const f = plane(); if (slim()) return f; for (const w of docks(q)) { const d = DW(w) + G; if (w.edge === "l") f.x += d; f.w -= d; } return f; };
 const strip = (w, e = w.edge) => { const f = plane(), d = DW(w); return { x: e === "l" ? f.x : f.x + f.w - d, y: f.y, w: d, h: f.h }; };
 const plane = () => { const side = document.body.classList.contains("side") && innerWidth >= 1180 ? $("#side").offsetWidth + 14 : 0; const t = sky(); return { x: G, y: t, w: innerWidth - G * 2 - side, h: innerHeight - t - (slim() ? 88 : 112) }; };
-/** In RAIDPool OS stehen oben rechts WLAN, Akku und Ausschalten. Fenster beginnen darunter, damit ihre Knöpfe frei bleiben. */
-const sky = () => (document.body.classList.contains("rpos") && !slim() ? 28 : G);
+const sky = () => G;
 const zone = ([fx, fy, fw, fh]) => { const a = area(), gx = fx > 0.001 ? G / 2 : 0, gy = fy > 0.001 ? G / 2 : 0, hx = fx + fw < 0.999 ? G / 2 : 0, hy = fy + fh < 0.999 ? G / 2 : 0; return { x: a.x + a.w * fx + gx, y: a.y + a.h * fy + gy, w: a.w * fw - gx - hx, h: a.h * fh - gy - hy }; };
 /** Freie Breite für mittige Fenster: Was am Rand steht oder dort fixiert ist, nimmt nur auf seiner Seite Platz weg. */
 const free = (q) => { const a = area(q); let l = a.x, r = a.x + a.w; for (const w of shown()) if (w !== q && w.mode === "free" && fixed(w)) { const b = rect(w), c = b.x + b.w / 2; if (c < innerWidth / 3) l = Math.max(l, b.x + b.w + G); else if (c > (innerWidth * 2) / 3) r = Math.min(r, b.x - G); } return r - l < 560 ? [a.x, a.x + a.w] : [l, r]; };
@@ -153,7 +152,7 @@ const flyout = (w, btn) => { const b = bar(); if (b.classList.contains("on")) re
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest?.("#lay,[data-a=wlay]")) $("#lay")?.classList.remove("on"); if (!e.target.closest?.("#assist")) drop(); }, true);
 
 // ---------- Ziehen am Kopf und an den Rändern
-const ghost = (r) => { if (guests()) { const f = r && getComputedStyle(document.documentElement); say({ ghost: r && { ...r, r: 30, fill: "rgba(90,162,255,.2)", accent: "#5aa2ff" } }); void f; } let g = $("#ghost"); if (!r) { g?.classList.remove("on"); return; } if (!g) { g = document.createElement("div"); g.id = "ghost"; $("#wins").append(g); } if (!g.classList.contains("on")) { g.style.transition = "none"; Object.assign(g.style, { left: r.x + r.w * 0.06 + "px", top: r.y + r.h * 0.06 + "px", width: r.w * 0.88 + "px", height: r.h * 0.88 + "px" }); g.offsetWidth; g.style.transition = ""; g.classList.add("on"); } Object.assign(g.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" }); };
+const ghost = (r) => { if (guests()) { say({ ghost: r && { ...r, r: 30, fill: acc(0.2), accent: acc() } }); } let g = $("#ghost"); if (!r) { g?.classList.remove("on"); return; } if (!g) { g = document.createElement("div"); g.id = "ghost"; $("#wins").append(g); } if (!g.classList.contains("on")) { g.style.transition = "none"; Object.assign(g.style, { left: r.x + r.w * 0.06 + "px", top: r.y + r.h * 0.06 + "px", width: r.w * 0.88 + "px", height: r.h * 0.88 + "px" }); g.offsetWidth; g.style.transition = ""; g.classList.add("on"); } Object.assign(g.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" }); };
 const edge = (x, y) => { const a = area(), R = a.x + a.w, wide = innerWidth / innerHeight > 2.2, f = wide ? 0.25 : 0.5, l = x < a.x + 14, r = x > R - 14, t = y < 70, b = y > a.y + a.h - 60; if (l || r) return [l ? 0 : 1 - f, b ? 0.5 : 0, f, t || b ? 0.5 : 1]; return y < 6 ? "max" : null; };
 document.addEventListener("pointerdown", (e) => { const el = e.target.closest?.(".win"); if (!el) return; const w = W.get(el.dataset.w); if (!w) return; if (focus !== w) { top(w); mark(); } if (e.button || fixed(w) || (slim() && w.mode !== "pin")) return; const rz = e.target.closest(".rz"); if (rz) return w.mode === "pin" ? scale(e, w, rz.dataset.d) : size(e, w, rz.dataset.d); if (e.target.closest(".head,.nav") && (!e.target.closest("button,a,input,select,textarea,label,.li") || e.target.closest(".yt-b [role=tab]"))) w.mode === "pin" ? carry(e, w) : drag(e, w); });
 const hold = (e, move, end) => { const el = e.target, up = (x) => { removeEventListener("pointermove", mv, true); removeEventListener("pointerup", up, true); removeEventListener("pointercancel", up, true); document.body.classList.remove("moving"); end(x); }, mv = (x) => { x.preventDefault(); move(x); }; addEventListener("pointermove", mv, true); addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true); try { el.setPointerCapture(e.pointerId); } catch { /* egal */ } };
@@ -191,6 +190,8 @@ export const wacts = { wback: (e) => goBack(byEl(e)), close: (e) => close(e.clos
 document.addEventListener("mousedown", (e) => { if (e.target.closest?.(".rz")) e.preventDefault(); }, true); document.addEventListener("dragstart", (e) => { if (document.body.classList.contains("moving")) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
 // ---------- Programme (Chrome und andere) gehören in RAIDPool OS zu denselben Fenstern. Der Schreibtisch meldet sie, diese Seite ordnet sie
+/** Die Farbe als rgba, der Schreibtisch versteht kein CSS mit Variablen. */
+const acc = (a = 1) => { const e = document.createElement("i"); e.style.cssText = "color:var(--acc);display:none"; document.body.append(e); const c = getComputedStyle(e).color.match(/[\d.]+/g) || [90, 162, 255]; e.remove(); return `rgba(${c.slice(0, 3).map(Math.round).join(",")},${a})`; };
 const post = window.webkit?.messageHandlers?.fenster, guests = () => !!post && [...W.values()].some((w) => w.ext && !w.min);
 /** Auftrag an den Schreibtisch. */
 const say = (d) => { if (post) post.postMessage(JSON.stringify({ token: window.__rp, iw: innerWidth, ...d })); };
@@ -198,12 +199,12 @@ const wish = new Map(); let wf = 0;
 /** Programmfenster an seinen Platz. Beim Ziehen am Rand höchstens einmal je Bild. */
 const seat = (w, r, glide) => { const o = w.at; if (o && !w.max && ["x", "y", "w", "h"].every((k) => Math.abs(o[k] - r[k]) < 1.5)) return over(); w.at = { ...r }; w.max = false; w.sent = performance.now(); wish.set(w.id, { id: w.id, x: r.x, y: r.y, w: r.w, h: r.h, glide: !!glide && !still() }); wf ||= requestAnimationFrame(() => { wf = 0; const place = [...wish.values()]; wish.clear(); say({ place }); over(); }); };
 /** Die Auswahl der Aufteilungen steht auch über Programmen. */
-const menu = () => { const b = $("#lay"); if (!guests() || !b) return; const c = getComputedStyle(b), peek = b.classList.contains("peek"), h = b.offsetHeight, x = (innerWidth - b.offsetWidth) / 2, y = 12 - (peek ? h * 0.72 : 0), cells = $$("[data-q]", b).map((q) => { const l = q.parentElement; return [l.offsetLeft + q.offsetLeft + 2, l.offsetTop + q.offsetTop + 2, q.offsetWidth - 4, q.offsetHeight - 4, q.classList.contains("on")]; }); say({ lay: { x, y, w: b.offsetWidth, h, r: 28, bg: c.backgroundColor, cell: "rgba(255,255,255,.2)", accent: "#5aa2ff", cells } }); };
+const menu = () => { const b = $("#lay"); if (!guests() || !b) return; const c = getComputedStyle(b), peek = b.classList.contains("peek"), h = b.offsetHeight, x = (innerWidth - b.offsetWidth) / 2, y = 12 - (peek ? h * 0.72 : 0), cells = $$("[data-q]", b).map((q) => { const l = q.parentElement; return [l.offsetLeft + q.offsetLeft + 2, l.offsetTop + q.offsetTop + 2, q.offsetWidth - 4, q.offsetHeight - 4, q.classList.contains("on")]; }); say({ lay: { x, y, w: b.offsetWidth, h, r: 28, bg: c.backgroundColor, cell: "rgba(255,255,255,.2)", accent: acc(), cells } }); };
 /** Was über einem Programm liegt, muss dort zu sehen sein: später angeklickte Fenster, die Leiste, Menüs und Meldungen. */
-const ABOVE = "#dock,#oss,#osm:not([hidden]),#side,#dmenu,#qb,#res,#assist,#lay.menu2.on,#toasts>*,.fly,.dghost,dialog[open],#view.on,#login:not([hidden]),.menu,.ask";
+const ABOVE = "#dock,#oss,#prog:not([hidden]),#osm:not([hidden]),#side,#dmenu,#find,#assist,#lay.menu2.on,#toasts>*,.fly,.dghost,dialog[open],#view.on,#login:not([hidden]),.menu,.ask";
 let said = ""; const over = () => { if (!post) return; const e = [...W.values()].filter((w) => w.ext && !w.min); if (!e.length) { if (said) { said = ""; say({ cut: {} }); } return; }
   const seen = (x) => { const c = getComputedStyle(x), r = x.getBoundingClientRect(); return c.visibility !== "hidden" && +c.opacity > 0.05 && r.width > 2 && r.height > 2 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight ? [r.left, r.top, r.width, r.height, parseFloat(c.borderTopLeftRadius) || 0].map((v) => Math.round(v * 2) / 2) : null; };
-  const find = document.body.classList.contains("find"), up = $$(ABOVE).filter((x) => find || !/^(qb|res)$/.test(x.id)).map(seen).filter(Boolean), own = shown().filter((w) => !w.ext), cut = {};
+  const find = document.body.classList.contains("find"), up = $$(ABOVE).filter((x) => find || x.id !== "find").map(seen).filter(Boolean), own = shown().filter((w) => !w.ext), cut = {};
   for (const w of e) cut[w.id] = [...up, ...own.filter((o) => o.z > w.z || o.mode === "pin").map((o) => seen(o.el)).filter(Boolean)];
   const t = JSON.stringify(cut); if (t !== said) { said = t; say({ cut }); } };
 let until = 0, of = 0; const follow = (ms = 700) => { if (!post) return; until = Math.max(until, performance.now() + ms); of ||= requestAnimationFrame(function go() { over(); of = performance.now() < until && guests() ? requestAnimationFrame(go) : 0; }); };
@@ -230,4 +231,4 @@ const pull = (d) => { const w = W.get("x" + d.id); if (!w || d.out) { if (grab &
   if (hit) return snapTo(w, hit, L || (hit !== "max" && hit[2] === 0.5 && hit[3] === 1 ? layouts()[0] : null));
   if (w.mode === "free") w.free = { ...r }; else { const f = w.was?.free || w.free, rel = Math.max(0.05, Math.min(0.95, (d.px - r.x) / r.w)); w.mode = "free"; w.free = { w: f.w, h: f.h, x: d.px - f.w * rel, y: r.y }; } w.was = null; place(w); mark(); };
 window.rpWin = (d) => { if (slim()) return; if (d.k === "list") list(d.list); else if (d.k === "key") { const w = focus && !focus.min ? focus : null; if (!w || fixed(w)) return; if (d.key === "down") { if (w.mode === "snap" || w.mode === "max") { w.mode = "free"; w.free ||= mid(); place(w); mark(); } else minimize(w); } else if (d.key === "up") { if (w.mode !== "max") grown(w); } else snapTo(w, [d.key === "left" ? 0 : 0.5, 0, 0.5, 1]); } else pull(d); };
-if (post) { say({ hello: 1 }); addEventListener("load", () => say({ hello: 1 })); }
+if (post) { const form = () => say({ look: set.shape === "eckig" ? 12 : 24 }); form(); bus.addEventListener("set", form); say({ hello: 1 }); addEventListener("load", () => say({ hello: 1 })); }
