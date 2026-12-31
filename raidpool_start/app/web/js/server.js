@@ -1,5 +1,5 @@
 // Speicher, Maschinen, Apps, Marktplatz, Auslastung und Rückblick
-import { allOf, $, $$, esc, ic, rb, tile, chip, sep, empty, busy, ring, area, set, ha, bus, emit, app, rp, pvm, q, size, num, ago, day, C, mix, toast, ask, sup, supApps, info, base, call, service } from "./core.js";
+import { here, allOf, $, $$, esc, ic, rb, tile, chip, sep, empty, busy, ring, area, set, ha, bus, emit, app, rp, pvm, q, size, num, ago, day, C, mix, toast, ask, sup, supApps, info, base, call, service } from "./core.js";
 import { find, page } from "./sites.js";
 import { webRow } from "./mehr.js";
 import { open, trail, quiet, view, act, put, every, embed, tools, sub, slide, run, seam, win } from "./shell.js";
@@ -18,7 +18,7 @@ const inside = async (at, slug, after, path = "", back) => { const u = await bas
 // Eigene Apps ohne Kopfzeile und Hintergrund: Ihre Bereiche stehen links im Fenster
 const PARTS = { storage: [["", "Überblick", "view-dashboard-outline"], ["overview", "Pools", "server-network"], ["disks", "Platten", "harddisk"], ["dup", "Duplizierung", "content-copy"], ["raid", "RAID", "shield-half-full"], ["protect", "Schutz und Sicherung", "shield-check"], ["shares", "Freigaben", "folder-network"], ["dupes", "Duplikate finden", "content-duplicate"], ["sorter", "Sortieren", "auto-fix"], ["xfer", "Übertragungen", "swap-vertical"], ["ha", "Home Assistant", "home-assistant"]], machines: [["", "Überblick", "view-dashboard-outline"], ["overview", "Alle Details", "server"], ["create", "Neu anlegen", "plus-circle-outline"], ["backups", "Backups", "backup-restore"], ["maint", "Wartung", "wrench"], ["scripts", "Community Scripts", "script-text-outline"], ["storage", "Speicher", "harddisk"], ["tasks", "Aufgaben", "format-list-checks"], ["ha", "Home Assistant", "home-assistant"]] };
 const part = {}, room = {}, VC = { storage: C.te, machines: C.he };
-const nav = (v) => put($("#fs", win(v)), PARTS[v].map(([k, n, i]) => `<button class="li ${k === part[v] ? "on" : ""}" data-a="part" data-v="${v}" data-p="${k}">${ic(i, 20, k === part[v] ? "var(--ink)" : VC[v])}<span>${n}</span></button>`).join(""));
+const nav = (v) => put($("#fs", win(v)), (v === "machines" && here.vms ? here.vms.nav("server") : "") + PARTS[v].map(([k, n, i]) => `<button class="li ${k === part[v] ? "on" : ""}" data-a="part" data-v="${v}" data-p="${k}">${ic(i, 20, k === part[v] ? "var(--ink)" : VC[v])}<span>${n}</span></button>`).join(""));
 const suite = (b, v, k) => { part[v] = k || ""; room[v] = false; b.innerHTML = `<nav id="fs" class="nav" data-t="${v === "storage" ? "Speicher" : "Maschinen"}"></nav><section id="sx"></section>`; nav(v); return $("#sx", b); };
 const press = (v, t) => { const d = $("#sx iframe", win(v))?.contentDocument, b = d?.querySelector(`header [data-tab="${t}"]`); if (!b || d.readyState !== "complete") return false; b.click(); return true; };
 /** Wechselt der Bereich in der eingebetteten App von selbst, zieht die Seitenleiste mit. */

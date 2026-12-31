@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.34.0
+- RAIDPool OS: Maschinen auf dem Laptop lassen sich in „Maschinen“ verwalten, ähnlich wie die auf dem Server
+- RAIDPool OS: Vorbereitet für eine Leiste, die der Schreibtisch selbst zeichnet
+
 ## 0.33.1
 - Leiste zittert nicht mehr, wenn die Maus darüberfährt
 
