@@ -37,6 +37,8 @@ const may = (key) => (key.startsWith("p:") ? !!apps?.may(key.slice(2)) : set.doc
 const drop = (e) => { const h = hand; if (!h) return; const ok = e?.type === "pointerup"; if (ok) follow(e); document.body.classList.remove("dsort"); hand = null; h.el?.classList.remove("drag"); if (h.add) h.el?.remove();
   const end = () => h.g.remove(); if (ok && !h.over && !h.add && may(h.key)) { h.g.animate([{ opacity: 1 }, { opacity: 0, scale: 0.5 }], { duration: 200, fill: "forwards" }).finished.then(end, end); if (h.key.startsWith("p:")) apps.remove(h.key.slice(2)); keep(h.l.filter((k) => k !== h.key), { gone: h.key, dock: set.dock.filter((k) => k !== h.key) }); return; }
   end(); if (ok && h.over) { if (h.add) h.add(); keep(h.l); } sortDock(); };
+/** Für eine Leiste, die der Schreibtisch selbst zeichnet: neue Reihenfolge merken, Symbol herausnehmen. */
+export const setLine = (l) => { keep(line(l)); sortDock(); }, canGo = (key) => may(key), takeOut = (key) => { if (!may(key)) return; const l = line(set.order || []).filter((k) => k !== key); if (key.startsWith("p:")) apps.remove(key.slice(2)); keep(l, { gone: key, dock: set.dock.filter((k) => k !== key) }); };
 let held = null;
 const stop = () => { clearTimeout(held?.t); held = null; };
 /** Nach dem Drücken: mit der Maus genügt Ziehen, mit dem Finger erst gedrückt halten, damit die Leiste weiter rollt. */
