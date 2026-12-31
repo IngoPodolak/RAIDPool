@@ -8,3 +8,6 @@ configuration:
   ha_internal_url:
     name: Internal Home Assistant address
     description: "Usually left empty. The address is detected automatically"
+  save_logins:
+    name: Save logins in the account
+    description: "Stores the logins for Google, Dawarich and the map services in the Home Assistant account, so they come back after a reinstall"

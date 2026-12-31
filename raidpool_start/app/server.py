@@ -29,9 +29,10 @@ from mail import Mail
 from office import Office
 from past import Past
 from sparsam import Sparsam
+from tresor import Tresor
 from tube import Tube
 
-VERSION = "0.30.1"
+VERSION = "0.31.0"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -67,7 +68,7 @@ def options():
         o = {}
     origin = lambda v: (lambda u: f"{u.scheme}://{u.netloc}" if u.scheme in ("http", "https") and u.netloc else "")(urlsplit(str(v or "").strip()))  # noqa: E731
     return {"base": origin(o.get("public_url")), "ha": origin(o.get("ha_url")),
-            "intern": origin(o.get("ha_internal_url"))}
+            "intern": origin(o.get("ha_internal_url")), "keep": o.get("save_logins", True) is not False}
 
 
 class Sessions:
@@ -181,6 +182,7 @@ class Start:
         self.tube = Tube(self, DATA / "tube")
         self.karte = Karte(self, DATA / "karte")
         self.mail = Mail(self)
+        self.tresor = Tresor(self)
         self.office = Office(self)
         self.past = Past(self, DATA / "past")
 
@@ -266,6 +268,7 @@ class Start:
                 if not self.same(request) and not request.path.startswith("/x/wopi/"):   # Collabora weist sich mit dem Schlüssel des Dokuments aus
                     raise web.HTTPForbidden(text="Anfrage von einer fremden Seite abgelehnt")
             r = await handler(request)
+            self.tresor.changed(request)
         except Gone:
             r = web.Response(status=401, text="Anmeldung abgelaufen")
             r.del_cookie(self.cookie, path="/", secure=self.secure)
@@ -384,6 +387,8 @@ class Start:
 
     async def me(self, request):
         s = self.sessions.get(request.cookies.get(self.cookie))
+        if s:
+            await self.tresor.meet(s)
         return web.json_response({"in": bool(s), "ha": self.o["ha"], "version": VERSION, "ready": bool(self.o["base"] and self.o["ha"])},
                                  headers={"Cache-Control": "no-store"})
 
@@ -831,7 +836,7 @@ class Start:
         """Google verlangt für die Anmeldung einen Link zu dieser Seite. Sie steht jedem offen und nennt keine Personen."""
         text = """<h1>Datenschutz</h1><p>RAIDPool Start ist eine private Startseite auf einem eigenen Server. Es gibt keine Werbung, keine Auswertung und keinen Dienst des Herstellers, der Daten erhält.</p>
 <h2>Google-Konto</h2><p>Wer sich mit Google anmeldet, erlaubt dieser Seite den Zugriff auf sein YouTube-Konto. Sie liest Abos, Playlists und Videos, die man mag, und legt auf ausdrücklichen Wunsch Playlists an oder Videos hinein. Wer zusätzlich Gmail verbindet, kann seine Mails hier lesen, ordnen und schreiben. Die Mails bleiben bei Google und werden hier nicht gespeichert. Andere Daten aus dem Google-Konto fragt sie nicht ab.</p>
-<p>Gespeichert werden auf diesem Server: der Zugang zu Google, der Name des YouTube-Kanals, der eigene Verlauf und die Liste „Später ansehen“ dieser Seite. Nichts davon wird an Dritte weitergegeben.</p>
+<p>Gespeichert werden auf diesem Server: der Zugang zu Google, der Name des YouTube-Kanals, der eigene Verlauf und die Liste „Später ansehen“ dieser Seite. Der Zugang zu Google und der Name liegen zusätzlich im eigenen Konto von Home Assistant, damit sie nach einer Neuinstallation erhalten bleiben. Nichts davon wird an Dritte weitergegeben.</p>
 <h2>Löschen</h2><p>Einstellungen → Google → Abmelden widerruft den Zugriff und löscht den Zugang vom Server. Der Verlauf lässt sich in YouTube unter „Verlauf“ löschen. Der Zugriff lässt sich auch jederzeit in den Sicherheitseinstellungen des Google-Kontos entziehen.</p>
 <h2>Fragen</h2><p>Ansprechpartner ist, wer diesen Server betreibt. Die Kontaktadresse steht im Anmeldefenster von Google.</p>"""
         return web.Response(content_type="text/html", headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"}, text=f"""<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Datenschutz</title>

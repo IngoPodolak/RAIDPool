@@ -8,3 +8,6 @@ configuration:
   ha_internal_url:
     name: Interne Adresse von Home Assistant
     description: "Normal leer lassen. Die Adresse wird selbst ermittelt"
+  save_logins:
+    name: Zugänge im Konto speichern
+    description: "Legt die Zugänge zu Google, Dawarich und den Kartendiensten im Konto von Home Assistant ab. Nach einer Neuinstallation sind sie dann wieder da"

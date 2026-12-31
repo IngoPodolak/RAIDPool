@@ -1,5 +1,5 @@
 name: RAIDPool Start
-version: "0.30.1"
+version: "0.31.0"
 slug: raidpool_start
 description: >-
   Browser start page for your home server: search, files, photos, storage, machines,
@@ -23,7 +23,9 @@ ports_description:
 options:
   public_url: ""
   ha_url: ""
+  save_logins: true
 schema:
   public_url: str?
   ha_url: str?
   ha_internal_url: str?
+  save_logins: bool?

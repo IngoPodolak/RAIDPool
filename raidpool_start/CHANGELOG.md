@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.31.0
+- Zugänge bleiben erhalten: Google (YouTube, Gmail), Dawarich, TomTom, Google Maps und ArcGIS liegen jetzt zusätzlich in deinem Konto von Home Assistant. Nach einer Neuinstallation und auf jedem weiteren Gerät sind sie mit der Anmeldung wieder da. Dort sind sie nicht verschlüsselt und stecken auch in den Sicherungen von Home Assistant. Abschalten lässt sich das in der Konfiguration der App (`save_logins`).
+- JDownloader und andere eigene Seiten erscheinen auch auf Laptops mit RAIDPool OS in der neuen Ansicht. Bisher kam dort nur die klassische.
+- Der Anmeldebildschirm steht wieder richtig, das Logo lag über der Überschrift.
+
 ## 0.30.1
 - Jedes Fenster hat einen Knopf zum Maximieren. Noch ein Klick holt die vorige Größe und den vorigen Platz zurück, ebenso der Doppelklick auf den Kopf.
 

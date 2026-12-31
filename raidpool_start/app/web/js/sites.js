@@ -4,18 +4,19 @@ import { open, view, act, tools, sub, embed, win, put, seam, trail, quiet } from
 import { facts, cards } from "./server.js";
 import { mount, board, dashboards } from "./dash.js";
 
-const parent = () => location.hostname.split(".").slice(1).join("."), sites = () => set.sites || {};
+/** Domain der eigenen Seiten. Auf einem Laptop mit RAIDPool OS läuft die Startseite unter localhost, dann zählt die Adresse von Home Assistant. */
+const parent = () => { let h = location.hostname; if (h === "localhost") try { const u = new URL(ha.me.ha); h = u.protocol === "https:" ? u.hostname : ""; } catch { h = ""; } return h.split(".").slice(1).join("."); }, sites = () => set.sites || {};
 const save = (k, u) => change({ sites: { ...sites(), [k]: u } });
 /** Fragt den Server, ob die Seite antwortet und sich einbetten lässt. */
 const probe = (u) => fetch("/x/frame?" + q({ u })).then((r) => (r.ok ? r.json() : {}), () => ({}));
 /** Adresse einer eigenen Seite: gemerkt, sonst nach Namen unter derselben Domain gesucht. */
-export const find = async (key, names = []) => { if (sites()[key]) return sites()[key]; const p = parent(); if (location.protocol !== "https:" || !p.includes(".")) return ""; for (const n of new Set(names.map((x) => x.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "")).filter(Boolean))) { const u = `https://${n}.${p}/`; if ((await probe(u)).ok) return u; } return ""; };
+export const find = async (key, names = []) => { if (sites()[key]) return sites()[key]; const p = parent(); if ((location.protocol !== "https:" && location.hostname !== "localhost") || !p.includes(".")) return ""; for (const n of new Set(names.map((x) => x.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "")).filter(Boolean))) { const u = `https://${n}.${p}/`; if ((await probe(u)).ok) return u; } return ""; };
 const tab = (u) => `<a class="rb" style="--s:40px" target="_blank" rel="noopener" href="${esc(u)}" title="In eigenem Tab öffnen" aria-label="In eigenem Tab öffnen">${ic("open-in-new", 20)}</a>`;
 const alone = (b, u, n, why) => { b.innerHTML = empty("open-in-new", n, why, `<a class="chip big" style="background:${C.bl};color:#15161a" target="_blank" rel="noopener" href="${esc(u)}">${ic("open-in-new", 20)}<span>Öffnen</span></a>`); };
 /** Zeigt eine Seite im Fenster. Geht das nicht, sagt sie warum und bietet einen Tab an. */
 export const page = async (b, u, n, live, extra = "", at = "") => { b.innerHTML = busy();
   if (location.protocol === "https:" && !/^https:/i.test(u)) return alone(b, u, n, "Diese Seite hat noch keine sichere Adresse (https). Browser zeigen sie deshalb nur in einem eigenen Tab.");
-  const p = await probe(u); if (!live()) return; if (p.ok && p.frame === false) return alone(b, u, n, "Diese Seite erlaubt es nicht, in einem Fenster angezeigt zu werden.");
+  const p = await probe(u); if (!live()) return; if (p.ok && p.frame === false) return alone(b, u, n, location.hostname === "localhost" ? "Diese Seite öffnet sich in einem eigenen Browserfenster." : "Diese Seite erlaubt es nicht, in einem Fenster angezeigt zu werden.");
   const to = at ? new URL(at, u).href : u, f = embed(b, to + (extra ? (to.includes("?") ? "&" : "?") + extra : "")); f.classList.add(extra ? "clear" : "web"); };
 const address = async (key, n, hint = "") => { const v = await ask({ t: `Webseite von ${n}`, s: "Adresse, unter der du sie im Browser öffnest. Mit https erscheint sie direkt im Fenster.", input: sites()[key] || hint, ok: "Speichern" }); if (v == null) return null; const u = v.trim() && !/^https?:\/\//i.test(v.trim()) ? "https://" + v.trim() : v.trim(); if (u) try { new URL(u); } catch { toast("Das ist keine gültige Adresse", true); return null; } save(key, u); return u; };
 

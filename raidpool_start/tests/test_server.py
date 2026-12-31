@@ -18,7 +18,7 @@ APP = f"/api/hassio_ingress/{TOKEN}/"
 
 class FakeHa:
     def __init__(self):
-        self.seen, self.valid, self.sessions, self.revoked = [], True, 0, []
+        self.seen, self.valid, self.sessions, self.revoked, self.konto = [], True, 0, [], {}
 
     async def token(self, r):
         d = await r.post()
@@ -42,7 +42,12 @@ class FakeHa:
             d = json.loads(m.data)
             if d.get("endpoint") == "/ingress/session":
                 self.sessions += 1
-            await w.send_json({"id": d["id"], "type": "result", "success": True, "result": {"session": f"s{self.sessions}", "id": "u1"}})
+            if "user_data" in d.get("type", ""):
+                if "value" in d:
+                    self.konto[d["key"]] = d["value"]
+                await w.send_json({"id": d["id"], "type": "result", "success": True, "result": {"value": self.konto.get(d["key"])}})
+                continue
+            await w.send_json({"id": d["id"], "type": "result", "success": True, "result": {"is_admin": True, "session": f"s{self.sessions}", "id": "u1"}})
         return w
 
     async def any(self, r):
@@ -514,3 +519,59 @@ def test_mail_ohne_skripte_und_mit_sicheren_antworten():
     assert "Hallo" in s and "https://example.com/b.png" in s
     assert not any(x in s for x in ("böse", "onclick", "onerror", "javascript", "<meta", "<iframe"))
     assert mail.text_of({"mimeType": "multipart/mixed", "parts": [{"mimeType": "text/plain", "filename": "notiz.txt", "body": {"data": "eA"}}, {"mimeType": "text/plain", "body": {"data": "SGFsbG8"}}]}, "text/plain") == "Hallo"
+
+
+def test_logins_survive_reinstall(tmp_path, monkeypatch):
+    """Zugänge liegen im Konto, kommen auf einem leeren Gerät zurück, und ein Abmelden gilt überall."""
+    konto = {}
+
+    def device(name, step):
+        async def t(c, ha, s):
+            ha.konto = konto
+            await login(c)
+            async with c.get(BASE + "/x/me") as r:
+                assert (await r.json())["in"]
+            await step(s, next(iter(s.sessions.live.values())))
+        d = tmp_path / name
+        d.mkdir(exist_ok=True)
+        run(t, d, monkeypatch)
+
+    def stored():
+        return konto["raidpool_start_zugaenge"]["d"]
+
+    async def enter(s, x):
+        u = await s.tube.user(x)
+        assert not u.get("refresh")
+        u.update(refresh="r1", name="Max", mail=True, hist=[1])
+        s.tube.keep(u)
+        s.tube.write("app.json", {"id": "app", "secret": "geheim", "key": "yt"})
+        s.karte.write("app.json", {"tomtom": "tt1", "tt": 2, "url": "http://192.168.1.5"})
+        s.karte.write(u["k"] + ".json", {"key": "daw"})
+        await s.tresor.sync(x)
+        assert set(stored()) == {"google", "google_app", "youtube", "dawarich", "karte_tomtom", "karte_url"} and "hist" not in stored()["google"]
+
+    async def fresh(s, x):
+        u = await s.tube.user(x)
+        assert u["refresh"] == "r1" and u["mail"] and s.tube.setup() == {"id": "app", "secret": "geheim", "key": "yt"}
+        assert s.karte.read("app.json") == {"tomtom": "tt1", "tt": 2, "url": "http://192.168.1.5"} and s.karte.read(u["k"] + ".json") == {"key": "daw"}
+        u.pop("refresh")
+        s.tube.keep(u)
+        s.karte.write("app.json", {"tomtom": "tt2", "tt": 1})
+        await s.tresor.sync(x)
+        assert "google" not in stored() and "karte_url" not in stored() and stored()["karte_tomtom"]["v"] == "tt2"
+
+    async def back(s, x):
+        u = await s.tube.user(x)
+        assert not u.get("refresh") and u["hist"] == [1] and s.karte.read("app.json") == {"tomtom": "tt2", "tt": 1} and s.tube.setup()["id"] == "app"
+    device("server", enter)
+    device("laptop", fresh)
+    device("server", back)
+
+
+def test_logins_can_stay_local(tmp_path, monkeypatch):
+    async def t(c, ha, s):
+        await login(c)
+        s.o["keep"] = False
+        async with c.get(BASE + "/x/me"):
+            assert not ha.konto
+    run(t, tmp_path, monkeypatch)
