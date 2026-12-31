@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.35.0
+- RAIDPool OS: Eigene Programme öffnen sich als echte Fenster des Schreibtischs
+
 ## 0.34.0
 - RAIDPool OS: Maschinen auf dem Laptop lassen sich in „Maschinen“ verwalten, ähnlich wie die auf dem Server
 - RAIDPool OS: Vorbereitet für eine Leiste, die der Schreibtisch selbst zeichnet
