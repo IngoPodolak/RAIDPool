@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.32.0
+- RAIDPool OS: Programme wie Chrome gehören zum selben Fenstersystem wie die eigenen Fenster. Gleiche Auswahl der Aufteilungen, gleiche Plätze, Nachbarn gehen beim Ziehen einer Kante mit.
+- Eigene Fenster, Leiste und Menüs liegen dort auch vor Programmen.
+
 ## 0.31.2
 - Der unscharfe Hintergrund hinter Fenstern ist fein aufgelöst, ohne Klötzchen und Farbstufen. Safari und Laptops mit RAIDPool OS zeigten dort bisher ein grobes Bild ganz ohne Unschärfe.
 
