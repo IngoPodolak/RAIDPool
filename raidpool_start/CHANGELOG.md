@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.35.3
+- Ein großes fixiertes Fenster verdeckt keine anderen Fenster mehr. „Immer im Vordergrund“ legt es als Streifen an den Rand
+
 ## 0.35.2
 - RAIDPool OS: JDownloader erscheint direkt im Fenster „Downloads“ statt in einem eigenen Browserfenster (braucht JDownloader-App 26.09.1-46)
 
