@@ -1,9 +1,20 @@
 // Rechnet den Hintergrund fertig: scharf, unscharf für die Glasflächen, abgedunkelt für offene Fenster.
 // Läuft als eigener Hintergrundprozess, damit beim Bildwechsel nichts ruckelt. Ohne diesen rechnet look.js damit selbst.
-const cover = (x, i, w, h, pad = 0) => { const s = Math.max((w + pad * 2) / i.width, (h + pad * 2) / i.height); x.drawImage(i, (w - i.width * s) / 2, (h - i.height * s) / 2, i.width * s, i.height * s); };
+const cover = (x, i, w, h) => { const s = Math.max(w / i.width, h / i.height); x.imageSmoothingQuality = "high"; x.drawImage(i, (w - i.width * s) / 2, (h - i.height * s) / 2, i.width * s, i.height * s); };
+/** Drei Durchgänge eines gleitenden Mittels ergeben fast genau eine Gaußsche Unschärfe. */
+const pass = (a, b, w, h, r, dx, dy) => { const n = dx === 3 ? h : w, m = dx === 3 ? w : h, q = 1 / (2 * r + 1); for (let l = 0; l < n; l++) for (let c = 0; c < 3; c++) { const o = l * dy + c, end = (m - 1) * dx; let s = a[o] * (r + 1); for (let k = 1; k <= r; k++) s += a[o + Math.min(k * dx, end)]; b[o] = 0; for (let k = 0; k < m; k++) { b[o + k * dx] = s * q; if (k === 0) b[o] = s * q; s += a[o + Math.min((k + r + 1) * dx, end)] - a[o + Math.max((k - r) * dx, 0)]; } } };
+/** Unschärfe ohne den Filter des Browsers, den nicht jeder kennt (Safari, WebKitGTK). Gerechnet wird klein, aber mit Nachkommastellen;
+ *  beim Hochrechnen kommt ein Hauch Rauschen dazu. So bleibt der Verlauf auch auf großen Schirmen ohne Stufen und Klötzchen. */
+const weich = (src, w, wide, sigma, sat, neu) => { const h = Math.round(w / wide), d = neu(w, h), z = d.getContext("2d"); if (sigma < 0.5) { cover(z, src, w, h); return d; }
+  const k = Math.max(1, sigma / 7), W = Math.max(64, Math.round(w / k)), H = Math.max(36, Math.round(h / k)), c = neu(W, H), y = c.getContext("2d", { willReadFrequently: true }); let from = src;
+  while (from.width > W * 2.2) { const t = neu(Math.round(from.width / 2), Math.round(from.height / 2)), u = t.getContext("2d"); u.imageSmoothingQuality = "high"; u.drawImage(from, 0, 0, t.width, t.height); from = t; }   // halbieren statt Punkte auslassen
+  cover(y, from, W, H); const p = y.getImageData(0, 0, W, H).data; let a = new Float32Array(W * H * 3), b = new Float32Array(W * H * 3);
+  for (let i = 0, j = 0; j < a.length; i += 4, j += 3) { const l = 0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2]; a[j] = l + (p[i] - l) * sat; a[j + 1] = l + (p[i + 1] - l) * sat; a[j + 2] = l + (p[i + 2] - l) * sat; }
+  const s = (sigma * W) / w, g = Math.max(1, Math.round((Math.sqrt(4 * s * s + 1) - 1) / 2)); for (let n = 0; n < 3; n++) { pass(a, b, W, H, g, 3, W * 3); pass(b, a, W, H, g, W * 3, 3); }
+  const o = z.createImageData(w, h), q = o.data; for (let v = 0, i = 0; v < h; v++) { const fy = Math.max(0, Math.min(H - 1.001, ((v + 0.5) * H) / h - 0.5)), y0 = fy | 0, ty = fy - y0, r0 = y0 * W * 3, r1 = r0 + W * 3; for (let u = 0; u < w; u++, i += 4) { const fx = Math.max(0, Math.min(W - 1.001, ((u + 0.5) * W) / w - 0.5)), x0 = (fx | 0) * 3, tx = fx - (fx | 0), n = Math.random() * 1.6 - 0.3; for (let e = 0; e < 3; e++) { const t = a[r0 + x0 + e] * (1 - tx) + a[r0 + x0 + 3 + e] * tx, m = a[r1 + x0 + e] * (1 - tx) + a[r1 + x0 + 3 + e] * tx; q[i + e] = t * (1 - ty) + m * ty + n; } q[i + 3] = 255; } }
+  z.putImageData(o, 0, 0); return d; };
 export const malen = async (i, { W, wide, blur, back, inner }, neu, blob) => { const H = Math.round(W / wide), c = neu(W, H); cover(c.getContext("2d"), i, W, H);
-  const w = 720, h = Math.round(w / wide), s = neu(w, h), y = s.getContext("2d"), b = Math.max(1, (blur * w) / Math.max(inner, 900)); y.filter = `blur(${b.toFixed(1)}px) saturate(1.3)`; cover(y, c, w, h, b * 2.5);
-  const v = back / 100, w2 = v < 0.2 ? 1920 : 720, b2 = (v * w2) / 17, d = neu(w2, Math.round(w2 / wide)), z = d.getContext("2d"); z.filter = b2 < 0.5 ? "none" : `blur(${b2.toFixed(1)}px) saturate(${(1 + v * 0.7).toFixed(2)})`; cover(z, c, d.width, d.height, b2 * 2.8);
-  return { sharp: await blob(c, 0.92), ice: await blob(s, 0.9), deep: await blob(d, 0.9) }; };
+  const w = Math.min(W, 1920), v = back / 100, f = w / Math.max(inner, 900), s = weich(c, w, wide, Math.max(1, blur * f), 1.3, neu), d = weich(c, w, wide, (v * w) / 17, 1 + v * 0.7, neu);
+  return { sharp: await blob(c, 0.92), ice: await blob(s, 0.95), deep: await blob(d, 0.95) }; };
 if (typeof document === "undefined") self.onmessage = async ({ data: { n, url, bild, o } }) => { try { let i = bild; if (!i) { const r = await fetch(url); if (!r.ok) throw new Error("Bild fehlt"); i = await createImageBitmap(await r.blob()); }
   const r = await malen(i, o, (w, h) => new OffscreenCanvas(w, h), (c, quality) => c.convertToBlob({ type: "image/jpeg", quality })); i.close(); self.postMessage({ n, r }); } catch (e) { self.postMessage({ n, e: String(e) }); } };

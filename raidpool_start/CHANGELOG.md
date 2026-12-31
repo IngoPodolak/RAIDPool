@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.31.2
+- Der unscharfe Hintergrund hinter Fenstern ist fein aufgelöst, ohne Klötzchen und Farbstufen. Safari und Laptops mit RAIDPool OS zeigten dort bisher ein grobes Bild ganz ohne Unschärfe.
+
 ## 0.31.1
 - Leiste frei anordnen: Symbol greifen und an einen anderen Platz ziehen, die anderen rücken zur Seite. Auf dem Handy erst kurz gedrückt halten. Aus der Leiste gezogen, verschwindet es daraus.
 - An- und Abmelden läuft ruhiger: Der Hintergrund blendet weich über, Startseite und Leiste kommen sanft dazu.
