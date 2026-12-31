@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.30.1
+- Jedes Fenster hat einen Knopf zum Maximieren. Noch ein Klick holt die vorige Größe und den vorigen Platz zurück, ebenso der Doppelklick auf den Kopf.
+
 ## 0.30.0
 - Die Qualität von YouTube-Videos lässt sich wählen: über die Anzeige in der Leiste (z. B. „1080p“) oder das Zahnrad. Die Auswahl kommt von YouTube, danach geht es im eigenen Player an derselben Stelle weiter. Die Wahl gilt auch für die nächsten Videos.
 
