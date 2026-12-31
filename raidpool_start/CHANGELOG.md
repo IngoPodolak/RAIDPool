@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.33.1
+- Leiste zittert nicht mehr, wenn die Maus darüberfährt
+
 ## 0.33.0
 - Neue Optik: Farben passend zum Hintergrundbild, federnde Bewegungen, runde oder eckige Symbole, das Suchfeld verwandelt sich beim Tippen in die Trefferliste. Einstellbar unter Einstellungen → Design
 - Der Dateimanager trägt dieselbe Optik

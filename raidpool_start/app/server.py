@@ -32,7 +32,7 @@ from sparsam import Sparsam
 from tresor import Tresor
 from tube import Tube
 
-VERSION = "0.33.0"
+VERSION = "0.33.1"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
