@@ -103,7 +103,7 @@ export const set = Object.assign({ design: "frosted", paper: "aurora", alpha: 46
 const push = debounce(() => { if (ha.ok) call("frontend/set_user_data", { key: "raidpool_start", value: { ...set } }).catch(() => {}); }, 700);
 const ONLYPAPER = new Set(["paper", "papers", "credit", "shows"]);
 /** Ein neuer Hintergrund meldet nur „paper“. Alles andere auf der Seite bleibt dabei stehen, wie es ist. */
-export const change = (d) => { Object.assign(set, d); LS.set("set", set); emit(Object.keys(d).every((k) => ONLYPAPER.has(k)) ? "paper" : "set"); push(); };
+export const change = (d) => { Object.assign(set, d); LS.set("set", set); emit(Object.keys(d).every((k) => ONLYPAPER.has(k)) ? "paper" : "set"); push(); if (window.webkit?.messageHandlers?.fenster) window.webkit.messageHandlers.fenster.postMessage(JSON.stringify({ token: window.__rp, all: { k: "set", d, paper: Object.keys(d).every((k) => ONLYPAPER.has(k)) } })); };
 /** Bildschirmformat. Breite Schirme und Handys merken sich ihren eigenen Hintergrund, alle anderen teilen sich einen. */
 export const screenFormat = () => { const r = screen.width / screen.height; return r >= 2.9 ? "32:9" : r >= 2.1 && Math.min(screen.width, screen.height) > 600 ? "21:9" : r < 0.8 ? "hoch" : ""; };
 /** Läuft eine Diashow, bestimmt sie das Bild. */

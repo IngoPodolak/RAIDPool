@@ -52,7 +52,7 @@ export const paint = async (again, soft) => { const H = document.documentElement
   H.style.setProperty("--al", set.alpha / 100); $('meta[name="theme-color"]').content = bright() ? "#e9edf4" : "#0b0f18";
   const key = plain() ? "" : paper(), sig = [key, set.blur, set.back].join(); if (sig === shown && again !== true) return ice(); shown = sig; const n = ++turn, w = $("#wp"), wb = $("#wb");
   if (!key) { H.style.setProperty("--ice", "none"); w.innerHTML = wb.innerHTML = ""; return; }
-  let r; try { r = await render(key, set.blur); } catch { if (key === "aurora") return; r = await render("aurora", set.blur).catch(() => null); if (!r) return; } if (n !== turn) return;
+  let r; try { r = await render(key, set.blur); } catch { if (key === "aurora") return; r = await render("aurora", set.blur).catch(() => null); if (!r) return; } if (n !== turn) return; if (window.rpFenster !== undefined) { const i = new Image(); i.src = r.ice; await i.decode().catch(() => {}); return tint(i); }   // ein echtes Fenster hat kein eigenes Hintergrundbild
   // Erst alles fertig laden, dann blenden Bild, Glasflächen und der Grund hinter Fenstern gemeinsam über. Sonst wird nichts angefasst
   const make = async (u) => { const i = new Image(); i.alt = ""; i.src = u; await i.decode().catch(() => {}); return i; }, [im, im2] = await Promise.all([make(r.sharp), make(r.deep), make(r.ice)]); if (n !== turn) return;
   const old = [...w.children], o2 = [...wb.children], e = document.createElement("div"), was = H.style.getPropertyValue("--ice"), calm = !old.length || again || H.classList.contains("still"), time = !old.length ? 800 : calm ? 400 : soft ? 2600 : 1500, ease = "cubic-bezier(.45,0,.25,1)"; e.append(im);
