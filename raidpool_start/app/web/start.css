@@ -352,4 +352,4 @@ html,body,#dock{overscroll-behavior-x:none}
 /* Ein echtes Fenster in RAIDPool OS: nur die Ansicht, dahinter scheint der Schreibtisch durch */
 html.ein,html.ein body{background:transparent!important}.ein :is(#wp,#wb,#home,#veil,#find,#dock,#oss,#osm,#side,#lay,#osnew){display:none!important}
 .ein .win,.ein body:not(.open) .win:not(.pin),.ein .win.tile2:not(.pin){inset:0!important;left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0;box-shadow:none;background:var(--wt)!important;animation:none}.ein .win.pin{background:#0b0e14!important}
-.ein .rz{z-index:9}
+.ein .rz{z-index:9}.ein .rz.r-n{top:0;height:6px}.ein .rz.r-s{bottom:0;height:7px}.ein .rz.r-e{right:0;width:7px}.ein .rz.r-w{left:0;width:7px}.ein .rz:is(.r-ne,.r-nw,.r-se,.r-sw){width:16px;height:16px}.ein .rz:is(.r-ne,.r-se){right:0}.ein .rz:is(.r-nw,.r-sw){left:0}.ein .rz:is(.r-ne,.r-nw){top:0}.ein .rz:is(.r-se,.r-sw){bottom:0}
