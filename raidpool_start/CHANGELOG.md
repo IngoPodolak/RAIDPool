@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.32.2
+- Dateien lassen sich aus dem eigenen Dateimanager auf alle Ablagefelder ziehen, etwa bei Google, Karte, Papieren und Verlauf.
+
 ## 0.32.1
 - RAIDPool OS: Programme wie Chrome gehören zum selben Fenstersystem wie die eigenen Fenster. Gleiche Auswahl der Aufteilungen, gleiche Plätze, Nachbarn gehen beim Ziehen einer Kante mit.
 - Eigene Fenster, Leiste und Menüs liegen dort auch vor Programmen.
