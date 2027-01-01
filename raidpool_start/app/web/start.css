@@ -359,3 +359,5 @@ html.ein,html.ein body{background:transparent!important}.ein :is(#wp,#wb,#home,#
 /* Auswahl der Aufteilungen in zwei Reihen */
 .lay{display:grid;grid-template-rows:repeat(2,auto);grid-auto-flow:column;gap:10px 12px}
 @media (min-aspect-ratio:22/10){.ly{width:min(176px,calc((100vw - 170px)/10))}}
+.lay.one{grid-template-rows:auto}
+.lyg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:10px 0 18px}.lyc{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border-radius:22px;background:var(--in);color:var(--m)}.lyc .ly{width:100%;height:auto;aspect-ratio:16/9;display:block;opacity:.45}@media(min-aspect-ratio:22/10){.lyc .ly{aspect-ratio:3/1}}.lyc.on .ly{opacity:1}.lyc.on{color:var(--acc)}.lyc .ly i{position:absolute;padding:2px;background:none}.lyc .ly i:before{content:"";display:block;width:100%;height:100%;border-radius:6px;background:var(--m)}.lyc.on .ly i:before{background:var(--acc)}

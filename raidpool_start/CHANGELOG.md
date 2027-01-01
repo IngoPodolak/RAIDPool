@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.1
+- „Dateien“ öffnet auf einem Laptop mit RAIDPool OS das eigene Programm statt der Webansicht. Im Browser bleibt alles wie bisher.
+- Andocken: Oben erscheinen nur noch wenige Aufteilungen. Welche, legst du unter Einstellungen → Andocken fest, dort lassen sich auch eigene anlegen.
+
 ## 0.36.0
 - YouTube: Das Seitenmenü steht in jedem Fenster, auch neben einem laufenden Video. In schmalen Fenstern klappt es zu Symbolen ein, von Hand geht es mit dem Knopf „Menü“ oder der Taste B. Im Vollbild ist es ausgeblendet.
 
