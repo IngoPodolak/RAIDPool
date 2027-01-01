@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.36.5
+- Suche findet Alben, Personen und Musik
+
 ## 0.36.4
 - Auf einem Laptop mit RAIDPool OS öffnen sich die Einstellungen als eigenes Programm. Im Browser bleibt alles wie bisher.
 
