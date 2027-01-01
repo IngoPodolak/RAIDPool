@@ -95,7 +95,7 @@ class Mail:
         last, labels = ms[-1], {x for m in ms for x in m.get("labelIds", [])}
         who = []
         for m in ms:
-            n, a = parseaddr(head(m.get("payload", {}), "to" if "SENT" in m.get("labelIds", []) and len(ms) == 1 else "from"))
+            n, a = parseaddr(head(m.get("payload", {}), "to" if {"SENT", "DRAFT"} & set(m.get("labelIds", [])) and len(ms) == 1 else "from"))
             n = n or a.split("@")[0]
             if n and n not in who:
                 who.append(n)
@@ -219,19 +219,26 @@ class Mail:
         return web.json_response({"id": tid, "subject": head(msgs[0].get("payload", {}), "subject") or "(ohne Betreff)", "list": out, "labels": sorted({x for m in msgs for x in m.get("labelIds", [])})},
                                  headers={"Cache-Control": "no-store"})
 
-    async def body(self, request):
-        """Eine HTML-Mail als eigene Seite: ohne Skripte, Bilder aus dem Netz nur auf Wunsch."""
-        u, mid = await self.me(request), request.match_info["id"]
+    async def html(self, u, mid, pfad):
+        """Der HTML-Teil ohne alles, was mehr kann als aussehen. pfad macht aus (Mail, Teil) die Adresse eines eingebetteten Bildes."""
         if not ID.fullmatch(mid):
             raise ValueError("Ungültige Anfrage")
         p = (await self.call(u, "messages/" + mid, params={"format": "full"})).get("payload", {})
         cids = {head(x, "content-id").strip("<> "): x.get("partId", "") for x in walk(p) if head(x, "content-id")}
-        s = re.sub(r"""(?i)cid:([^"'\s>)]+)""", lambda m: f"/x/mail/f/{mid}/{cids[m[1]]}?i=1" if m[1] in cids else "", clean(text_of(p, "text/html")))
-        far = "https: http:" if request.query.get("img") else ""
+        return re.sub(r"""(?i)cid:([^"'\s>)]+)""", lambda m: pfad(mid, cids[m[1]]) if m[1] in cids else "", clean(text_of(p, "text/html")))
+
+    @staticmethod
+    def frame(s, img):
+        """Eine HTML-Mail als eigene Seite: ohne Skripte, Bilder aus dem Netz nur auf Wunsch."""
+        far = "https: http:" if img else ""
         return web.Response(content_type="text/html", headers={
             "Content-Security-Policy": f"sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src 'self' data: {far}; style-src 'unsafe-inline'; font-src data:; frame-ancestors 'self'",
             "Referrer-Policy": "no-referrer", "Cache-Control": "private, max-age=600"},
             text=f"""<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>html{{background:#fff;color:#1b1d22;overflow:hidden auto}}body{{margin:18px 20px;font:15px/1.5 Roboto,Arial,sans-serif;overflow-wrap:anywhere}}img{{max-width:100%;height:auto}}table{{max-width:100%}}pre{{white-space:pre-wrap}}</style></head><body>{s}</body></html>""")
+
+    async def body(self, request):
+        s = await self.html(await self.me(request), request.match_info["id"], lambda m, p: f"/x/mail/f/{m}/{p}?i=1")
+        return self.frame(s, request.query.get("img"))
 
     async def file(self, request):
         u, mid, part = await self.me(request), request.match_info["id"], request.match_info["part"]
@@ -264,16 +271,19 @@ class Mail:
                 raise ValueError("Unbekannte Aktion")
         return web.json_response({"ok": True})
 
-    async def send(self, request):
-        u, d = await self.me(request), await request.json()
-        to = [a for _, a in getaddresses([str(d.get("to", ""))]) if a]
-        cc = [a for _, a in getaddresses([str(d.get("cc", ""))]) if a]
-        if not to or not all(re.fullmatch(r"[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+", a) for a in to + cc):
+    async def build(self, u, d, draft=False):
+        """Aus den Eingaben die fertige Mail. Ein Entwurf darf noch unvollständig sein."""
+        w = {k: [a for _, a in getaddresses([str(d.get(k, ""))]) if a] for k in ("to", "cc", "bcc")}
+        ok = lambda a: re.fullmatch(r"[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+", a)  # noqa: E731
+        if draft:
+            w = {k: [a for a in l if ok(a)] for k, l in w.items()}
+        elif not any(w.values()) or not all(ok(a) for l in w.values() for a in l):
             raise ValueError("Bitte eine gültige E-Mail-Adresse eintragen")
         m = EmailMessage()
-        m["To"], m["Subject"] = ", ".join(to), re.sub(r"[\r\n]+", " ", str(d.get("subject", "")))[:300]
-        if cc:
-            m["Cc"] = ", ".join(cc)
+        m["Subject"] = re.sub(r"[\r\n]+", " ", str(d.get("subject", "")))[:300]
+        for k in w:
+            if w[k]:
+                m[k.capitalize()] = ", ".join(w[k])
         out = {}
         if d.get("reply") and ID.fullmatch(str(d["reply"])):
             o = await self.call(u, "messages/" + str(d["reply"]), params=[("format", "metadata"), ("metadataHeaders", "Message-ID"), ("metadataHeaders", "References")])
@@ -289,5 +299,9 @@ class Mail:
                 raise ValueError("Die Anhänge sind zusammen größer als 8 MB")
             a, _, b = str(f.get("t") or "application/octet-stream").partition("/")
             m.add_attachment(data, maintype=a, subtype=b or "octet-stream", filename=str(f.get("n", "Anhang"))[:200])
-        await self.call(u, "messages/send", "POST", body={**out, "raw": base64.urlsafe_b64encode(m.as_bytes()).decode()})
+        return {**out, "raw": base64.urlsafe_b64encode(m.as_bytes()).decode()}
+
+    async def send(self, request):
+        u, d = await self.me(request), await request.json()
+        await self.call(u, "messages/send", "POST", body=await self.build(u, d))
         return web.json_response({"ok": True, "at": int(time.time())})

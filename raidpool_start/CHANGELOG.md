@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.36.7
+- Mail: Blindkopie, Entwürfe zeigen den Empfänger. Vorbereitung für das Programm Mail von RAIDPool OS
+
 ## 0.36.6
 - YouTube-Kommentare und Videodaten, Suche bleibt auf dem Laptop in der Mitte
 
