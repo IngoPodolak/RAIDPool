@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.36.2
+- Uhr, Suche und Meldungen schieben sich nicht mehr hinter ein Fenster, das auf dem Schreibtisch fixiert ist. Sie nehmen den Platz daneben und verschwinden erst, wenn er nicht mehr reicht.
+- Ein fixiertes Home Assistant zeigt Titelzeile und Dashboard-Auswahl nur, wenn die Maus genau dort steht, und läuft unten weich aus.
+- YouTube: Das Vorschaubild bleibt nicht mehr über einem laufenden Video stehen, und nach einem Sprung läuft das Video weiter.
+
 ## 0.36.1
 - „Dateien“ öffnet auf einem Laptop mit RAIDPool OS das eigene Programm statt der Webansicht. Im Browser bleibt alles wie bisher.
 - Andocken: Oben erscheinen nur noch wenige Aufteilungen. Welche, legst du unter Einstellungen → Andocken fest, dort lassen sich auch eigene anlegen.
