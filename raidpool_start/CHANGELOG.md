@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.36.0
+- YouTube: Das Seitenmenü steht in jedem Fenster, auch neben einem laufenden Video. In schmalen Fenstern klappt es zu Symbolen ein, von Hand geht es mit dem Knopf „Menü“ oder der Taste B. Im Vollbild ist es ausgeblendet.
+
 ## 0.35.4
 - Uhr und Datum werden nur noch neu gezeichnet, wenn sie sich ändern. Das entlastet den Laptop im Leerlauf.
 
