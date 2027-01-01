@@ -1,5 +1,5 @@
 name: RAIDPool Start
-version: "0.36.3"
+version: "0.36.4"
 slug: raidpool_start
 description: >-
   Browser start page for your home server: search, files, photos, storage, machines,

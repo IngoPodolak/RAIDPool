@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.36.4
+- Auf einem Laptop mit RAIDPool OS öffnen sich die Einstellungen als eigenes Programm. Im Browser bleibt alles wie bisher.
+
 ## 0.36.3
 - YouTube: Solange ein Video lädt, steht sein Vorschaubild mit einem Ladekreis da, statt einer schwarzen Fläche mit der Bedienung von YouTube.
 - YouTube auf einem Laptop mit RAIDPool OS: Der Player lässt sich im Seitenmenü mit dem eigenen YouTube-Konto anmelden. Dann gilt ein vorhandenes Premium auch dort.
