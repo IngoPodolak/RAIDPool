@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.35.4
+- Uhr und Datum werden nur noch neu gezeichnet, wenn sie sich ändern. Das entlastet den Laptop im Leerlauf.
+
 ## 0.35.3
 - Ein großes fixiertes Fenster verdeckt keine anderen Fenster mehr. „Immer im Vordergrund“ legt es als Streifen an den Rand
 
