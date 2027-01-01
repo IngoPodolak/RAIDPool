@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.36.6
+- YouTube-Kommentare und Videodaten, Suche bleibt auf dem Laptop in der Mitte
+
 ## 0.36.5
 - Suche findet Alben, Personen und Musik
 

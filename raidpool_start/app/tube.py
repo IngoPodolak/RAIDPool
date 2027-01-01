@@ -20,6 +20,7 @@ SPOTS = os.environ.get("RPS_SPOTS", "https://sponsor.ajay.app/api/skipSegments/"
 KINDS = ("sponsor", "selfpromo", "interaction", "intro", "outro", "preview")
 OEMBED = os.environ.get("RPS_YT_OEMBED", "https://www.youtube.com/oembed")
 SCOPE = "https://www.googleapis.com/auth/youtube"   # lesen, dazu Videos in eigene Playlists legen
+TALK = "https://www.googleapis.com/auth/youtube.force-ssl"   # Kommentare lesen und schreiben, Bewertungen
 GMAIL = "https://www.googleapis.com/auth/gmail.modify"
 PEOPLE = "https://www.googleapis.com/auth/contacts.readonly"   # nur lesen, für die Suche nach Personen
 VID = re.compile(r"[\w-]{11}")
@@ -343,9 +344,11 @@ class Tube:
             return sorted(out, key=lambda x: x["a"])
 
         async def parts():
-            d = await self.get(u, "videos", part="snippet", id=v)
-            text = (d.get("items") or [{}])[0].get("snippet", {}).get("description", "")
-            return chapters(text)
+            d = await self.get(u, "videos", part="snippet,statistics", id=v)
+            x = (d.get("items") or [{}])[0]
+            n, z, text = x.get("snippet", {}), x.get("statistics", {}), x.get("snippet", {}).get("description", "")
+            return {"chapters": chapters(text), "text": text, "c": n.get("channelId", ""), "by": n.get("channelTitle", ""), "at": n.get("publishedAt", ""),
+                    "n": int(z.get("viewCount") or 0), "likes": int(z["likeCount"]) if z.get("likeCount") else None, "talks": int(z["commentCount"]) if z.get("commentCount") else None}
 
         async def quiet(job):
             try:
@@ -353,8 +356,63 @@ class Tube:
             except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, TypeError):
                 return []
         can = bool(self.setup().get("key") or u.get("refresh"))
-        a, c = await asyncio.gather(quiet(self.once("spots:" + v, 3600, make)), quiet(self.once("parts:" + v, 86400, parts)) if can else asyncio.sleep(0, []))
-        return web.json_response({"spots": a, "chapters": c})
+        a, c = await asyncio.gather(quiet(self.once("spots:" + v, 3600, make)), quiet(self.once("info:" + v, 3600, parts)) if can else asyncio.sleep(0, []))
+        c = c or {}
+        return web.json_response({"spots": a, "chapters": c.get("chapters", []), "info": c or None})
+
+    async def talk(self, request):
+        """Kommentare: lesen (v, sort, page), Antworten (parent, page), schreiben (POST v oder parent mit text)."""
+        u = await self.user(self.app.session(request))
+        q = await request.json() if request.method == "POST" else request.query
+        v, parent = str(q.get("v") or ""), str(q.get("parent") or "")
+        if not (VID.fullmatch(v) or re.fullmatch(r"[\w.-]{10,80}", parent)):
+            raise ValueError("Kein Video")
+        key = self.setup().get("key")
+        if request.method == "POST":
+            text = str(q.get("text") or "").strip()[:9000]
+            if not text:
+                raise ValueError("Der Kommentar ist leer")
+            if not u.get("talk"):
+                return web.json_response({"ask": True, "me": bool(u.get("refresh"))})
+            x = await (self.call(u, "POST", "comments", {"part": "snippet"}, {"snippet": {"parentId": parent, "textOriginal": text}}) if parent
+                       else self.call(u, "POST", "commentThreads", {"part": "snippet"}, {"snippet": {"videoId": v, "topLevelComment": {"snippet": {"textOriginal": text}}}}))
+            return web.json_response({"item": self.word(x if parent else x["snippet"]["topLevelComment"])})
+        if not key and not u.get("talk"):   # ohne eigenen Schlüssel verlangt YouTube dafür eine Zustimmung mehr
+            return web.json_response({"ask": True, "me": bool(u.get("refresh")), "items": []})
+        p = {"part": "snippet", "maxResults": 50 if parent else 30, "textFormat": "plainText", "pageToken": str(q.get("page") or "")}
+        p |= {"parentId": parent} if parent else {"videoId": v, "order": "time" if q.get("sort") == "time" else "relevance"}
+        d = await self.call(u, "GET", "comments" if parent else "commentThreads", p)
+        out = []
+        for x in d.get("items", []):
+            n = x.get("snippet", {})
+            out.append(self.word(x) if parent else self.word(n.get("topLevelComment", {})) | {"re": int(n.get("totalReplyCount") or 0), "kann": bool(n.get("canReply"))})
+        return web.json_response({"items": out, "next": d.get("nextPageToken") or "", "schreiben": bool(u.get("talk"))})
+
+    @staticmethod
+    def word(x):
+        n = x.get("snippet", {})
+        return {"id": x.get("id", ""), "by": n.get("authorDisplayName", ""), "th": n.get("authorProfileImageUrl", ""), "c": (n.get("authorChannelId") or {}).get("value", ""),
+                "t": n.get("textOriginal") or n.get("textDisplay") or "", "n": int(n.get("likeCount") or 0), "at": n.get("publishedAt", ""), "neu": n.get("updatedAt", "") != n.get("publishedAt", "")}
+
+    async def call(self, u, way, what, p, body=None):
+        """Wie get(), für Kommentare: mit Zustimmung das eigene Konto, sonst der Schlüssel des Servers."""
+        p, head = {k: str(v) for k, v in p.items() if v not in (None, "")}, {}
+        if u.get("talk"):
+            head["Authorization"] = "Bearer " + str(await self.token(u))
+        else:
+            p["key"] = self.setup().get("key", "")
+        async with self.app.http.request(way, API + what, params=p, json=body, headers=head, timeout=aiohttp.ClientTimeout(total=15)) as r:
+            d = await r.json(content_type=None)
+        if r.status == 200:
+            return d
+        why = {x.get("reason", "") for x in (d or {}).get("error", {}).get("errors", [])}
+        if why & {"commentsDisabled"}:
+            raise ValueError("Bei diesem Video sind Kommentare ausgeschaltet")
+        if why & {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"}:
+            raise ValueError("Das kostenlose Tageskontingent von YouTube ist aufgebraucht. Morgen geht es weiter.")
+        if why & {"insufficientPermissions", "forbidden", "ineligibleAccount"} and way == "POST":
+            raise ValueError("YouTube nimmt den Kommentar nicht an. Hat dein Konto schon einen Kanal?")
+        raise ValueError("YouTube gibt die Kommentare gerade nicht heraus")
 
     async def queue(self, request):
         """Warteschlange des Benutzers: lesen, oder als Ganzes in neuer Reihenfolge ablegen."""
@@ -384,7 +442,7 @@ class Tube:
     async def info(self, request):
         s = self.app.session(request)
         u, a = await self.user(s), self.setup()
-        return web.json_response({"admin": s["boss"], "key": bool(a.get("key")), "app": bool(a.get("id")), "me": u.get("name") if u.get("refresh") else None, "mail": bool(u.get("mail")), "people": bool(u.get("people")), "back": self.back_url(), "lacks": a.get("lacks") if a.get("id") and a.get("lacks") == a["id"] else ""}, headers={"Cache-Control": "no-store"})
+        return web.json_response({"admin": s["boss"], "key": bool(a.get("key")), "app": bool(a.get("id")), "me": u.get("name") if u.get("refresh") else None, "mail": bool(u.get("mail")), "people": bool(u.get("people")), "talk": bool(u.get("talk")), "back": self.back_url(), "lacks": a.get("lacks") if a.get("id") and a.get("lacks") == a["id"] else ""}, headers={"Cache-Control": "no-store"})
 
     async def save(self, request):
         s = self.app.session(request)
@@ -401,7 +459,7 @@ class Tube:
             lacks = self.back_url() not in (w.get("redirect_uris") or [])
         if d.get("out"):
             t = u.pop("refresh", None)
-            for k in ("access", "until", "name", "mail", "people", "addr", "labels"):
+            for k in ("access", "until", "name", "mail", "people", "talk", "addr", "labels"):
                 u.pop(k, None)
             self.app.mail.books.pop(u["k"], None)
             self.keep(u)
@@ -436,10 +494,11 @@ class Tube:
         u, a = await self.user(s), self.setup()
         mail = bool(request.query.get("mail") or u.get("mail"))   # eine neue Anmeldung soll Gmail nicht wieder verlieren
         people = bool(request.query.get("people") or u.get("people"))
+        talk = bool(request.query.get("talk") or u.get("talk"))
         if not a.get("id"):
             raise ValueError("Google ist auf diesem Server noch nicht eingerichtet")
         state = secrets.token_urlsafe(24)
-        r = web.HTTPFound(LOGIN + "?" + urlencode({"client_id": a["id"], "redirect_uri": self.back_url(), "response_type": "code", "scope": SCOPE + (" " + GMAIL if mail else "") + (" " + PEOPLE if people else ""), "include_granted_scopes": "true",
+        r = web.HTTPFound(LOGIN + "?" + urlencode({"client_id": a["id"], "redirect_uri": self.back_url(), "response_type": "code", "scope": SCOPE + (" " + GMAIL if mail else "") + (" " + PEOPLE if people else "") + (" " + TALK if talk else ""), "include_granted_scopes": "true",
                                                   "access_type": "offline", "prompt": "select_account consent", "state": state}))
         if getattr(self.app, "apart", False) and request.query.get("ask"):   # Google lehnt Fenster wie das der Startseite ab, dort übernimmt Chrome
             self.asked = {k: v for k, v in self.asked.items() if v[1] > time.time() - 900}
@@ -473,6 +532,7 @@ class Tube:
                     u["refresh"], u["access"], u["until"] = d["refresh_token"], d["access_token"], time.time() + int(d.get("expires_in", 3000))
                     u["mail"] = GMAIL in d.get("scope", "").split()
                     u["people"] = PEOPLE in d.get("scope", "").split()
+                    u["talk"] = TALK in d.get("scope", "").split()
                     self.app.mail.books.pop(u["k"], None)
                     u.pop("addr", None)
                     u.pop("labels", None)

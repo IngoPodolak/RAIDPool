@@ -32,7 +32,7 @@ from sparsam import Sparsam
 from tresor import Tresor
 from tube import Tube
 
-VERSION = "0.36.5"
+VERSION = "0.36.6"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -910,6 +910,8 @@ class Start:
         r.add_post("/x/tube/seen", t.seen)
         r.add_post("/x/tube/list", t.list)
         r.add_get("/x/tube/form", t.form)
+        r.add_get("/x/tube/talk", t.talk)
+        r.add_post("/x/tube/talk", t.talk)
         r.add_get("/x/tube/spots", t.spots)
         r.add_get("/x/tube/queue", t.queue)
         r.add_post("/x/tube/queue", t.queue)
