@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.3
+- YouTube: Solange ein Video lädt, steht sein Vorschaubild mit einem Ladekreis da, statt einer schwarzen Fläche mit der Bedienung von YouTube.
+- YouTube auf einem Laptop mit RAIDPool OS: Der Player lässt sich im Seitenmenü mit dem eigenen YouTube-Konto anmelden. Dann gilt ein vorhandenes Premium auch dort.
+
 ## 0.36.2
 - Uhr, Suche und Meldungen schieben sich nicht mehr hinter ein Fenster, das auf dem Schreibtisch fixiert ist. Sie nehmen den Platz daneben und verschwinden erst, wenn er nicht mehr reicht.
 - Ein fixiertes Home Assistant zeigt Titelzeile und Dashboard-Auswahl nur, wenn die Maus genau dort steht, und läuft unten weich aus.
