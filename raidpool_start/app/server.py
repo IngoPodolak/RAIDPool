@@ -32,7 +32,7 @@ from sparsam import Sparsam
 from tresor import Tresor
 from tube import Tube
 
-VERSION = "0.36.7"
+VERSION = "0.36.8"
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 DATA = Path(os.environ.get("RPS_DATA", "/data"))
@@ -69,6 +69,15 @@ def options():
     origin = lambda v: (lambda u: f"{u.scheme}://{u.netloc}" if u.scheme in ("http", "https") and u.netloc else "")(urlsplit(str(v or "").strip()))  # noqa: E731
     return {"base": origin(o.get("public_url")), "ha": origin(o.get("ha_url")),
             "intern": origin(o.get("ha_internal_url")), "keep": o.get("save_logins", True) is not False}
+
+
+async def ganz(strom, grenze):
+    """Alles lesen, höchstens grenze. Ein einzelnes read(n) gibt nur zurück, was gerade angekommen ist, größere Bilder wären dann abgeschnitten."""
+    teile, da = [], 0
+    while da < grenze and (t := await strom.read(grenze - da)):
+        teile.append(t)
+        da += len(t)
+    return b"".join(teile)
 
 
 class Sessions:
@@ -533,7 +542,7 @@ class Start:
         async with self.http.get(self.o["intern"] + request.path) as r:
             if r.status != 200 or not r.content_type.startswith("image/"):
                 raise web.HTTPNotFound()
-            return web.Response(body=await r.content.read(2_000_000), content_type=r.content_type,
+            return web.Response(body=await ganz(r.content, 2_000_000), content_type=r.content_type,
                                 headers={"Cache-Control": "private, max-age=86400"})
 
     async def framable(self, request):
@@ -580,7 +589,7 @@ class Start:
             return web.json_response({"s": [], "n": []})
         async with self.http.get("https://suggestqueries.google.com/complete/search",
                                  params={"client": "chrome", "hl": "de", "gl": "de", "q": q}, timeout=aiohttp.ClientTimeout(total=4)) as r:
-            raw = await r.content.read(200_000)
+            raw = await ganz(r.content, 200_000)
             return web.json_response(suggestions(raw.decode(r.charset or "utf-8", "replace")), headers={"Cache-Control": "private, max-age=300"})
 
     async def icon(self, request):

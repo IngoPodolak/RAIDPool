@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.36.8
+- Start auf dem Laptop ohne eigene Einblendung, Bilder werden vollständig gelesen
+
 ## 0.36.7
 - Mail: Blindkopie, Entwürfe zeigen den Empfänger. Vorbereitung für das Programm Mail von RAIDPool OS
 
